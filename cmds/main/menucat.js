@@ -22,8 +22,6 @@ import { fileURLToPath } from "node:url";
 import {
   getCommandBadges,
   CATEGORY_EMOJIS,
-  getTimeGreeting,
-  toSmallCaps,
 } from "../../src/lib/formatter.js";
 import { quickReply, singleSelect } from "../../src/commands/interactive.js";
 import { enviar } from "#motor/enviar";
@@ -53,23 +51,23 @@ const CAT_LABELS = {
 };
 
 const CAT_ICONS = {
-  info: "ℹ️",
-  main: "⭐",
-  utils: "🔧",
-  utility: "🛠️",
+  info: "📊",
+  main: "⚡",
+  utils: "⚙️",
+  utility: "🔧",
   downloads: "📥",
-  anime: "🎌",
-  stickers: "🎨",
-  economy: "💰",
-  games: "🎮",
-  fun: "🎉",
-  gacha: "🎰",
-  group: "👥",
-  profile: "👤",
-  socket: "🔌",
+  anime: "🗡️",
+  stickers: "🔥",
+  economy: "💵",
+  games: "🎯",
+  fun: "🎲",
+  gacha: "⚔️",
+  group: "🛡️",
+  profile: "🎖️",
+  socket: "🖥️",
   nsfw: "🔞",
   owner: "👑",
-  otros: "📁",
+  otros: "📦",
 };
 
 // ── Helpers ────────────────────────────────────────────────────────
@@ -104,9 +102,7 @@ function buildCommandList(commands, prefix) {
   const lines = [];
   for (const cmd of commands) {
     const badges = getCommandBadges(cmd);
-    const hasInfo = cmd.description && cmd.description.length > 5;
-    const suffix = hasInfo ? " ⓘ" : "";
-    lines.push(`│ >${prefix}${cmd.name}${badges}${suffix}`);
+    lines.push(`┃ ▸ \`${prefix}${cmd.name}\`${badges}`);
   }
   return lines;
 }
@@ -195,7 +191,6 @@ export default {
     // ── Calcular timestamps para eventMessage ──
     const now = new Date();
     const expirationTime = Math.floor((now.getTime() + 24 * 60 * 60 * 1000) / 1000);
-    const greeting = getTimeGreeting();
 
     // ════════════════════════════════════════════════════════════════
     //  SIN ARGUMENTO → Lista de categorías
@@ -203,8 +198,8 @@ export default {
     if (!sub) {
       // ── 1. Enviar eventMessage nativo (etiqueta 🏷️) ──
       await sendEventHeader(sock, ctx.chatId, {
-        name: greeting,
-        description: `反魂 ${totalCommands} comandos · Creado por riokuroxi-svg`,
+        name: `⚡ LEVI-MD · PANEL`,
+        description: `${totalCommands} comandos activos`,
         startTime: expirationTime,
       });
 
@@ -213,7 +208,7 @@ export default {
       const categoryRows = [];
       const sortedCats = Array.from(cats.entries()).sort((a, b) => b[1].length - a[1].length);
       for (const [cat, cmds] of sortedCats) {
-        const emoji = CAT_ICONS[cat] || CATEGORY_EMOJIS[cat] || "📁";
+        const emoji = CAT_ICONS[cat] || CATEGORY_EMOJIS[cat] || "📦";
         const label = CAT_LABELS[cat] || cat.toUpperCase();
         categoryRows.push({
           id: `menucat:${cat}`,
@@ -223,30 +218,31 @@ export default {
       }
 
       const body =
-        `╭──〔 ℹ *CATEGORÍAS* 〕──⬣\n` +
-        `│ Selecciona una categoría del botón\n` +
-        `│ desplegable para ver sus comandos.\n` +
-        `╰──────────────⬣\n\n` +
-        `📊 *Total:* ${totalCommands} comandos\n` +
-        `📦 *Desglose:* ${pluginCount} plugin + ${caseCount} case`;
+        `┏━▣ *MÓDULOS · LEVI-MD*\n` +
+        `┃ 🛡️ *Total:* ${totalCommands} comandos\n` +
+        `┗━▣ _Selecciona un módulo abajo_`;
 
-      const menuSections = [{ title: "反魂 · Categorías", rows: categoryRows }];
+      const menuSections = [{ title: "🛡️ MÓDULOS · LEVI-MD", rows: categoryRows }];
       const buttons = [
-        singleSelect("📂 Explorar Categorías", menuSections),
-        quickReply("📜 Ver Todo", "allmenu"),
-        quickReply("🏓 Ping", "ping"),
+        singleSelect("⚔️ Categorías", menuSections),
+        quickReply("📋 Menú Completo", "allmenu"),
       ];
 
       try {
-        await enviar(sock, ctx.chatId, {
-          title: `✨ ${toSmallCaps("shin-md")} · Categorías`,
-          body,
-          footer: `❦ Levi-Bot · Levi-MD\nBasado en Shin-MD por riokuroxi-svg`,
-          image,
-          buttons,
-          contextInfo: getChannelContext({ mentionedJid: [ctx.senderId], channelName: "🤖 Texto generado por AI" }),
-          fallbackText: body,
-        });
+        await enviar(
+          sock,
+          ctx.chatId,
+          {
+            titulo: "",
+            texto: body,
+            pie: "LEVI-MD • MULTI-DEVICE",
+            imagen: image,
+            botones: buttons,
+            contexto: getChannelContext({ mentionedJid: [ctx.senderId] }),
+            respaldo: body,
+          },
+          { citado: ctx.full }
+        );
       } catch {
         await sock.sendMessage(ctx.chatId, { text: body });
       }
@@ -266,16 +262,16 @@ export default {
         .filter(c => cats.has(c))
         .map(c => `• \`${prefix}menucat ${c}\``)
         .join("\n");
-      return `❌ Categoría *${sub}* no encontrada.\n\n📂 *Disponibles:*\n${available}`;
+      return `❌ Categoría *${sub}* no encontrada.\n\n📦 *Disponibles:*\n${available}`;
     }
 
-    const emoji = CAT_ICONS[matchedCat] || CATEGORY_EMOJIS[matchedCat] || "📁";
+    const emoji = CAT_ICONS[matchedCat] || CATEGORY_EMOJIS[matchedCat] || "📦";
     const label = CAT_LABELS[matchedCat] || matchedCat.toUpperCase();
 
     // ── 1. Enviar eventMessage nativo (etiqueta 🏷️) ──
     await sendEventHeader(sock, ctx.chatId, {
-      name: `${greeting} · ${emoji} ${label}`,
-      description: `反魂 ${list.length} comandos · Creado por riokuroxi-svg`,
+      name: `${emoji} ${label} · LEVI-MD`,
+      description: `${list.length} comandos disponibles`,
       startTime: expirationTime,
     });
 
@@ -284,28 +280,30 @@ export default {
     const cmdLines = buildCommandList(list, prefix);
 
     const body =
-      `╭──〔 ${emoji} *${label}* 〕──⬣\n` +
+      `┏━▣ ${emoji} *${label}*\n` +
       cmdLines.join("\n") + "\n" +
-      `╰──────────────⬣\n\n` +
-      `📊 *Total:* ${list.length} comandos en esta categoría\n` +
-      `📦 *Desglose:* ${pluginCount} plugin + ${caseCount} case\n\n` +
-      `_Selecciona un botón para volver._`;
+      `┗━▣ *${list.length} comandos*`;
 
     const buttons = [
-      quickReply("↩ 📁 Volver a Categorías", "menucat"),
-      quickReply("↩ 🏠 Menú Principal", "menu"),
+      quickReply("⚔️ Categorías", "menucat"),
+      quickReply("⚡ Menú Principal", "menu"),
     ];
 
     try {
-      await enviar(sock, ctx.chatId, {
-        title: `${emoji} ${toSmallCaps("shin-md")} · ${label}`,
-        body,
-        footer: `❦ Levi-Bot · Levi-MD · ${list.length} comandos en ${label}\nBasado en Shin-MD por riokuroxi-svg`,
-        image,
-        buttons,
-        contextInfo: getChannelContext({ mentionedJid: [ctx.senderId], channelName: "🔍 Buscando en la web..." }),
-        fallbackText: body,
-      });
+      await enviar(
+        sock,
+        ctx.chatId,
+        {
+          titulo: "",
+          texto: body,
+          pie: `LEVI-MD • ${label}`,
+          imagen: image,
+          botones: buttons,
+          contexto: getChannelContext({ mentionedJid: [ctx.senderId] }),
+          respaldo: body,
+        },
+        { citado: ctx.full }
+      );
     } catch {
       await sock.sendMessage(ctx.chatId, { text: body });
     }

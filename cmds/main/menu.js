@@ -118,39 +118,59 @@ function localVersion() {
 const CAT_LABELS = {
   info: "Información",
   main: "Principal",
+  group: "Grupos & Admin",
+  downloads: "Descargas",
+  stickers: "Stickers",
   utils: "Utilidades",
   utility: "Herramientas",
-  downloads: "Descargas",
-  anime: "Anime",
-  stickers: "Stickers",
   economy: "Economía",
-  games: "Juegos",
-  fun: "Diversión",
   gacha: "Gacha & RPG",
-  group: "Grupos & Admin",
-  profile: "Perfil",
+  games: "Juegos",
+  fun: "Entretenimiento",
+  anime: "Anime",
+  profile: "Perfil & Rango",
   socket: "Sub-Bots",
-  nsfw: "NSFW +18",
-  owner: "Owner",
-  otros: "Otros",
+  nsfw: "Zona +18",
+  owner: "Panel Owner",
+  otros: "Extras",
+};
+
+const CAT_DESC = {
+  info: "Estado y diagnóstico",
+  main: "Núcleo del sistema",
+  group: "Moderación y control",
+  downloads: "Música, videos y redes",
+  stickers: "Creación al instante",
+  utils: "Funciones prácticas",
+  utility: "Conversores y herramientas",
+  economy: "Banco, dinero y apuestas",
+  gacha: "Combate y colección",
+  games: "Duelos y retos",
+  fun: "Dinámicas de grupo",
+  anime: "Contenido anime",
+  profile: "Nivel y estadísticas",
+  socket: "Sesiones vinculadas",
+  nsfw: "Solo adultos",
+  owner: "Control total",
+  otros: "Comandos adicionales",
 };
 
 const CAT_ICONS = {
   ...CATEGORY_EMOJIS,
-  info: "ℹ️",
-  main: "⭐",
+  info: "📊",
+  main: "⚡",
+  group: "🛡️",
   downloads: "📥",
-  stickers: "🎨",
-  anime: "🍥",
-  utils: "🔧",
-  utility: "🛠️",
-  economy: "💰",
-  gacha: "🎰",
-  games: "🎮",
-  fun: "🎉",
-  group: "👥",
-  profile: "👤",
-  socket: "🤖",
+  stickers: "🔥",
+  utils: "⚙️",
+  utility: "🔧",
+  economy: "💵",
+  gacha: "⚔️",
+  games: "🎯",
+  fun: "🎲",
+  anime: "🗡️",
+  profile: "🎖️",
+  socket: "🖥️",
   nsfw: "🔞",
   owner: "👑",
   otros: "📦",
@@ -158,9 +178,9 @@ const CAT_ICONS = {
 
 function saludoConNombre(nombre) {
   const h = new Date().getHours();
-  if (h >= 5 && h < 12) return `✦ *¡Buenos días, ${nombre}!* 🌅`;
-  if (h >= 12 && h < 19) return `✦ *¡Buenas tardes, ${nombre}!* ☀️`;
-  return `✦ *¡Buenas noches, ${nombre}!* 🌙`;
+  if (h >= 5 && h < 12) return `⚡ *Buenos días, ${nombre}*`;
+  if (h >= 12 && h < 19) return `⚡ *Buenas tardes, ${nombre}*`;
+  return `⚡ *Buenas noches, ${nombre}*`;
 }
 
 function uptimeCorto(ms) {
@@ -222,8 +242,8 @@ export default {
     }
 
     const catOrder = [
-      "info", "main", "downloads", "stickers", "anime", "utils", "utility",
-      "economy", "gacha", "games", "fun", "group", "profile", "socket", "nsfw", "owner", "otros"
+      "group", "downloads", "stickers", "main", "info", "utils", "utility",
+      "economy", "gacha", "games", "fun", "anime", "profile", "socket", "nsfw", "owner", "otros"
     ];
 
     const sub = (ctx.arg || "").toLowerCase().trim();
@@ -237,10 +257,10 @@ export default {
         return `❌ La categoría *${sub}* no existe o está vacía.\n\n💡 *Categorías disponibles:*\n> ${catOrder.filter(c => cats.has(c)).join(", ")}`;
       }
 
-      const emoji = CAT_ICONS[matchedCat] || "📁";
+      const emoji = CAT_ICONS[matchedCat] || "📦";
       const catTitle = (CAT_LABELS[matchedCat] || matchedCat).toUpperCase();
       const lines = list.map(c => `\`${prefix}${c.name}\`${getCommandBadges(c)} — ${c.description || "Sin descripción"}`);
-      const text = `${greeting}\n\n` + createBracketBox(catTitle, lines, emoji) + `_❦ Levi-MD v${version}_`;
+      const text = `${greeting}\n\n` + createBracketBox(catTitle, lines, emoji) + `_LEVI-MD v${version}_`;
 
       const banner = getRandomBanner();
       if (banner) {
@@ -260,20 +280,20 @@ export default {
       menuVariant = 1;
     }
 
-    // ── Panel estético (diseñado para no cortarse en pantallas móviles) ──
+    // ── Panel sobrio y firme (sin bordes que se partan en móvil) ──
     const ownerJid = engine?.getOwnerJid?.() || process.env.OWNER_NUMBER || "";
     const soyOwner = typeof ctx.isOwner === "function" ? ctx.isOwner(ownerJid) : !!ctx.isOwner;
-    const roleIcon = soyOwner ? "👑" : (ctx.isAdmin ? "🛡️" : "👤");
-    const roleLabel = soyOwner ? "Owner" : (ctx.isAdmin ? "Admin" : "Usuario");
+    const roleIcon = soyOwner ? "👑" : (ctx.isAdmin ? "🛡️" : "⚔️");
+    const roleLabel = soyOwner ? "Owner" : (ctx.isAdmin ? "Admin" : "Miembro");
 
     const headerText =
       `${greeting}\n\n` +
-      `╭─❖ *${BRAND.name.toUpperCase()}* \`v${version}\`\n` +
-      `│ ${roleIcon} *Rango:* ${roleLabel}\n` +
-      `│ ⚡ *Activo:* ${uptimeFormatted}\n` +
-      `│ 🧩 *Comandos:* ${seenNames.size}\n` +
-      `│ ⌨️ *Prefijo:* \`${prefix}\`\n` +
-      `╰─❖ _Sistema Online_\n\n`;
+      `┏━▣ *${BRAND.name.toUpperCase()}* · \`v${version}\`\n` +
+      `┃ ${roleIcon} *Rango:* ${roleLabel}\n` +
+      `┃ ⚡ *Activo:* ${uptimeFormatted}\n` +
+      `┃ 🛡️ *Comandos:* ${seenNames.size}\n` +
+      `┃ ⌨️ *Prefijo:* \`${prefix}\`\n` +
+      `┗━▣ *SISTEMA ACTIVO*\n\n`;
 
     // ── Construcción de Lista de Categorías ──
     const categoryRows = [];
@@ -282,25 +302,26 @@ export default {
     for (const catKey of catOrder) {
       const list = cats.get(catKey);
       if (!list || list.length === 0) continue;
-      const emoji = CAT_ICONS[catKey] || "📁";
+      const emoji = CAT_ICONS[catKey] || "📦";
       const label = CAT_LABELS[catKey] || catKey.toUpperCase();
+      const shortDesc = CAT_DESC[catKey] || "Módulo del bot";
 
       categoryRows.push({
         id: `menucat:${catKey}`,
         title: `${emoji} ${label}`,
-        description: `${list.length} comandos`,
+        description: `${shortDesc} · ${list.length} cmds`,
       });
 
       const cmdLines = list.map(c => `\`${prefix}${c.name}\`${getCommandBadges(c)}`);
       fullCategoriesList += createBracketBox(label.toUpperCase(), cmdLines, emoji);
     }
 
-    // ── Botonera limpia (sin botón "Más opciones"; extras quedan guardados en obtenerOpcionesGuardadas) ──
+    // ── Botonera limpia y directa (sin botón "Más opciones"; extras quedan guardados) ──
     const POPULARES = [
-      { cmd: "allmenu", titulo: "📜 Ver todos los comandos", desc: "Lista completa del bot" },
-      { cmd: "play", titulo: "🎵 Descargar música", desc: "Busca por nombre o enlace" },
-      { cmd: "sticker", titulo: "🖼️ Crear sticker", desc: "Responde a una foto o video" },
-      { cmd: "ia", titulo: "🤖 Preguntar a la IA", desc: "Consulta rápida con IA" },
+      { cmd: "allmenu", titulo: "📋 Menú Completo", desc: "Lista total de comandos" },
+      { cmd: "play", titulo: "🎧 Descargar Música", desc: "Audio o video por nombre o link" },
+      { cmd: "sticker", titulo: "🔥 Crear Sticker", desc: "Responde a una foto o video" },
+      { cmd: "ia", titulo: "🧠 Inteligencia IA", desc: "Consultas y respuestas al toque" },
     ];
     const existentes = new Set();
     for (const list of cats.values()) for (const c of (list || [])) {
@@ -313,12 +334,12 @@ export default {
 
     const menuSections = [];
     if (popularRows.length) {
-      menuSections.push({ title: "⭐ Accesos rápidos", highlight_label: "TOP", rows: popularRows });
+      menuSections.push({ title: "⚡ ACCESOS DIRECTOS", highlight_label: "VIP", rows: popularRows });
     }
-    menuSections.push({ title: "📂 Categorías de Levi-MD", rows: categoryRows });
+    menuSections.push({ title: "🛡️ MÓDULOS · LEVI-MD", rows: categoryRows });
 
     const menuButtons = [
-      singleSelect("📂 Explorar Categorías", menuSections),
+      singleSelect("⚔️ Categorías", menuSections),
       ctaUrl("📢 Canal Oficial", channelUrl),
     ];
 
@@ -327,7 +348,7 @@ export default {
     const videoAsset = getVideoAsset();
     const interactiveBody =
       headerText +
-      `> 📂 _Selecciona una categoría abajo_`;
+      `> ⚔️ _Toca *Categorías* para desplegar el panel_`;
     const fallbackText =
       headerText +
       `_Toca "Leer más" para desplegar todos los comandos_ ⬇️\n` +
@@ -345,7 +366,7 @@ export default {
         {
           titulo: "",
           texto: interactiveBody,
-          pie: "❦ Levi-MD • Multi-Device",
+          pie: "LEVI-MD • MULTI-DEVICE",
           video: videoAsset,
           gifPlayback: true,
           botones: menuButtons,
@@ -374,7 +395,7 @@ export default {
       {
         titulo: "",
         texto: interactiveBody,
-        pie: "❦ Levi-MD • Multi-Device",
+        pie: "LEVI-MD • MULTI-DEVICE",
         imagen: banner,
         botones: menuButtons,
         respaldo: fallbackText,
