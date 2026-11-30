@@ -1,8 +1,6 @@
 /**
- * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
- * Copyright (C) 2026 riokuroxi-svg
+ * Levi-MD
  * SPDX-License-Identifier: AGPL-3.0-only
- * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
  */
 
 import { pickRandom } from "#lib/random";
@@ -14,15 +12,20 @@ import {
   createBracketBox,
   getCommandBadges,
   formatUptime,
-  CATEGORY_EMOJIS,
 } from "../../src/lib/formatter.js";
 import { getChannelContext } from "../../src/lib/contextBuilder.js";
 import { resolveChannel } from "../../src/lib/channel.js";
+import { singleSelect, ctaUrl } from "#interactive";
+import { enviar } from "#motor/enviar";
+import db from "../../src/services/ginko-db.js";
+import { pickBanner, BRAND } from "#lib/theme";
+import menucatCmd, { CAT_LABELS, CAT_ICONS, CAT_DESC, CAT_ORDER } from "./menucat.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const CANAL_OFICIAL = "https://whatsapp.com/channel/0029VbDBJk4BfxoCBx5ov41y";
 const CANAL_CODIGO = "0029VbDBJk4BfxoCBx5ov41y";
 
-// Sincronizar en caliente al recargar con .fix (sin requerir .restart)
 let canalPendienteRefrescar = true;
 if (globalThis.links && (!globalThis.links.channel || globalThis.links.channel.includes("0029VbDVFpSGJP89hfZUe522"))) {
   globalThis.links.channel = process.env.CHANNEL_LINK || CANAL_OFICIAL;
@@ -34,20 +37,8 @@ if (Array.isArray(globalThis.owner)) {
     if (!globalThis.owner.includes(num)) globalThis.owner.push(num);
   }
 }
-import { singleSelect, quickReply, ctaUrl, ctaCopy } from "#interactive";
-import { enviar } from "#motor/enviar";
-import db from "../../src/services/ginko-db.js";
-import { pickBanner, BRAND } from "#lib/theme";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-/**
- * Obtiene un banner aleatorio de la colección shuffle o assets por defecto
- */
 function getRandomBanner() {
-  // Tanda 1 del sistema de diseño: banner según la hora (día/noche).
-  // media/banners/ manda sobre todo lo demás; si está vacía, se conserva
-  // exactamente el comportamiento anterior (shuffle → assets → MENU_IMAGE).
   try {
     const porHora = pickBanner();
     if (porHora) return fs.readFileSync(porHora);
@@ -56,7 +47,7 @@ function getRandomBanner() {
   const shuffleDir = path.resolve(__dirname, "../../assets/image/shuffle");
   try {
     if (fs.existsSync(shuffleDir)) {
-      const files = fs.readdirSync(shuffleDir).filter(f => /\.(jpe?g|png|webp)$/i.test(f));
+      const files = fs.readdirSync(shuffleDir).filter((f) => /\.(jpe?g|png|webp)$/i.test(f));
       if (files.length > 0) {
         const chosen = pickRandom(files);
         return fs.readFileSync(path.join(shuffleDir, chosen));
@@ -75,29 +66,21 @@ function getRandomBanner() {
 
   for (const p of fallbackPaths) {
     try {
-      if (typeof p === "string" && fs.existsSync(p)) {
-        return fs.readFileSync(p);
-      }
+      if (typeof p === "string" && fs.existsSync(p)) return fs.readFileSync(p);
     } catch {}
   }
   return null;
 }
 
-/**
- * Obtiene el buffer del video animado para menús gifPlayback
- */
 function getVideoAsset() {
   const videoPaths = [
     process.env.MENU_VIDEO_PATH,
     path.resolve(__dirname, "../../assets/video/levi-mp4.mp4"),
-    path.resolve(__dirname, "../../assets/video/shin-mp4.mp4"),
   ].filter(Boolean);
 
   for (const p of videoPaths) {
     try {
-      if (typeof p === "string" && fs.existsSync(p)) {
-        return fs.readFileSync(p);
-      }
+      if (typeof p === "string" && fs.existsSync(p)) return fs.readFileSync(p);
     } catch {}
   }
   return null;
@@ -108,73 +91,12 @@ function localVersion() {
   if (__localVersion) return __localVersion;
   try {
     const pkgPath = path.join(__dirname, "..", "..", "package.json");
-    __localVersion = JSON.parse(fs.readFileSync(pkgPath, "utf8")).version || "3.0.3";
+    __localVersion = JSON.parse(fs.readFileSync(pkgPath, "utf8")).version || "3.7.9";
   } catch {
-    __localVersion = "3.0.3";
+    __localVersion = "3.7.9";
   }
   return __localVersion;
 }
-
-const CAT_LABELS = {
-  info: "Información",
-  main: "Principal",
-  group: "Grupos & Admin",
-  downloads: "Descargas",
-  stickers: "Stickers",
-  utils: "Utilidades",
-  utility: "Herramientas",
-  economy: "Economía",
-  gacha: "Gacha & RPG",
-  games: "Juegos",
-  fun: "Entretenimiento",
-  anime: "Anime",
-  profile: "Perfil & Rango",
-  socket: "Sub-Bots",
-  nsfw: "Zona +18",
-  owner: "Panel Owner",
-  otros: "Extras",
-};
-
-const CAT_DESC = {
-  info: "Estado y diagnóstico",
-  main: "Núcleo del sistema",
-  group: "Moderación y control",
-  downloads: "Música, videos y redes",
-  stickers: "Creación al instante",
-  utils: "Funciones prácticas",
-  utility: "Conversores y herramientas",
-  economy: "Banco, dinero y apuestas",
-  gacha: "Combate y colección",
-  games: "Duelos y retos",
-  fun: "Dinámicas de grupo",
-  anime: "Contenido anime",
-  profile: "Nivel y estadísticas",
-  socket: "Sesiones vinculadas",
-  nsfw: "Solo adultos",
-  owner: "Control total",
-  otros: "Comandos adicionales",
-};
-
-const CAT_ICONS = {
-  ...CATEGORY_EMOJIS,
-  info: "📊",
-  main: "⚡",
-  group: "🛡️",
-  downloads: "📥",
-  stickers: "🔥",
-  utils: "⚙️",
-  utility: "🔧",
-  economy: "💵",
-  gacha: "⚔️",
-  games: "🎯",
-  fun: "🎲",
-  anime: "🗡️",
-  profile: "🎖️",
-  socket: "🖥️",
-  nsfw: "🔞",
-  owner: "👑",
-  otros: "📦",
-};
 
 function saludoConNombre(nombre) {
   const h = new Date().getHours();
@@ -185,43 +107,35 @@ function saludoConNombre(nombre) {
 
 function uptimeCorto(ms) {
   const full = formatUptime(ms);
-  // Si ya lleva minutos u horas, quitar los segundos sueltos para que se vea más limpio
   const partes = full.split(" ").filter(Boolean);
-  return partes.length > 1 ? partes.filter(p => !p.endsWith("s")).join(" ") : full;
-}
-
-// Guardado por si en el futuro se vuelve a activar el botón desplegable "Más opciones"
-export function obtenerOpcionesGuardadas(prefix) {
-  return {
-    botonesExtra: [
-      quickReply("📜 Menú Completo", "allmenu"),
-      quickReply("🗂️ Categorías", "menucat"),
-      quickReply("🏓 Estado / Ping", "ping"),
-      ctaCopy("📋 Copiar Prefijo", prefix),
-      ctaUrl("⭐ Repositorio", "https://github.com/brayanflores29925-ctrl/Levi-MD"),
-    ],
-    hoja: {
-      titulo: "Levi-MD · Opciones rápidas",
-      boton: "✨ Más opciones",
-      divisiones: [3],
-    },
-  };
+  return partes.length > 1 ? partes.filter((p) => !p.endsWith("s")).join(" ") : full;
 }
 
 export default {
   name: "menu",
   aliases: ["help", "ayuda", "h", "menupanel"],
   category: "info",
-  description: "Muestra el menú interactivo principal de Levi-MD",
+  description: "Muestra el menú principal de Levi-MD",
   usage: ".menu [categoría]",
-  cooldown: 2,
+  cooldown: 1,
   priority: true,
 
   async handler(sock, ctx, engine, commands) {
     const forzarCanal = canalPendienteRefrescar;
     canalPendienteRefrescar = false;
     resolveChannel(sock, db, forzarCanal).catch(() => {});
-    const uptimeMs = engine?.getUptime?.() || (process.uptime() * 1000);
+
+    const subRaw = (ctx.arg || "").trim();
+    if (subRaw) {
+      const partes = subRaw.split(/\s+/);
+      const primera = partes[0].toLowerCase();
+      if (primera === "cat" || primera === "mc" || primera === "categorias" || primera === "categoria") {
+        return menucatCmd.handler(sock, { ...ctx, arg: partes.slice(1).join(" ") }, engine, commands);
+      }
+      return menucatCmd.handler(sock, { ...ctx, arg: subRaw }, engine, commands);
+    }
+
+    const uptimeMs = engine?.getUptime?.() || process.uptime() * 1000;
     const uptimeFormatted = uptimeCorto(uptimeMs);
     const pushName = (ctx.pushName || "Usuario").trim();
     const greeting = saludoConNombre(pushName);
@@ -230,7 +144,6 @@ export default {
     const rawChannel = globalThis.links?.channel || CANAL_OFICIAL;
     const channelUrl = rawChannel.includes("0029VbDVFpSGJP89hfZUe522") ? CANAL_OFICIAL : rawChannel;
 
-    // ── Clasificación de Comandos ──
     const cats = new Map();
     const seenNames = new Set();
     for (const [, cmd] of commands || []) {
@@ -241,36 +154,6 @@ export default {
       cats.get(c).push(cmd);
     }
 
-    const catOrder = [
-      "group", "downloads", "stickers", "main", "info", "utils", "utility",
-      "economy", "gacha", "games", "fun", "anime", "profile", "socket", "nsfw", "owner", "otros"
-    ];
-
-    const sub = (ctx.arg || "").toLowerCase().trim();
-
-    // ── Submenú específico si se pasa argumento (.menu descargas) ──
-    if (sub) {
-      const matchedCat = Object.keys(CAT_LABELS).find(c => c === sub || sub.startsWith(c) || c.startsWith(sub)) || sub;
-      const list = cats.get(matchedCat) || [];
-
-      if (list.length === 0) {
-        return `❌ La categoría *${sub}* no existe o está vacía.\n\n💡 *Categorías disponibles:*\n> ${catOrder.filter(c => cats.has(c)).join(", ")}`;
-      }
-
-      const emoji = CAT_ICONS[matchedCat] || "📦";
-      const catTitle = (CAT_LABELS[matchedCat] || matchedCat).toUpperCase();
-      const lines = list.map(c => `\`${prefix}${c.name}\`${getCommandBadges(c)} — ${c.description || "Sin descripción"}`);
-      const text = `${greeting}\n\n` + createBracketBox(catTitle, lines, emoji) + `_LEVI-MD v${version}_`;
-
-      const banner = getRandomBanner();
-      if (banner) {
-        await sock.sendMessage(ctx.chatId, { image: banner, caption: text }, { quoted: ctx.full });
-        return null;
-      }
-      return text;
-    }
-
-    // ── Recuperar Variante de Menú Configurada ──
     let menuVariant = 1;
     try {
       const botJid = sock?.user?.id || "default";
@@ -280,7 +163,6 @@ export default {
       menuVariant = 1;
     }
 
-    // ── Panel sobrio y firme (sin bordes que se partan en móvil) ──
     const ownerJid = engine?.getOwnerJid?.() || process.env.OWNER_NUMBER || "";
     const soyOwner = typeof ctx.isOwner === "function" ? ctx.isOwner(ownerJid) : !!ctx.isOwner;
     const roleIcon = soyOwner ? "👑" : (ctx.isAdmin ? "🛡️" : "⚔️");
@@ -288,23 +170,22 @@ export default {
 
     const headerText =
       `${greeting}\n\n` +
-      `┏━▣ *${BRAND.name.toUpperCase()}* · \`v${version}\`\n` +
+      `┏━▣ *${BRAND.name}* · \`v${version}\`\n` +
       `┃ ${roleIcon} *Rango:* ${roleLabel}\n` +
       `┃ ⚡ *Activo:* ${uptimeFormatted}\n` +
       `┃ 🛡️ *Comandos:* ${seenNames.size}\n` +
       `┃ ⌨️ *Prefijo:* \`${prefix}\`\n` +
       `┗━▣ *SISTEMA ACTIVO*\n\n`;
 
-    // ── Construcción de Lista de Categorías ──
     const categoryRows = [];
     let fullCategoriesList = "";
 
-    for (const catKey of catOrder) {
+    for (const catKey of CAT_ORDER) {
       const list = cats.get(catKey);
       if (!list || list.length === 0) continue;
       const emoji = CAT_ICONS[catKey] || "📦";
       const label = CAT_LABELS[catKey] || catKey.toUpperCase();
-      const shortDesc = CAT_DESC[catKey] || "Módulo del bot";
+      const shortDesc = CAT_DESC[catKey] || "Módulo del sistema";
 
       categoryRows.push({
         id: `menucat:${catKey}`,
@@ -312,32 +193,11 @@ export default {
         description: `${shortDesc} · ${list.length} cmds`,
       });
 
-      const cmdLines = list.map(c => `\`${prefix}${c.name}\`${getCommandBadges(c)}`);
-      fullCategoriesList += createBracketBox(label.toUpperCase(), cmdLines, emoji);
+      const cmdLines = list.map((c) => `\`${prefix}${c.name}\`${getCommandBadges(c)}`);
+      fullCategoriesList += createBracketBox(label, cmdLines, emoji);
     }
 
-    // ── Botonera limpia y directa (sin botón "Más opciones"; extras quedan guardados) ──
-    const POPULARES = [
-      { cmd: "allmenu", titulo: "📋 Menú Completo", desc: "Lista total de comandos" },
-      { cmd: "play", titulo: "🎧 Descargar Música", desc: "Audio o video por nombre o link" },
-      { cmd: "sticker", titulo: "🔥 Crear Sticker", desc: "Responde a una foto o video" },
-      { cmd: "ia", titulo: "🧠 Inteligencia IA", desc: "Consultas y respuestas al toque" },
-    ];
-    const existentes = new Set();
-    for (const list of cats.values()) for (const c of (list || [])) {
-      existentes.add(c.name);
-      for (const a of (c.aliases || [])) existentes.add(a);
-    }
-    const popularRows = POPULARES
-      .filter(p => existentes.has(p.cmd))
-      .map(p => ({ id: p.cmd, title: p.titulo, description: p.desc }));
-
-    const menuSections = [];
-    if (popularRows.length) {
-      menuSections.push({ title: "⚡ ACCESOS DIRECTOS", highlight_label: "VIP", rows: popularRows });
-    }
-    menuSections.push({ title: "🛡️ MÓDULOS · LEVI-MD", rows: categoryRows });
-
+    const menuSections = [{ title: "🛡️ MÓDULOS · LEVI-MD", rows: categoryRows }];
     const menuButtons = [
       singleSelect("⚔️ Categorías", menuSections),
       ctaUrl("📢 Canal Oficial", channelUrl),
@@ -348,7 +208,7 @@ export default {
     const videoAsset = getVideoAsset();
     const interactiveBody =
       headerText +
-      `> ⚔️ _Toca *Categorías* para desplegar el panel_`;
+      `> ⚔️ _Toca *Categorías* para abrir los módulos_`;
     const fallbackText =
       headerText +
       `_Toca "Leer más" para desplegar todos los comandos_ ⬇️\n` +
@@ -356,9 +216,6 @@ export default {
       fullCategoriesList +
       `📢 *Canal Oficial:* ${channelUrl}`;
 
-    // ── VARIANTES DE RENDERIZADO ──
-
-    // Variante 3: Video Animado GifPlayback
     if (menuVariant === 3 && videoAsset) {
       await enviar(
         sock,
@@ -377,7 +234,6 @@ export default {
       return null;
     }
 
-    // Variante 2: menú en texto, sin botones.
     if (menuVariant === 2) {
       await enviar(
         sock,
@@ -388,7 +244,6 @@ export default {
       return null;
     }
 
-    // Variante 1 (Por defecto): Tarjeta Interactiva con Banner Rotativo
     await enviar(
       sock,
       ctx.chatId,

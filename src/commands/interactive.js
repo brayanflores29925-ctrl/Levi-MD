@@ -397,9 +397,30 @@ export async function sendCarousel(sock, jid, opts = {}) {
   }
 }
 
+function unwrapMessage(content) {
+  let m = content;
+  while (
+    m?.ephemeralMessage?.message ||
+    m?.viewOnceMessage?.message ||
+    m?.viewOnceMessageV2?.message ||
+    m?.viewOnceMessageV2Extension?.message ||
+    m?.documentWithCaptionMessage?.message ||
+    m?.editedMessage?.message
+  ) {
+    m =
+      m.ephemeralMessage?.message ||
+      m.viewOnceMessage?.message ||
+      m.viewOnceMessageV2?.message ||
+      m.viewOnceMessageV2Extension?.message ||
+      m.documentWithCaptionMessage?.message ||
+      m.editedMessage?.message;
+  }
+  return m;
+}
+
 export function parseButtonResponse(rawMsg) {
   if (!rawMsg || !rawMsg.message) return null;
-  const msg = rawMsg.message;
+  const msg = unwrapMessage(rawMsg.message) || rawMsg.message;
 
   if (msg.buttonsResponseMessage?.selectedButtonId) {
     return msg.buttonsResponseMessage.selectedButtonId;
@@ -409,16 +430,15 @@ export function parseButtonResponse(rawMsg) {
     return msg.templateButtonReplyMessage.selectedId;
   }
 
-  const interactive =
-    msg.interactiveResponseMessage ||
-    msg.viewOnceMessage?.message?.interactiveResponseMessage ||
-    msg.viewOnceMessageV2?.message?.interactiveResponseMessage;
+  const interactive = msg.interactiveResponseMessage;
 
   if (interactive?.nativeFlowResponseMessage?.paramsJson) {
     try {
       const parsed = JSON.parse(interactive.nativeFlowResponseMessage.paramsJson);
       if (parsed.id) return parsed.id;
       if (parsed.selected_row_id) return parsed.selected_row_id;
+      if (parsed.selectedId) return parsed.selectedId;
+      if (parsed.rowId) return parsed.rowId;
       if (parsed.values && parsed.values[0]) return parsed.values[0];
     } catch {}
   }

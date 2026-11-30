@@ -1,8 +1,6 @@
 /**
- * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
- * Copyright (C) 2026 riokuroxi-svg
+ * Levi-MD
  * SPDX-License-Identifier: AGPL-3.0-only
- * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
  */
 
 import { pickRandom } from "#lib/random";
@@ -11,21 +9,25 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   readMore,
-  createBracketBox,
   getCommandBadges,
   formatUptime,
-  getTimeGreeting,
-  CATEGORY_EMOJIS,
 } from "../../src/lib/formatter.js";
-import { getVerifiedQuoted, getChannelContext } from "../../src/lib/contextBuilder.js";
+import { getChannelContext } from "../../src/lib/contextBuilder.js";
+import { pickBanner, BRAND } from "#lib/theme";
+import { CAT_LABELS, CAT_ICONS, CAT_ORDER } from "./menucat.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 function getRandomBanner() {
+  try {
+    const porHora = pickBanner();
+    if (porHora) return fs.readFileSync(porHora);
+  } catch {}
+
   const shuffleDir = path.resolve(__dirname, "../../assets/image/shuffle");
   try {
     if (fs.existsSync(shuffleDir)) {
-      const files = fs.readdirSync(shuffleDir).filter(f => /\.(jpe?g|png|webp)$/i.test(f));
+      const files = fs.readdirSync(shuffleDir).filter((f) => /\.(jpe?g|png|webp)$/i.test(f));
       if (files.length > 0) {
         const chosen = pickRandom(files);
         return fs.readFileSync(path.join(shuffleDir, chosen));
@@ -48,39 +50,19 @@ function getRandomBanner() {
   return null;
 }
 
-const CAT_LABELS = {
-  info: "INFORMACIÓN",
-  main: "PRINCIPAL",
-  utils: "UTILIDADES",
-  utility: "HERRAMIENTAS",
-  downloads: "DESCARGAS",
-  anime: "ANIME",
-  stickers: "STICKERS",
-  economy: "ECONOMÍA",
-  games: "JUEGOS",
-  fun: "DIVERSIÓN",
-  gacha: "GACHA & RPG",
-  group: "GRUPOS & ADMIN",
-  profile: "PERFIL",
-  socket: "SOCKETS & BOTS",
-  nsfw: "NSFW +18",
-  owner: "CREADOR / OWNER",
-  otros: "OTROS",
-};
-
 export default {
   name: "allmenu",
   aliases: ["fullmenu", "am", "comandos", "allcommands"],
   category: "info",
   description: "Muestra la lista completa de todos los comandos organizados por categorías",
   usage: ".allmenu",
-  cooldown: 3,
+  cooldown: 2,
 
   async handler(sock, ctx, engine, commands) {
     const prefix = ctx.usedPrefix || ".";
-    const greeting = getTimeGreeting();
-    const uptimeFormatted = formatUptime(engine?.getUptime?.() || (process.uptime() * 1000));
+    const uptimeFormatted = formatUptime(engine?.getUptime?.() || process.uptime() * 1000);
     const channelCtx = getChannelContext({ mentionedJid: [ctx.senderId] });
+    const pushName = (ctx.pushName || "Usuario").trim();
 
     const cats = new Map();
     const seenNames = new Set();
@@ -92,31 +74,27 @@ export default {
       cats.get(c).push(cmd);
     }
 
-    const catOrder = [
-      "info", "main", "downloads", "stickers", "anime", "utils", "utility",
-      "economy", "gacha", "games", "fun", "group", "profile", "socket", "nsfw", "owner", "otros"
-    ];
-
-    let header = `${greeting} *${ctx.pushName || "Usuario"}* 👋\n\n`;
-    header += `╭┈┈⫹⫺ *CATÁLOGO GENERAL* ⫹⫺┈┈╮\n`;
-    header += `│ ◈ Total Comandos: *${seenNames.size}*\n`;
-    header += `│ ◈ Categorías: *${cats.size}*\n`;
-    header += `│ ◈ Uptime: *${uptimeFormatted}*\n`;
-    header += `│ ◈ Prefijo: \`${prefix}\`\n`;
-    header += `╰┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈╯\n\n`;
-    header += `_Presiona "Leer más" para ver todos los comandos_ ⬇️\n`;
+    const header =
+      `⚡ *Catálogo Completo · ${pushName}*\n\n` +
+      `┏━▣ *${BRAND.name.toUpperCase()}*\n` +
+      `┃ 🛡️ *Comandos:* ${seenNames.size}\n` +
+      `┃ 📦 *Módulos:* ${cats.size}\n` +
+      `┃ ⚡ *Activo:* ${uptimeFormatted}\n` +
+      `┃ ⌨️ *Prefijo:* \`${prefix}\`\n` +
+      `┗━▣ *LISTA GENERAL*\n\n` +
+      `> ⬇️ _Toca "Leer más" para desplegar todo_\n`;
 
     let body = "";
-    for (const catKey of catOrder) {
+    for (const catKey of CAT_ORDER) {
       const list = cats.get(catKey);
       if (!list || list.length === 0) continue;
-      const emoji = CATEGORY_EMOJIS[catKey] || "📁";
+      const emoji = CAT_ICONS[catKey] || "📦";
       const label = CAT_LABELS[catKey] || catKey.toUpperCase();
-      const cmdLines = list.map(c => `\`${prefix}${c.name}\`${getCommandBadges(c)}`);
-      body += createBracketBox(label, cmdLines, emoji);
+      const cmdLines = list.map((c) => `┃ ▸ \`${prefix}${c.name}\`${getCommandBadges(c)}`).join("\n");
+      body += `┏━▣ ${emoji} *${label}*\n${cmdLines}\n┗━▣ *${list.length} comandos*\n\n`;
     }
 
-    const fullText = header + readMore + body + `\n_Levi-MD • Basado en Shin-MD por riokuroxi-svg_`;
+    const fullText = header + readMore + body + `_LEVI-MD • MULTI-DEVICE_`;
     const banner = getRandomBanner();
 
     if (banner) {
