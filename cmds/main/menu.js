@@ -10,8 +10,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  toSmallCaps,
-  toMathSansBold,
   readMore,
   createBracketBox,
   getCommandBadges,
@@ -19,11 +17,7 @@ import {
   getTimeGreeting,
   CATEGORY_EMOJIS,
 } from "../../src/lib/formatter.js";
-import {
-  getWeatherSummary,
-  getChannelContext,
-  getVerifiedQuoted,
-} from "../../src/lib/contextBuilder.js";
+import { getChannelContext } from "../../src/lib/contextBuilder.js";
 import { resolveChannel } from "../../src/lib/channel.js";
 
 const CANAL_OFICIAL = "https://whatsapp.com/channel/0029VbDBJk4BfxoCBx5ov41y";
@@ -123,23 +117,44 @@ function localVersion() {
 }
 
 const CAT_LABELS = {
-  info: "INFORMACIÓN",
-  main: "PRINCIPAL",
-  utils: "UTILIDADES",
-  utility: "HERRAMIENTAS",
-  downloads: "DESCARGAS",
-  anime: "ANIME",
-  stickers: "STICKERS",
-  economy: "ECONOMÍA",
-  games: "JUEGOS",
-  fun: "DIVERSIÓN",
-  gacha: "GACHA & RPG",
-  group: "GRUPOS & ADMIN",
-  profile: "PERFIL",
-  socket: "SOCKETS & BOTS",
+  info: "Información",
+  main: "Principal",
+  utils: "Utilidades",
+  utility: "Herramientas",
+  downloads: "Descargas",
+  anime: "Anime",
+  stickers: "Stickers",
+  economy: "Economía",
+  games: "Juegos",
+  fun: "Diversión",
+  gacha: "Gacha & RPG",
+  group: "Grupos & Admin",
+  profile: "Perfil",
+  socket: "Sub-Bots",
   nsfw: "NSFW +18",
-  owner: "CREADOR / OWNER",
-  otros: "OTROS",
+  owner: "Owner",
+  otros: "Otros",
+};
+
+const CAT_ICONS = {
+  ...CATEGORY_EMOJIS,
+  info: "ℹ️",
+  main: "⭐",
+  downloads: "📥",
+  stickers: "🎨",
+  anime: "🍥",
+  utils: "🔧",
+  utility: "🛠️",
+  economy: "💰",
+  gacha: "🎰",
+  games: "🎮",
+  fun: "🎉",
+  group: "👥",
+  profile: "👤",
+  socket: "🤖",
+  nsfw: "🔞",
+  owner: "👑",
+  otros: "📦",
 };
 
 export default {
@@ -160,7 +175,6 @@ export default {
     const greeting = getTimeGreeting();
     const version = localVersion();
     const prefix = ctx.usedPrefix || ".";
-    const weather = await getWeatherSummary();
     const rawChannel = globalThis.links?.channel || CANAL_OFICIAL;
     const channelUrl = rawChannel.includes("0029VbDVFpSGJP89hfZUe522") ? CANAL_OFICIAL : rawChannel;
 
@@ -191,10 +205,10 @@ export default {
         return `❌ La categoría *${sub}* no existe o está vacía.\n\n💡 *Categorías disponibles:*\n> ${catOrder.filter(c => cats.has(c)).join(", ")}`;
       }
 
-      const emoji = CATEGORY_EMOJIS[matchedCat] || "📁";
-      const catTitle = CAT_LABELS[matchedCat] || matchedCat.toUpperCase();
+      const emoji = CAT_ICONS[matchedCat] || "📁";
+      const catTitle = (CAT_LABELS[matchedCat] || matchedCat).toUpperCase();
       const lines = list.map(c => `\`${prefix}${c.name}\`${getCommandBadges(c)} — ${c.description || "Sin descripción"}`);
-      const text = `${greeting}\n\n` + createBracketBox(catTitle, lines, emoji) + `\n_Levi-MD v${version} · AGPL-3.0 · Basado en Shin-MD por riokuroxi-svg_`;
+      const text = `✦ ${greeting}\n\n` + createBracketBox(catTitle, lines, emoji) + `_Levi-MD v${version}_`;
 
       const banner = getRandomBanner();
       if (banner) {
@@ -214,30 +228,20 @@ export default {
       menuVariant = 1;
     }
 
-    // ── Ficha de Usuario y Estado del Bot ──
+    // ── Encabezado limpio y compacto ──
     const ownerJid = engine?.getOwnerJid?.() || process.env.OWNER_NUMBER || "";
     const soyOwner = typeof ctx.isOwner === "function" ? ctx.isOwner(ownerJid) : !!ctx.isOwner;
-    const userRole = soyOwner ? "👑 Creador / Owner" : (ctx.isAdmin ? "🛡️ Administrador" : "👤 Usuario");
-    const pushName = ctx.pushName || "Usuario";
-    const senderNumber = (ctx.senderPn || ctx.senderId || "").split("@")[0].split(":")[0];
+    const roleIcon = soyOwner ? "👑" : (ctx.isAdmin ? "🛡️" : "👤");
+    const roleLabel = soyOwner ? "Owner" : (ctx.isAdmin ? "Admin" : "Usuario");
+    const pushName = (ctx.pushName || "Usuario").trim();
 
-    let headerText = `${greeting}\n\n`;
-    headerText += `      *${pushName}*\n\n`;
-    headerText += `╭┈┈⫹⫺ *INFORMACIÓN ${BRAND.name.toUpperCase()}* ⫹⫺┈┈╮\n`;
-    headerText += `│ ◈ *Nombre* : *${BRAND.name}*\n`;
-    headerText += `│ ◈ *Versión* : *${version}*\n`;
-    headerText += `│ ◈ *Motor* : \`Baileys Multi-Device\`\n`;
-    headerText += `│ ◈ *Uptime* : *${uptimeFormatted}*\n`;
-    headerText += `│ ◈ *Clima* : ${weather}\n`;
-    headerText += `│ ◈ *Comandos* : *${seenNames.size} únicos*\n`;
-    headerText += `╰┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈╯\n\n`;
-
-    headerText += `╭┈┈⫹⫺ *INFORMACIÓN USUARIO* ⫹⫺┈┈╮\n`;
-    headerText += `│ ◈ *Nombre* : *${pushName}*\n`;
-    headerText += `│ ◈ *Rango* : *${userRole}*\n`;
-    headerText += `│ ◈ *Número* : +${senderNumber}\n`;
-    headerText += `│ ◈ *Prefijo* : \`${prefix}\`\n`;
-    headerText += `╰┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈╯\n\n`;
+    const headerText =
+      `✦ ${greeting} *${pushName}*\n\n` +
+      `╭─❖ *${BRAND.name.toUpperCase()}* · \`v${version}\` ❖─╮\n` +
+      `│ ${roleIcon} *Rango* › ${roleLabel}\n` +
+      `│ ⚡ *Activo* › ${uptimeFormatted}\n` +
+      `│ 🧩 *Comandos* › ${seenNames.size} · *Prefijo* › \`${prefix}\`\n` +
+      `╰─────────────────────╯\n\n`;
 
     // ── Construcción de Lista de Categorías ──
     const categoryRows = [];
@@ -246,29 +250,25 @@ export default {
     for (const catKey of catOrder) {
       const list = cats.get(catKey);
       if (!list || list.length === 0) continue;
-      const emoji = CATEGORY_EMOJIS[catKey] || "📁";
+      const emoji = CAT_ICONS[catKey] || "📁";
       const label = CAT_LABELS[catKey] || catKey.toUpperCase();
 
       categoryRows.push({
         id: `menucat:${catKey}`,
         title: `${emoji} ${label}`,
-        description: `${list.length} comandos disponibles`,
+        description: `${list.length} comandos`,
       });
 
       const cmdLines = list.map(c => `\`${prefix}${c.name}\`${getCommandBadges(c)}`);
-      fullCategoriesList += createBracketBox(label, cmdLines, emoji);
+      fullCategoriesList += createBracketBox(label.toUpperCase(), cmdLines, emoji);
     }
 
     // ── Botonera ──────────────────────────────────────────────────
-    // WhatsApp solo dibuja TRES botones: el cuarto se caía sin avisar.
-    // Ahora los de más viajan en la hoja desplegable (bottom_sheet),
-    // y la lista lleva una primera sección destacada con lo que de
-    // verdad usa la gente, para no obligar a bajar por categorías.
     const POPULARES = [
-      { cmd: "play", titulo: "🎵 Descargar música", desc: "Pásame un nombre o un enlace" },
-      { cmd: "sticker", titulo: "🖼️ Hacer sticker", desc: "Responde a una foto o vídeo" },
-      { cmd: "traducir", titulo: "🌐 Traducir", desc: "Responde a un mensaje en otro idioma" },
-      { cmd: "ia", titulo: "🤖 Preguntar a la IA", desc: "Escribe tu pregunta" },
+      { cmd: "play", titulo: "🎵 Descargar música", desc: "Busca por nombre o enlace" },
+      { cmd: "sticker", titulo: "🖼️ Crear sticker", desc: "Responde a una foto o video" },
+      { cmd: "ia", titulo: "🤖 Preguntar a la IA", desc: "Consulta rápida con IA" },
+      { cmd: "traducir", titulo: "🌐 Traducir texto", desc: "Responde al mensaje a traducir" },
     ];
     const existentes = new Set();
     for (const list of cats.values()) for (const c of (list || [])) {
@@ -281,52 +281,53 @@ export default {
 
     const menuSections = [];
     if (popularRows.length) {
-      menuSections.push({ title: "Lo más usado", highlight_label: "TOP", rows: popularRows });
+      menuSections.push({ title: "⭐ Accesos rápidos", highlight_label: "TOP", rows: popularRows });
     }
-    menuSections.push({ title: "Levi-MD · Categorías", rows: categoryRows });
+    menuSections.push({ title: "📂 Categorías de Levi-MD", rows: categoryRows });
 
     const menuButtons = [
       singleSelect("📂 Explorar Categorías", menuSections),
-      quickReply("🗂️ Categorías (.menucat)", "menucat"),
-      quickReply("📜 Ver Todo (.allmenu)", "allmenu"),
-      quickReply("🏓 Ping", "ping"),
       ctaUrl("📢 Canal Oficial", channelUrl),
-      ctaCopy("📋 Copiar prefijo", prefix),
+      quickReply("📜 Menú Completo", "allmenu"),
+      quickReply("🗂️ Categorías", "menucat"),
+      quickReply("🏓 Estado / Ping", "ping"),
+      ctaCopy("📋 Copiar Prefijo", prefix),
       ctaUrl("⭐ Repositorio", "https://github.com/brayanflores29925-ctrl/Levi-MD"),
     ];
     const menuHoja = {
-      titulo: "Levi-MD · más opciones",
-      boton: "Ver todo",
-      divisiones: [2],
+      titulo: "Levi-MD · Opciones rápidas",
+      boton: "✨ Más opciones",
+      divisiones: [3],
     };
 
     const channelCtx = getChannelContext({ mentionedJid: [ctx.senderId] });
     const banner = getRandomBanner();
     const videoAsset = getVideoAsset();
+    const interactiveBody =
+      headerText +
+      `▸ _Toca *Explorar Categorías* abajo para ver los comandos._`;
+    const fallbackText =
+      headerText +
+      `_Toca "Leer más" para desplegar todos los comandos_ ⬇️\n` +
+      readMore +
+      fullCategoriesList +
+      `📢 *Canal Oficial:* ${channelUrl}`;
 
     // ── VARIANTES DE RENDERIZADO ──
 
     // Variante 3: Video Animado GifPlayback
     if (menuVariant === 3 && videoAsset) {
-      const interactiveBody = headerText +
-        `╭──〔 📌 *GUÍA RÁPIDA* 〕──⬣\n` +
-        `│ 🅞 Dueño • 🅟 Premium • 🅐 Admin\n` +
-        `│ 🅖 Grupos • 🅛 Límite\n` +
-        `╰─────────────────────────⬣\n\n` +
-        `_Selecciona una categoría en el botón desplegable de abajo._\n\n` +
-        `📢 *Canal:* ${channelUrl}`;
-
       await enviar(
         sock,
         ctx.chatId,
         {
-          titulo: "✨ LEVI-BOT " + version,
+          titulo: "✦ LEVI-MD ✦",
           texto: interactiveBody,
-          pie: "Levi-Bot • Bot de WhatsApp\nBasado en Shin-MD por riokuroxi-svg",
+          pie: "Levi-MD • Bot Multi-Device",
           video: videoAsset,
           gifPlayback: true,
           botones: menuButtons,
-          respaldo: headerText + readMore + fullCategoriesList + `\n📢 *Canal Oficial:* ${channelUrl}`,
+          respaldo: fallbackText,
         },
         { hoja: menuHoja, citado: ctx.full }
       );
@@ -334,48 +335,27 @@ export default {
     }
 
     // Variante 2: menú en texto, sin botones.
-    //
-    // Antes esta rama se comía TAMBIÉN todos los grupos (`ctx.isGroup ||`),
-    // así que en un grupo el menú nunca llegaba a la tarjeta interactiva:
-    // daba igual cuántos botones se le pusieran, salía como imagen con
-    // texto. Ya no: el grupo recibe la tarjeta igual que un privado, y si
-    // el envío nativo fallara, sendInteractive cae solo a este mismo texto
-    // (va como fallbackText más abajo).
     if (menuVariant === 2) {
-      const finalContent = headerText +
-        `_Toca "Leer más" para desplegar todas las categorías_ ⬇️\n` +
-        readMore +
-        fullCategoriesList +
-        `\n📢 *Canal Oficial:* ${channelUrl}\n_Levi-MD v${version} · Base: Shin-MD por riokuroxi-svg_`;
-
       await enviar(
         sock,
         ctx.chatId,
-        { texto: finalContent, imagen: banner, contexto: channelCtx },
+        { texto: fallbackText, imagen: banner, contexto: channelCtx },
         { citado: ctx.full }
       );
       return null;
     }
 
-    // Variante 1 (Por defecto en DM): Tarjeta Interactiva con Banner Rotativo
-    const interactiveBody = headerText +
-      `╭──〔 📌 *GUÍA RÁPIDA* 〕──⬣\n` +
-      `│ 🅞 Dueño • 🅟 Premium • 🅐 Admin\n` +
-      `│ 🅖 Grupos • 🅛 Límite\n` +
-      `╰─────────────────────────⬣\n\n` +
-      `_Selecciona una categoría en el botón desplegable de abajo para ver sus comandos._\n\n` +
-      `📢 *Canal:* ${channelUrl}`;
-
+    // Variante 1 (Por defecto): Tarjeta Interactiva con Banner Rotativo
     await enviar(
       sock,
       ctx.chatId,
       {
-        titulo: "✨ LEVI-BOT " + version,
+        titulo: "✦ LEVI-MD ✦",
         texto: interactiveBody,
-        pie: "Levi-Bot • Bot de WhatsApp\nBasado en Shin-MD por riokuroxi-svg",
+        pie: "Levi-MD • Bot Multi-Device",
         imagen: banner,
         botones: menuButtons,
-        respaldo: headerText + readMore + fullCategoriesList + `\n📢 *Canal Oficial:* ${channelUrl}`,
+        respaldo: fallbackText,
       },
       { hoja: menuHoja, citado: ctx.full }
     );
