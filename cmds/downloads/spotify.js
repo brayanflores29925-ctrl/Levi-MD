@@ -1,16 +1,12 @@
 /**
- * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
- * Copyright (C) 2026 riokuroxi-svg
+ * Levi-MD
  * SPDX-License-Identifier: AGPL-3.0-only
- * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
  */
-// ═══════════════════════════════════════════════════════════════════
-//  spotify.js — Búsqueda y descarga directa desde Spotify en alta calidad
-// ═══════════════════════════════════════════════════════════════════
 
 import axios from "axios";
 import { getChannelContext } from "../../src/lib/contextBuilder.js";
 
+const GUS_API = (process.env.GUS_API_URL || "https://gus-api-md.vercel.app/api").replace(/\/+$/, "");
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 
 function parseDurationSeconds(durationStr, ms) {
@@ -18,37 +14,99 @@ function parseDurationSeconds(durationStr, ms) {
   if (typeof durationStr === "number" && durationStr > 0) return Math.round(durationStr);
   if (typeof durationStr === "string" && durationStr.includes(":")) {
     const parts = durationStr.split(":").map(Number);
-    if (parts.length === 2) return (parts[0] * 60) + parts[1];
-    if (parts.length === 3) return (parts[0] * 3600) + (parts[1] * 60) + parts[2];
+    if (parts.length === 2) return parts[0] * 60 + parts[1];
+    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
   }
   return 0;
 }
 
-async function searchSpotify(query) {
+export async function searchSpotify(query, limite = 5) {
+  // 1. Gus-API (principal)
+  try {
+    const res = await axios.get(`${GUS_API}/spotify`, {
+      params: { q: query, limite },
+      timeout: 12000,
+      headers: { "User-Agent": UA },
+    });
+    const items = res.data?.data;
+    if ((res.data?.ok || res.data?.status) && Array.isArray(items) && items.length > 0) {
+      return items.map((t) => ({
+        id: t.id || "",
+        title: t.titulo || t.title || "Pista Spotify",
+        artist: t.artista || t.artist || "Spotify",
+        album: t.album || "",
+        duration: t.duracion || t.duration || "",
+        cover: t.portada || t.thumb || t.thumbnail || null,
+        url: t.url || "",
+      })).filter((t) => t.url);
+    }
+  } catch {}
+
+  // 2. Respaldo Izuka
   try {
     const res = await axios.get(`https://my.izuka-api.xyz/api/search/spotify-search?query=${encodeURIComponent(query)}`, {
       timeout: 10000,
       headers: { "User-Agent": UA },
     });
     if (res.data?.status && Array.isArray(res.data.result) && res.data.result.length > 0) {
-      return res.data.result;
+      return res.data.result.map((t) => ({
+        id: t.id || "",
+        title: t.title || t.titulo || "Pista Spotify",
+        artist: t.artist || t.artista || "Spotify",
+        album: t.album || "",
+        duration: t.duration || "",
+        cover: t.thumb || t.thumbnail || null,
+        url: t.url || "",
+      })).filter((t) => t.url);
     }
   } catch {}
 
+  // 3. Respaldo Nexray
   try {
     const res = await axios.get(`https://api.nexray.eu.cc/search/spotify?q=${encodeURIComponent(query)}`, {
       timeout: 10000,
       headers: { "User-Agent": UA },
     });
     if (res.data?.status && Array.isArray(res.data.result) && res.data.result.length > 0) {
-      return res.data.result;
+      return res.data.result.map((t) => ({
+        id: t.id || "",
+        title: t.title || t.titulo || "Pista Spotify",
+        artist: t.artist || t.artista || "Spotify",
+        album: t.album || "",
+        duration: t.duration || "",
+        cover: t.thumbnail || t.thumb || null,
+        url: t.url || "",
+      })).filter((t) => t.url);
     }
   } catch {}
 
   return [];
 }
 
-async function downloadSpotifyTrack(trackUrl) {
+export async function downloadSpotifyTrack(trackUrl) {
+  // 1. Gus-API /spotify/dl (principal)
+  try {
+    const res = await axios.get(`${GUS_API}/spotify/dl`, {
+      params: { url: trackUrl },
+      timeout: 15000,
+      headers: { "User-Agent": UA },
+    });
+    const d = res.data?.data;
+    const audioUrl = d?.descarga || d?.download || d?.download_url || d?.mp3;
+    if ((res.data?.ok || res.data?.status) && audioUrl) {
+      return {
+        url: audioUrl,
+        title: d.titulo || d.title || "",
+        artist: d.artista || d.artist || "",
+        album: d.album || "",
+        cover: d.portada || d.cover_url || null,
+        duration: d.duracion || d.duration || "",
+        provider: "Gus-API",
+      };
+    }
+  } catch {}
+
+  // 2. Respaldo Izuka
   try {
     const res = await axios.get(`https://my.izuka-api.xyz/api/downloader/spotify?url=${encodeURIComponent(trackUrl)}`, {
       timeout: 15000,
@@ -57,15 +115,17 @@ async function downloadSpotifyTrack(trackUrl) {
     if (res.data?.status && res.data?.result?.download_url) {
       return {
         url: res.data.result.download_url,
-        title: res.data.result.title,
-        artist: res.data.result.artist,
-        cover: res.data.result.cover_url,
-        duration: res.data.result.duration,
+        title: res.data.result.title || "",
+        artist: res.data.result.artist || "",
+        album: "",
+        cover: res.data.result.cover_url || null,
+        duration: res.data.result.duration || "",
         provider: "Izuka Spotify",
       };
     }
   } catch {}
 
+  // 3. Respaldo Nexray
   try {
     const res = await axios.get(`https://api.nexray.eu.cc/downloader/spotify?url=${encodeURIComponent(trackUrl)}`, {
       timeout: 15000,
@@ -74,10 +134,11 @@ async function downloadSpotifyTrack(trackUrl) {
     if (res.data?.status && res.data?.result?.url) {
       return {
         url: res.data.result.url,
-        title: res.data.result.title,
-        artist: res.data.result.artist,
+        title: res.data.result.title || "",
+        artist: res.data.result.artist || "",
+        album: "",
         cover: null,
-        duration: null,
+        duration: "",
         provider: "Nexray Spotify",
       };
     }
@@ -86,50 +147,72 @@ async function downloadSpotifyTrack(trackUrl) {
   return null;
 }
 
+async function fetchAudioPayload(audioUrl) {
+  try {
+    const res = await axios.get(audioUrl, {
+      responseType: "arraybuffer",
+      timeout: 45000,
+      maxRedirects: 5,
+      headers: { "User-Agent": UA },
+    });
+    const buf = Buffer.from(res.data);
+    if (buf.length > 20 * 1024) return buf;
+  } catch {}
+  return { url: audioUrl };
+}
+
 export default {
   name: "spotify",
   aliases: ["sp", "spot", "spotifydl", "spotplay", "spdl"],
   category: "downloads",
-  description: "Busca y descarga canciones de Spotify en formato MP3 🎵",
+  description: "Busca y descarga canciones de Spotify en formato MP3",
   usage: ".spotify <canción o link>",
-  cooldown: 8,
+  cooldown: 5,
   ownerOnly: false,
   groupOnly: false,
   adminOnly: false,
 
   async handler(sock, ctx) {
+    const prefix = ctx.usedPrefix || ".";
     if (!ctx.arg) {
-      return "🟢 *SPOTIFY MUSIC PLAYER*\n\n" +
-        "Uso: `" + (ctx.usedPrefix || ".") + "spotify <canción o link>`\n" +
-        "Ej: `" + (ctx.usedPrefix || ".") + "spotify bad bunny monaco`\n" +
-        "Ej: `" + (ctx.usedPrefix || ".") + "spotify https://open.spotify.com/track/4uqSCeVrUPyz2CJlVrglOS`";
+      return (
+        `┏━▣ 🎧 *SPOTIFY · LEVI-MD*\n` +
+        `┃ ▸ *Uso:* \`${prefix}spotify <canción o link>\`\n` +
+        `┃ ▸ *Ej:* \`${prefix}spotify bad bunny monaco\`\n` +
+        `┗━▣`
+      );
     }
 
     const channelCtx = getChannelContext({ mentionedJid: [ctx.senderId] });
-    const isSpotifyUrl = /^https?:\/\/open\.spotify\.com\/track\/[a-zA-Z0-9]+/i.test(ctx.arg.trim());
+    const rawArg = ctx.arg.trim();
+    const isSpotifyUrl = /^https?:\/\/open\.spotify\.com\/(intl-[a-z-]+\/)?track\/[a-zA-Z0-9]+/i.test(rawArg);
 
-    let targetUrl = ctx.arg.trim();
+    let targetUrl = rawArg;
     let trackMeta = null;
 
-    const waitMsg = await sock.sendMessage(ctx.chatId, {
-      text: "⏳ *Procesando pista de Spotify...*\n_" + ctx.arg.slice(0, 45) + "_",
-      contextInfo: channelCtx,
-    }, { quoted: ctx.full });
+    const waitMsg = await sock.sendMessage(
+      ctx.chatId,
+      {
+        text: `⏳ *Buscando en Spotify...*\n> _${rawArg.slice(0, 50)}_`,
+        contextInfo: channelCtx,
+      },
+      { quoted: ctx.full }
+    );
 
     const key = waitMsg?.key;
 
     if (!isSpotifyUrl) {
       try {
-        const results = await searchSpotify(ctx.arg);
+        const results = await searchSpotify(rawArg, 3);
         if (!results || results.length === 0) {
-          const errTxt = "❌ No se encontraron pistas en Spotify para: *" + ctx.arg + "*";
+          const errTxt = `❌ No se encontraron pistas en Spotify para: *${rawArg}*`;
           if (key) await sock.sendMessage(ctx.chatId, { text: errTxt, edit: key });
           return null;
         }
         trackMeta = results[0];
         targetUrl = trackMeta.url;
       } catch (e) {
-        const errTxt = "❌ Error al buscar en Spotify: " + e.message;
+        const errTxt = `❌ Error al buscar en Spotify: ${e.message}`;
         if (key) await sock.sendMessage(ctx.chatId, { text: errTxt, edit: key });
         return null;
       }
@@ -138,55 +221,72 @@ export default {
     try {
       const dl = await downloadSpotifyTrack(targetUrl);
       if (!dl?.url) {
-        const errTxt = "❌ No se pudo descargar la pista de Spotify. Intenta con `.play <nombre>`.";
+        const errTxt = `❌ No se pudo descargar la pista de Spotify. Prueba con \`${prefix}play <nombre>\`.`;
         if (key) await sock.sendMessage(ctx.chatId, { text: errTxt, edit: key });
         return null;
       }
 
       const title = dl.title || trackMeta?.title || "Pista Spotify";
       const artist = dl.artist || trackMeta?.artist || "Spotify";
-      const duration = trackMeta?.duration || (dl.duration ? `${Math.floor(dl.duration / 60)}:${String(dl.duration % 60).padStart(2, "0")}` : "N/A");
-      const cover = dl.cover || trackMeta?.thumb || trackMeta?.thumbnail;
-      const trackSeconds = parseDurationSeconds(duration, (dl.duration || 0) * 1000);
+      const album = dl.album || trackMeta?.album || "";
+      const duration =
+        trackMeta?.duration ||
+        (typeof dl.duration === "number" && dl.duration > 0
+          ? `${Math.floor(dl.duration / 60)}:${String(dl.duration % 60).padStart(2, "0")}`
+          : dl.duration || "");
+      const cover = dl.cover || trackMeta?.cover || null;
+      const trackSeconds = parseDurationSeconds(
+        duration,
+        typeof dl.duration === "number" ? dl.duration * 1000 : 0
+      );
 
-      let cardText = `╭┈┈⫹⫺ *SPOTIFY DOWNLOADER* ⫹⫺┈┈╮\n`;
-      cardText += `│ ◈ *Título* : *${title}*\n`;
-      cardText += `│ ◈ *Artista* : *${artist}*\n`;
-      cardText += `│ ◈ *Duración* : *${duration}*\n`;
-      cardText += `│ ◈ *Origen* : \`Spotify High Quality\`\n`;
-      cardText += `╰┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈╯\n\n`;
-      cardText += `_⏳ Enviando archivo de audio..._`;
+      let cardText =
+        `┏━▣ 🎧 *SPOTIFY · LEVI-MD*\n` +
+        `┃ 🎵 *Título:* ${title}\n` +
+        `┃ 👤 *Artista:* ${artist}\n`;
+      if (album) cardText += `┃ 💿 *Álbum:* ${album}\n`;
+      if (duration) cardText += `┃ ⏱️ *Duración:* ${duration}\n`;
+      cardText += `┗━▣ _Enviando audio MP3..._`;
 
       if (cover) {
         try {
-          await sock.sendMessage(ctx.chatId, {
-            image: { url: cover },
-            caption: cardText,
-            contextInfo: channelCtx,
-          }, { quoted: ctx.full });
+          await sock.sendMessage(
+            ctx.chatId,
+            {
+              image: { url: cover },
+              caption: cardText,
+              contextInfo: channelCtx,
+            },
+            { quoted: ctx.full }
+          );
         } catch {}
       }
 
       const safeFileName = `${artist} - ${title}`.replace(/[/\\?*:<>|"]/g, "").slice(0, 75) + ".mp3";
+      const audioPayload = await fetchAudioPayload(dl.url);
 
-      const audioMsg = await sock.sendMessage(ctx.chatId, {
-        audio: { url: dl.url },
-        mimetype: "audio/mpeg",
-        fileName: safeFileName,
-        seconds: trackSeconds,
-        ptt: false,
-        contextInfo: channelCtx,
-      }, { quoted: ctx.full });
+      const audioMsg = await sock.sendMessage(
+        ctx.chatId,
+        {
+          audio: audioPayload,
+          mimetype: "audio/mpeg",
+          fileName: safeFileName,
+          seconds: trackSeconds,
+          ptt: false,
+          contextInfo: channelCtx,
+        },
+        { quoted: ctx.full }
+      );
 
       if (key) {
         try {
-          await sock.sendMessage(ctx.chatId, { text: "✅ *Audio entregado con éxito!*", edit: key }, { _priority: true });
+          await sock.sendMessage(ctx.chatId, { text: `✅ *${title}* — ${artist}`, edit: key }, { _priority: true });
         } catch {}
       }
 
       return audioMsg ? null : "⚠️ No se pudo enviar el archivo de audio.";
     } catch (err) {
-      const errTxt = "❌ Error al descargar de Spotify: " + err.message;
+      const errTxt = `❌ Error al descargar de Spotify: ${err.message}`;
       if (key) {
         try { await sock.sendMessage(ctx.chatId, { text: errTxt, edit: key }); } catch {}
         return null;

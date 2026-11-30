@@ -88,6 +88,53 @@ export function loadYtCookies() {
 }
 
 /**
+ * ⚡ Proveedor Principal: Gus-API Spotify CDN
+ */
+async function resolveSpotifyGus(query) {
+  const base = (process.env.GUS_API_URL || "https://gus-api-md.vercel.app/api").replace(/\/+$/, "");
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT);
+  try {
+    const sRes = await fetch(`${base}/spotify?q=${encodeURIComponent(query)}&limite=3`, {
+      headers: { "User-Agent": YT_UA },
+      signal: ctrl.signal,
+    });
+    const sData = await sRes.json();
+    const items = sData?.data;
+    if ((!sData?.ok && !sData?.status) || !Array.isArray(items) || items.length === 0) {
+      throw new Error("No Gus Spotify tracks");
+    }
+
+    const track = items[0];
+    const dlRes = await fetch(`${base}/spotify/dl?url=${encodeURIComponent(track.url)}`, {
+      headers: { "User-Agent": YT_UA },
+      signal: ctrl.signal,
+    });
+    const dlData = await dlRes.json();
+    const d = dlData?.data;
+    const dlUrl = d?.descarga || d?.download || d?.download_url;
+    if ((!dlData?.ok && !dlData?.status) || !dlUrl) {
+      throw new Error("No Gus Spotify download URL");
+    }
+
+    const durStr = track.duracion || d.duracion || "";
+    const durSec = parseDurationSeconds(durStr, 0);
+
+    return {
+      url: dlUrl,
+      title: d.titulo || track.titulo || "Spotify Audio",
+      author: d.artista || track.artista || "Spotify",
+      duration: durStr || (durSec ? `${Math.floor(durSec / 60)}:${String(durSec % 60).padStart(2, "0")}` : "0:00"),
+      seconds: durSec,
+      thumbnail: d.portada || track.portada || null,
+      provider: "Gus-API Spotify",
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * ⚡ Proveedor 1: Izuka Spotify High-Speed CDN
  */
 async function resolveSpotifyIzuka(query) {
@@ -319,6 +366,7 @@ export async function getAudioUrl(query) {
   // 3. Carrera Concurrente Turbo (Promise.any) entre los CDNs más rápidos
   try {
     const winner = await Promise.any([
+      resolveSpotifyGus(cleanQuery),
       resolveSpotifyIzuka(cleanQuery),
       resolveSpotifyNexray(cleanQuery),
       resolveSoundCloud(cleanQuery),
