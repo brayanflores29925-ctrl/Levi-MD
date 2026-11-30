@@ -14,7 +14,6 @@ import {
   createBracketBox,
   getCommandBadges,
   formatUptime,
-  getTimeGreeting,
   CATEGORY_EMOJIS,
 } from "../../src/lib/formatter.js";
 import { getChannelContext } from "../../src/lib/contextBuilder.js";
@@ -157,6 +156,38 @@ const CAT_ICONS = {
   otros: "📦",
 };
 
+function saludoConNombre(nombre) {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 12) return `✦ *¡Buenos días, ${nombre}!* 🌅`;
+  if (h >= 12 && h < 19) return `✦ *¡Buenas tardes, ${nombre}!* ☀️`;
+  return `✦ *¡Buenas noches, ${nombre}!* 🌙`;
+}
+
+function uptimeCorto(ms) {
+  const full = formatUptime(ms);
+  // Si ya lleva minutos u horas, quitar los segundos sueltos para que se vea más limpio
+  const partes = full.split(" ").filter(Boolean);
+  return partes.length > 1 ? partes.filter(p => !p.endsWith("s")).join(" ") : full;
+}
+
+// Guardado por si en el futuro se vuelve a activar el botón desplegable "Más opciones"
+export function obtenerOpcionesGuardadas(prefix) {
+  return {
+    botonesExtra: [
+      quickReply("📜 Menú Completo", "allmenu"),
+      quickReply("🗂️ Categorías", "menucat"),
+      quickReply("🏓 Estado / Ping", "ping"),
+      ctaCopy("📋 Copiar Prefijo", prefix),
+      ctaUrl("⭐ Repositorio", "https://github.com/brayanflores29925-ctrl/Levi-MD"),
+    ],
+    hoja: {
+      titulo: "Levi-MD · Opciones rápidas",
+      boton: "✨ Más opciones",
+      divisiones: [3],
+    },
+  };
+}
+
 export default {
   name: "menu",
   aliases: ["help", "ayuda", "h", "menupanel"],
@@ -171,8 +202,9 @@ export default {
     canalPendienteRefrescar = false;
     resolveChannel(sock, db, forzarCanal).catch(() => {});
     const uptimeMs = engine?.getUptime?.() || (process.uptime() * 1000);
-    const uptimeFormatted = formatUptime(uptimeMs);
-    const greeting = getTimeGreeting();
+    const uptimeFormatted = uptimeCorto(uptimeMs);
+    const pushName = (ctx.pushName || "Usuario").trim();
+    const greeting = saludoConNombre(pushName);
     const version = localVersion();
     const prefix = ctx.usedPrefix || ".";
     const rawChannel = globalThis.links?.channel || CANAL_OFICIAL;
@@ -208,7 +240,7 @@ export default {
       const emoji = CAT_ICONS[matchedCat] || "📁";
       const catTitle = (CAT_LABELS[matchedCat] || matchedCat).toUpperCase();
       const lines = list.map(c => `\`${prefix}${c.name}\`${getCommandBadges(c)} — ${c.description || "Sin descripción"}`);
-      const text = `✦ ${greeting}\n\n` + createBracketBox(catTitle, lines, emoji) + `_Levi-MD v${version}_`;
+      const text = `${greeting}\n\n` + createBracketBox(catTitle, lines, emoji) + `_❦ Levi-MD v${version}_`;
 
       const banner = getRandomBanner();
       if (banner) {
@@ -228,20 +260,20 @@ export default {
       menuVariant = 1;
     }
 
-    // ── Encabezado limpio y compacto ──
+    // ── Panel estético (diseñado para no cortarse en pantallas móviles) ──
     const ownerJid = engine?.getOwnerJid?.() || process.env.OWNER_NUMBER || "";
     const soyOwner = typeof ctx.isOwner === "function" ? ctx.isOwner(ownerJid) : !!ctx.isOwner;
     const roleIcon = soyOwner ? "👑" : (ctx.isAdmin ? "🛡️" : "👤");
     const roleLabel = soyOwner ? "Owner" : (ctx.isAdmin ? "Admin" : "Usuario");
-    const pushName = (ctx.pushName || "Usuario").trim();
 
     const headerText =
-      `✦ ${greeting} *${pushName}*\n\n` +
-      `╭─❖ *${BRAND.name.toUpperCase()}* · \`v${version}\` ❖─╮\n` +
-      `│ ${roleIcon} *Rango* › ${roleLabel}\n` +
-      `│ ⚡ *Activo* › ${uptimeFormatted}\n` +
-      `│ 🧩 *Comandos* › ${seenNames.size} · *Prefijo* › \`${prefix}\`\n` +
-      `╰─────────────────────╯\n\n`;
+      `${greeting}\n\n` +
+      `╭─❖ *${BRAND.name.toUpperCase()}* \`v${version}\`\n` +
+      `│ ${roleIcon} *Rango:* ${roleLabel}\n` +
+      `│ ⚡ *Activo:* ${uptimeFormatted}\n` +
+      `│ 🧩 *Comandos:* ${seenNames.size}\n` +
+      `│ ⌨️ *Prefijo:* \`${prefix}\`\n` +
+      `╰─❖ _Sistema Online_\n\n`;
 
     // ── Construcción de Lista de Categorías ──
     const categoryRows = [];
@@ -263,12 +295,12 @@ export default {
       fullCategoriesList += createBracketBox(label.toUpperCase(), cmdLines, emoji);
     }
 
-    // ── Botonera ──────────────────────────────────────────────────
+    // ── Botonera limpia (sin botón "Más opciones"; extras quedan guardados en obtenerOpcionesGuardadas) ──
     const POPULARES = [
+      { cmd: "allmenu", titulo: "📜 Ver todos los comandos", desc: "Lista completa del bot" },
       { cmd: "play", titulo: "🎵 Descargar música", desc: "Busca por nombre o enlace" },
       { cmd: "sticker", titulo: "🖼️ Crear sticker", desc: "Responde a una foto o video" },
       { cmd: "ia", titulo: "🤖 Preguntar a la IA", desc: "Consulta rápida con IA" },
-      { cmd: "traducir", titulo: "🌐 Traducir texto", desc: "Responde al mensaje a traducir" },
     ];
     const existentes = new Set();
     for (const list of cats.values()) for (const c of (list || [])) {
@@ -288,24 +320,14 @@ export default {
     const menuButtons = [
       singleSelect("📂 Explorar Categorías", menuSections),
       ctaUrl("📢 Canal Oficial", channelUrl),
-      quickReply("📜 Menú Completo", "allmenu"),
-      quickReply("🗂️ Categorías", "menucat"),
-      quickReply("🏓 Estado / Ping", "ping"),
-      ctaCopy("📋 Copiar Prefijo", prefix),
-      ctaUrl("⭐ Repositorio", "https://github.com/brayanflores29925-ctrl/Levi-MD"),
     ];
-    const menuHoja = {
-      titulo: "Levi-MD · Opciones rápidas",
-      boton: "✨ Más opciones",
-      divisiones: [3],
-    };
 
     const channelCtx = getChannelContext({ mentionedJid: [ctx.senderId] });
     const banner = getRandomBanner();
     const videoAsset = getVideoAsset();
     const interactiveBody =
       headerText +
-      `▸ _Toca *Explorar Categorías* abajo para ver los comandos._`;
+      `> 📂 _Selecciona una categoría abajo_`;
     const fallbackText =
       headerText +
       `_Toca "Leer más" para desplegar todos los comandos_ ⬇️\n` +
@@ -321,15 +343,15 @@ export default {
         sock,
         ctx.chatId,
         {
-          titulo: "✦ LEVI-MD ✦",
+          titulo: "",
           texto: interactiveBody,
-          pie: "Levi-MD • Bot Multi-Device",
+          pie: "❦ Levi-MD • Multi-Device",
           video: videoAsset,
           gifPlayback: true,
           botones: menuButtons,
           respaldo: fallbackText,
         },
-        { hoja: menuHoja, citado: ctx.full }
+        { citado: ctx.full }
       );
       return null;
     }
@@ -350,14 +372,14 @@ export default {
       sock,
       ctx.chatId,
       {
-        titulo: "✦ LEVI-MD ✦",
+        titulo: "",
         texto: interactiveBody,
-        pie: "Levi-MD • Bot Multi-Device",
+        pie: "❦ Levi-MD • Multi-Device",
         imagen: banner,
         botones: menuButtons,
         respaldo: fallbackText,
       },
-      { hoja: menuHoja, citado: ctx.full }
+      { citado: ctx.full }
     );
 
     return null;
