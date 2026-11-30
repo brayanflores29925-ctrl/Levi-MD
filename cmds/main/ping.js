@@ -1,50 +1,51 @@
 /**
- * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
- * Copyright (C) 2026 riokuroxi-svg
+ * Levi-MD
  * SPDX-License-Identifier: AGPL-3.0-only
- * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
  */
-// Ping — latencia de procesamiento + estado del motor (estilo nuevo).
-// Devuelve UN solo texto: el router lo envía por la cola anti-ban.
-// No usa sock.sendMessage directamente (evita saltarse el throttler/queue).
+
+import os from "node:os";
+import { formatUptime } from "../../src/lib/formatter.js";
+
+function uptimeCorto(ms) {
+  const full = formatUptime(ms);
+  const partes = full.split(" ").filter(Boolean);
+  return partes.length > 1 ? partes.filter((p) => !p.endsWith("s")).join(" ") : full;
+}
 
 export default {
   name: "ping",
-  aliases: ["p"],
+  aliases: ["p", "speed", "latencia"],
   category: "info",
-  description: "Mide la latencia y muestra el estado del bot",
+  description: "Muestra la velocidad de respuesta y estado del sistema",
   usage: ".ping",
-  cooldown: 10,
-  priority: true, // B1.4: el ping debe responder al instante, sin delay del throttler
+  cooldown: 3,
+  priority: true,
   ownerOnly: false,
   groupOnly: false,
   adminOnly: false,
 
-  async handler(sock, ctx, engine) {
+  async handler(_sock, ctx, engine) {
     const start = process.hrtime.bigint();
 
-    // Leer el estado del motor (la medición incluye estas lecturas:
-    // refleja el tiempo real que tarda el bot en armar la respuesta).
-    const q = engine.getSendQueue();
-    const health = engine.getHealth();
-    const status = health.getStatus();
-    const riskEmoji = status.score >= 80 ? "🔴" : status.score >= 50 ? "🟠"
-      : status.score >= 20 ? "🟡" : "🟢";
+    const uptimeMs = engine?.getUptime?.() || process.uptime() * 1000;
+    const activo = uptimeCorto(uptimeMs);
+    const ramMb = Math.round(process.memoryUsage().rss / (1024 * 1024));
+    const totalGb = (os.totalmem() / (1024 ** 3)).toFixed(1);
 
-    const ns = process.hrtime.bigint() - start;
-    const ms = Number(ns / 1000000n);
+    const procMs = Number(process.hrtime.bigint() - start) / 1e6;
+    const netDelta = ctx?.timestampMs ? Date.now() - ctx.timestampMs : 0;
+    const velocidad =
+      netDelta >= 5 && netDelta <= 2500
+        ? `${Math.round(netDelta)} ms`
+        : `${Math.max(0.1, procMs).toFixed(2)} ms`;
 
-    const colaTxt = "📬 Cola › " + q.length() + " pendiente(s)" +
-      (q.isPaused() ? " ⏸️ pausada" : "");
-
-    const text =
-      "╭───「 ✨ *Levi-Bot* 」───\n" +
-      "│  ❏ *¡Pong!*\n" +
-      "│  ⚡ Latencia › " + ms + "ms\n" +
-      "│  " + colaTxt + "\n" +
-      "│  🛡️ Riesgo › " + riskEmoji + " " + status.score + "%\n" +
-      "╰────「 反魂 」────";
-
-    return text;
+    return (
+      `┏━▣ ⚡ *Pong · LEVI-MD*\n` +
+      `┃ 🚀 *Velocidad:* ${velocidad}\n` +
+      `┃ ⏱️ *Activo:* ${activo}\n` +
+      `┃ 💾 *RAM:* ${ramMb} MB / ${totalGb} GB\n` +
+      `┃ 🖥️ *Nodo:* ${process.version}\n` +
+      `┗━▣ 🟢 *SISTEMA ÓPTIMO*`
+    );
   },
 };

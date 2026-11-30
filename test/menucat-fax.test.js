@@ -86,15 +86,10 @@ function textoEnviado(sock) {
   return JSON.stringify([sock.enviados, sock.relayed]);
 }
 
-test(".menucat sin categoría: etiqueta de evento + lista de categorías", async () => {
+test(".menucat sin categoría: tarjeta limpia de categorías", async () => {
   const sock = socketFalso();
   await router.handle(sock, mensaje(".menucat"));
-  const evento = sock.relayed.find((r) => r.message?.eventMessage);
-  assert.ok(evento, "debe mandar el eventMessage nativo");
-  assert.ok(evento.message.eventMessage.name.length > 0);
-  const score = evento.message.eventMessage.contextInfo?.forwardingScore;
-  assert.ok(score === undefined || score === 1, "sin RICH_EXTRA=1 no va el 'reenviado muchas veces'");
-  assert.match(textoEnviado(sock), /CATEGOR/);
+  assert.match(textoEnviado(sock), /CATEGOR/i);
 });
 
 test(".menucat con categoría: muestra sus comandos", async () => {

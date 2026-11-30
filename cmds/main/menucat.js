@@ -274,7 +274,7 @@ export default {
     const list = cats.get(matchedCat) || [];
     if (list.length === 0) {
       const disponibles = CAT_ORDER.filter((c) => cats.has(c)).map((c) => `\`${prefix}menucat ${c}\``).join(", ");
-      return `❌ La categoría *${sub}* no existe.\n\n> 📦 *Disponibles:* ${disponibles}`;
+      return `❌ Categoría *${sub}* no encontrada.\n\n> 📦 *Disponibles:* ${disponibles}`;
     }
 
     const emoji = CAT_ICONS[matchedCat] || "📦";
