@@ -22,6 +22,7 @@ import ytdl from "@distube/ytdl-core";
 import { loadYtCookies } from "#downloader";
 import { searchYouTube, getYouTubeVideoId, getVideoInfoById } from "#lib/youtubeSearch";
 import { getChannelContext } from "../../src/lib/contextBuilder.js";
+import { getYtdlpEnv } from "#lib/ytdlp";
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 
@@ -209,7 +210,8 @@ export default {
             timeout: 12 * 60 * 1000,
             maxBuffer: 16 * 1024 * 1024,
             windowsHide: true,
-            cwd: tmpDir
+            cwd: tmpDir,
+            env: getYtdlpEnv()
           });
 
           const files = fs.readdirSync(tmpDir)
