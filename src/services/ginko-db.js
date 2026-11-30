@@ -131,9 +131,15 @@ function claveUsuario(id) {
 }
 
 const mem = new Map();
+const MEM_MAX = 1500;
+const lastFlushByUser = new Map();
+const PASSIVE_FLUSH_MS = 20000;
 function ck(t, i) { return t + ":" + i; }
 function gC(k) { const e = mem.get(k); if (!e) return undefined; if (Date.now() - e.ts > e.ttl) { mem.delete(k); return undefined; } return e.d; }
-function sC(k, d, t) { mem.set(k, { d, ts: Date.now(), ttl: t || 600000 }); }
+function sC(k, d, t) {
+  mem.set(k, { d, ts: Date.now(), ttl: t || 600000 });
+  if (mem.size > MEM_MAX) mem.delete(mem.keys().next().value);
+}
 function dC(k) { mem.delete(k); }
 function sv(v) { if (v === null || v === undefined) return null; if (typeof v === "object") return JSON.stringify(v); if (typeof v === "boolean") return v ? 1 : 0; return v; }
 function pj(v, f) { if (v == null) return f; if (typeof v !== "string") return v; try { return JSON.parse(v); } catch { return f; } }
@@ -434,47 +440,69 @@ const gdb = {
     try {
       const uid = claveUsuario(senderId);
       const u = this.getUser(uid);
+      if (!u) return;
       const cleanName = typeof pushName === "string" ? pushName.trim() : "";
-      const nextExp = (u?.exp || 0) + (isCommand ? 15 : 8);
-      const nextCmds = (u?.usedcommands || 0) + (isCommand ? 1 : 0);
-      dC(ck("u", uid));
-      if (cleanName && cleanName !== u?.name) {
-        r("UPDATE g_users SET name = ?, exp = ?, usedcommands = ? WHERE id = ?", cleanName, nextExp, nextCmds, uid);
-      } else {
-        r("UPDATE g_users SET exp = ?, usedcommands = ? WHERE id = ?", nextExp, nextCmds, uid);
+      const nextExp = (u.exp || 0) + (isCommand ? 15 : 8);
+      const nextCmds = (u.usedcommands || 0) + (isCommand ? 1 : 0);
+      const nameChanged = Boolean(cleanName && cleanName !== u.name);
+      const updatedUser = { ...u, exp: nextExp, usedcommands: nextCmds, ...(nameChanged ? { name: cleanName } : {}) };
+      sC(ck("u", uid), updatedUser);
+
+      const lastFlush = lastFlushByUser.get(uid) || 0;
+      const shouldFlush = isCommand || nameChanged || now - lastFlush >= PASSIVE_FLUSH_MS;
+
+      if (shouldFlush) {
+        lastFlushByUser.set(uid, now);
+        if (lastFlushByUser.size > 1500) lastFlushByUser.delete(lastFlushByUser.keys().next().value);
+        if (nameChanged) {
+          r("UPDATE g_users SET name = ?, exp = ?, usedcommands = ? WHERE id = ?", cleanName, nextExp, nextCmds, uid);
+        } else {
+          r("UPDATE g_users SET exp = ?, usedcommands = ? WHERE id = ?", nextExp, nextCmds, uid);
+        }
       }
 
       if (isGroup && chatId) {
         const cu = this.getChatUser(chatId, uid);
-        const today = new Date(now).toISOString().slice(0, 10);
-        const stats = cu?.stats && typeof cu.stats === "object" && !Array.isArray(cu.stats) ? { ...cu.stats } : {};
-        const day = stats[today] || { msgs: 0, cmds: 0 };
-        day.msgs = (day.msgs || 0) + 1;
-        if (isCommand) day.cmds = (day.cmds || 0) + 1;
-        stats[today] = day;
-        const keys = Object.keys(stats).sort();
-        if (keys.length > 35) {
-          for (const old of keys.slice(0, keys.length - 35)) delete stats[old];
-        }
-        dC(ck("cu", chatId + ":" + uid));
-        if (isCommand) {
-          r(
-            "UPDATE g_chat_users SET stats = ?, lastCmd = ?, usedTime = ? WHERE chat_id = ? AND user_id = ?",
-            JSON.stringify(stats),
-            now,
-            String(now),
-            chatId,
-            uid
-          );
-        } else {
-          r("UPDATE g_chat_users SET stats = ? WHERE chat_id = ? AND user_id = ?", JSON.stringify(stats), chatId, uid);
+        if (cu) {
+          const today = new Date(now).toISOString().slice(0, 10);
+          const stats = cu.stats && typeof cu.stats === "object" && !Array.isArray(cu.stats) ? { ...cu.stats } : {};
+          const day = stats[today] ? { ...stats[today] } : { msgs: 0, cmds: 0 };
+          day.msgs = (day.msgs || 0) + 1;
+          if (isCommand) day.cmds = (day.cmds || 0) + 1;
+          stats[today] = day;
+          const keys = Object.keys(stats);
+          if (keys.length > 35) {
+            for (const old of keys.sort().slice(0, keys.length - 35)) delete stats[old];
+          }
+          const updatedCu = {
+            ...cu,
+            stats,
+            ...(isCommand ? { lastCmd: now, usedTime: String(now) } : {}),
+          };
+          sC(ck("cu", chatId + ":" + uid), updatedCu);
+
+          if (isCommand) {
+            r(
+              "UPDATE g_chat_users SET stats = ?, lastCmd = ?, usedTime = ? WHERE chat_id = ? AND user_id = ?",
+              JSON.stringify(stats),
+              now,
+              String(now),
+              chatId,
+              uid
+            );
+          } else if (shouldFlush) {
+            r("UPDATE g_chat_users SET stats = ? WHERE chat_id = ? AND user_id = ?", JSON.stringify(stats), chatId, uid);
+          }
         }
       }
 
       if (isCommand && botId) {
         const st = this.getSettings(botId);
-        dC(ck("s", botId));
-        r("UPDATE g_settings SET commandsejecut = ? WHERE id = ?", (st?.commandsejecut || 0) + 1, botId);
+        if (st) {
+          const nextExec = (st.commandsejecut || 0) + 1;
+          sC(ck("s", botId), { ...st, commandsejecut: nextExec });
+          r("UPDATE g_settings SET commandsejecut = ? WHERE id = ?", nextExec, botId);
+        }
       }
     } catch {}
   },

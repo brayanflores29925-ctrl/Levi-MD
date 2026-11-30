@@ -43,6 +43,7 @@ export function carpetasTemporales(raiz = process.cwd()) {
     { dir: path.join(raiz, "tmp"), todo: true },
     { dir: path.join(raiz, "temp"), todo: true },
     { dir: path.join(raiz, "bin", ".tmp"), todo: true },
+    { dir: path.join(raiz, "cache", "play-audio"), todo: true },
     { dir: os.tmpdir(), todo: false },
   ];
 }

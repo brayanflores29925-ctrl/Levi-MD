@@ -14,7 +14,7 @@
 import log from "#logger";
 import { loadCommands, reloadCommand } from "#commands";
 import { botJid, isAdmin, serializeMessage } from "#serialize";
-import { buildCommandContext } from "./context.js";
+import { buildCommandContext, buildEnrichedMessage } from "./context.js";
 import createCooldown from "#cooldown";
 import checkPermissions from "#permissions";
 import { parseButtonResponse } from "#interactive";
@@ -86,15 +86,40 @@ export function createRouter(engine, opts) {
 
   /**
    * Ejecuta hooks before() registrados (antilink, antistatus, afk...)
+   * Solo consulta metadatos/admins del grupo cuando el mensaje realmente puede
+   * requerirlo (enlaces o menciones de estado), evitando 3 consultas por cada chat normal.
    */
   async function runBefores(sock, ctx) {
     if (!commands?.befores?.length) return;
-    const { msg, groupMetadata, participants, isAdmins, isBotAdmins, isOwner } =
-      await buildCommandContext(sock, ctx, engine, {
+    const rawMsg = ctx.full?.message || {};
+    const necesitaGrupo =
+      ctx.isGroup &&
+      (/(https?:\/\/|chat\.whatsapp\.com|whatsapp\.com\/channel|t\.me\/)/i.test(ctx.text || "") ||
+        Boolean(rawMsg.groupStatusMentionMessage) ||
+        Boolean(rawMsg.ephemeralMessage?.message?.groupStatusMentionMessage));
+
+    let contextData;
+    if (necesitaGrupo) {
+      contextData = await buildCommandContext(sock, ctx, engine, {
         commandName: ctx.commandName,
         isCommands: !!ctx.isCommands,
       });
+    } else {
+      const msg = buildEnrichedMessage(sock, ctx, {
+        commandName: ctx.commandName,
+        isCommands: !!ctx.isCommands,
+      });
+      contextData = {
+        msg,
+        groupMetadata: null,
+        participants: [],
+        isAdmins: false,
+        isBotAdmins: false,
+        isOwner: false,
+      };
+    }
 
+    const { msg, groupMetadata, participants, isAdmins, isBotAdmins, isOwner } = contextData;
     for (const hook of commands.befores) {
       try {
         await hook.fn({ msg, sock, groupMetadata, participants, isAdmins, isBotAdmins, isOwner });

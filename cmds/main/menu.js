@@ -38,10 +38,33 @@ if (Array.isArray(globalThis.owner)) {
   }
 }
 
+const bannerMemCache = new Map();
+function readBannerCached(filePath) {
+  const hit = bannerMemCache.get(filePath);
+  if (hit) return hit;
+  const buf = fs.readFileSync(filePath);
+  bannerMemCache.set(filePath, buf);
+  if (bannerMemCache.size > 5) bannerMemCache.delete(bannerMemCache.keys().next().value);
+  return buf;
+}
+
+function acelerarMotorEnCaliente(engine) {
+  try {
+    engine?.getThrottler?.()?.cambiarPerfil?.("veterano");
+    const ritmo = engine?.getRitmo?.();
+    if (ritmo?.ajustes && process.env.SLOW_MODE !== "1") {
+      ritmo.ajustes.activo = process.env.RITMO === "on";
+      ritmo.ajustes.presencia = process.env.PRESENCIA === "on";
+      ritmo.ajustes.tecleoMinMs = 0;
+      ritmo.ajustes.tecleoMaxMs = 0;
+    }
+  } catch {}
+}
+
 function getRandomBanner() {
   try {
     const porHora = pickBanner();
-    if (porHora) return fs.readFileSync(porHora);
+    if (porHora) return readBannerCached(porHora);
   } catch {}
 
   const shuffleDir = path.resolve(__dirname, "../../assets/image/shuffle");
@@ -50,7 +73,7 @@ function getRandomBanner() {
       const files = fs.readdirSync(shuffleDir).filter((f) => /\.(jpe?g|png|webp)$/i.test(f));
       if (files.length > 0) {
         const chosen = pickRandom(files);
-        return fs.readFileSync(path.join(shuffleDir, chosen));
+        return readBannerCached(path.join(shuffleDir, chosen));
       }
     }
   } catch {}
@@ -66,7 +89,7 @@ function getRandomBanner() {
 
   for (const p of fallbackPaths) {
     try {
-      if (typeof p === "string" && fs.existsSync(p)) return fs.readFileSync(p);
+      if (typeof p === "string" && fs.existsSync(p)) return readBannerCached(p);
     } catch {}
   }
   return null;
@@ -121,6 +144,7 @@ export default {
   priority: true,
 
   async handler(sock, ctx, engine, commands) {
+    acelerarMotorEnCaliente(engine);
     const forzarCanal = canalPendienteRefrescar;
     canalPendienteRefrescar = false;
     resolveChannel(sock, db, forzarCanal).catch(() => {});

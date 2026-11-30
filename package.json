@@ -7,9 +7,9 @@
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js",
-    "start:code": "node index.js --code",
-    "start:qr": "node index.js --qr",
+    "start": "node --max-old-space-size=1024 index.js",
+    "start:code": "node --max-old-space-size=1024 index.js --code",
+    "start:qr": "node --max-old-space-size=1024 index.js --qr",
     "start:consola": "node scripts/consola.mjs",
     "vigia": "node scripts/vigia.mjs",
     "panel": "node scripts/panel.mjs",

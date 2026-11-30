@@ -38,6 +38,11 @@ export function createDatabase(dbPath) {
 
   db.exec("PRAGMA journal_mode = WAL;");
   db.exec("PRAGMA synchronous = NORMAL;");
+  try {
+    db.exec("PRAGMA temp_store = MEMORY;");
+    db.exec("PRAGMA cache_size = -8000;");
+    db.exec("PRAGMA journal_size_limit = 8388608;");
+  } catch {}
   // Complemento de B1.3: el checkpoint del commit a68059b solo cubre
   // auth.js. La DB principal (usuarios, economía, settings) también usa
   // WAL: consolidarla al abrir evita arrastrar un WAL huérfano tras un

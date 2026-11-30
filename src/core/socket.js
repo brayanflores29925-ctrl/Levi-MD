@@ -140,11 +140,18 @@ export function connectSocket(engine, opts) {
   let avisoSinNumero = false;
   const MAX_RETRIES = 15;
   const msgStore = new Map();
-  // Tope ÚNICO del msgStore: envíos y recibidos comparten el mismo Map.
-  // (Antes: 500 en el lado recibido y 1000 en el enviado — el tamaño
-  // real dependía de qué lado truncara antes.)
-  const SMAX = 1000;
+  // Tope reducido para servidores de 2 GB de RAM (y sin guardar Buffers pesados)
+  const SMAX = 200;
   const SK = "__sent__:";
+
+  function mensajeLigeroParaStore(c, r) {
+    if (r?.message) return r.message;
+    if (!c || typeof c !== "object") return {};
+    if (Buffer.isBuffer(c.audio) || Buffer.isBuffer(c.video) || Buffer.isBuffer(c.image) || Buffer.isBuffer(c.document) || Buffer.isBuffer(c.sticker)) {
+      return { conversation: typeof c.caption === "string" ? c.caption : "" };
+    }
+    return c;
+  }
 
   const msgRetryCounterCache = new NodeCache({ stdTTL: 3600, checkperiod: 600, useClones: false });
 
@@ -340,7 +347,7 @@ export function connectSocket(engine, opts) {
       const esLigero = esEnvioLigero(c);
       const ritmo = engine.getRitmo && engine.getRitmo();
       const esCaliente = !!(ritmo && j && ritmo.caliente(j));
-      const isPriority = !!(o && o._priority) || sendQueue.inPriority();
+      const isPriority = esLigero || !!(o && o._priority) || sendQueue.inPriority();
       const qo = {
         messageLength: c?.text?.length || 0,
         // A quién va: el ritmo cuenta conversaciones nuevas por destinatario.
@@ -368,7 +375,7 @@ export function connectSocket(engine, opts) {
       }, qo);
       try {
         if (r?.key?.id) {
-          const st = { key: r.key, message: c };
+          const st = { key: r.key, message: mensajeLigeroParaStore(c, r) };
           msgStore.set(j + ":" + r.key.id, st);
           msgStore.set(SK + r.key.id, st);
           while (msgStore.size > SMAX) msgStore.delete(msgStore.keys().next().value);

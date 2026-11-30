@@ -14,6 +14,7 @@
 //  ⚠️ Anti-ban: usamos estos mensajes con moderación, todo por la cola.
 // ═══════════════════════════════════════════════════════════════════
 
+import crypto from "node:crypto";
 import {
   generateWAMessageFromContent,
   prepareWAMessageMedia,
@@ -21,12 +22,50 @@ import {
 } from "baileys";
 import log from "#logger";
 
+const uploadedMediaCache = new Map();
+const UPLOAD_CACHE_TTL_MS = 12 * 60 * 1000;
+const UPLOAD_CACHE_MAX = 8;
+
+function getCachedUpload(key) {
+  const entry = uploadedMediaCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.ts > UPLOAD_CACHE_TTL_MS) {
+    uploadedMediaCache.delete(key);
+    return null;
+  }
+  return entry.val;
+}
+
+function setCachedUpload(key, val) {
+  if (!val?.imageMessage && !val?.videoMessage) return;
+  uploadedMediaCache.set(key, { val, ts: Date.now() });
+  while (uploadedMediaCache.size > UPLOAD_CACHE_MAX) {
+    uploadedMediaCache.delete(uploadedMediaCache.keys().next().value);
+  }
+}
+
 /**
  * Prepara un buffer o URL como header media (imagen/video) del mensaje.
+ * Reutiliza la subida cifrada durante 12 min para que .menu/.menucat respondan al instante.
  */
 async function prepareMedia(sock, bufferOrUrl, isVideo = false, gifPlayback = false) {
   if (!bufferOrUrl) return { imageMessage: null, videoMessage: null };
   try {
+    const canCache = typeof sock?.waUploadToServer === "function";
+    let cacheKey = null;
+    if (canCache) {
+      if (Buffer.isBuffer(bufferOrUrl)) {
+        const hash = crypto.createHash("sha1").update(bufferOrUrl).digest("hex");
+        cacheKey = `${isVideo ? "v" : "i"}:${gifPlayback ? 1 : 0}:${hash}`;
+      } else if (typeof bufferOrUrl === "string") {
+        cacheKey = `${isVideo ? "v" : "i"}:${gifPlayback ? 1 : 0}:${bufferOrUrl}`;
+      }
+      if (cacheKey) {
+        const hit = getCachedUpload(cacheKey);
+        if (hit) return hit;
+      }
+    }
+
     if (isVideo) {
       const videoPayload = (typeof bufferOrUrl === "string" && /^https?:\/\//i.test(bufferOrUrl))
         ? { url: bufferOrUrl }
@@ -35,7 +74,9 @@ async function prepareMedia(sock, bufferOrUrl, isVideo = false, gifPlayback = fa
         { video: videoPayload, gifPlayback: !!gifPlayback },
         { upload: sock.waUploadToServer },
       );
-      return { imageMessage: null, videoMessage: media.videoMessage };
+      const out = { imageMessage: null, videoMessage: media.videoMessage };
+      if (cacheKey) setCachedUpload(cacheKey, out);
+      return out;
     }
 
     if (typeof bufferOrUrl === "string" && /^https?:\/\//i.test(bufferOrUrl)) {
@@ -43,14 +84,18 @@ async function prepareMedia(sock, bufferOrUrl, isVideo = false, gifPlayback = fa
         { image: { url: bufferOrUrl } },
         { upload: sock.waUploadToServer },
       );
-      return { imageMessage: media.imageMessage, videoMessage: null };
+      const out = { imageMessage: media.imageMessage, videoMessage: null };
+      if (cacheKey) setCachedUpload(cacheKey, out);
+      return out;
     }
     if (Buffer.isBuffer(bufferOrUrl)) {
       const media = await prepareWAMessageMedia(
         { image: bufferOrUrl },
         { upload: sock.waUploadToServer },
       );
-      return { imageMessage: media.imageMessage, videoMessage: null };
+      const out = { imageMessage: media.imageMessage, videoMessage: null };
+      if (cacheKey) setCachedUpload(cacheKey, out);
+      return out;
     }
   } catch (err) {
     log.warn("interactive: prepareMedia falló: " + (err.message || err));

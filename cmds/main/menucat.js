@@ -79,10 +79,20 @@ export const CAT_ORDER = [
   "economy", "gacha", "games", "fun", "anime", "profile", "socket", "nsfw", "owner", "otros",
 ];
 
+const bannerMemCache = new Map();
+function readBannerCached(filePath) {
+  const hit = bannerMemCache.get(filePath);
+  if (hit) return hit;
+  const buf = fs.readFileSync(filePath);
+  bannerMemCache.set(filePath, buf);
+  if (bannerMemCache.size > 4) bannerMemCache.delete(bannerMemCache.keys().next().value);
+  return buf;
+}
+
 function getBannerBuffer() {
   try {
     const porHora = pickBanner();
-    if (porHora) return fs.readFileSync(porHora);
+    if (porHora) return readBannerCached(porHora);
   } catch {}
 
   const candidates = [
@@ -95,7 +105,7 @@ function getBannerBuffer() {
 
   for (const p of candidates) {
     try {
-      if (typeof p === "string" && fs.existsSync(p)) return fs.readFileSync(p);
+      if (typeof p === "string" && fs.existsSync(p)) return readBannerCached(p);
     } catch {}
   }
   return null;

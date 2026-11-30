@@ -43,10 +43,10 @@ const MAX_MB_AUDIO = 50 * 1024 * 1024;
 
 const MB = 1024 * 1024;
 
-const AUDIO_CACHE_TTL_MS = 10 * 60 * 1000;
-const MAX_AUDIO_CACHE_ENTRIES = 10;
-const DISK_AUDIO_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const MAX_DISK_AUDIO_CACHE_BYTES = 350 * MB;
+const AUDIO_CACHE_TTL_MS = 3 * 60 * 1000;
+const MAX_AUDIO_CACHE_ENTRIES = 2;
+const DISK_AUDIO_CACHE_TTL_MS = 25 * 60 * 1000;
+const MAX_DISK_AUDIO_CACHE_BYTES = 35 * MB;
 const DISK_AUDIO_CACHE_DIR = path.join(process.cwd(), "cache", "play-audio");
 
 
@@ -192,14 +192,46 @@ function leerAudioDiskCache(job = {}) {
   }
 }
 
+function podarAudioDiskCache() {
+  try {
+    if (!fs.existsSync(DISK_AUDIO_CACHE_DIR)) return;
+    const now = Date.now();
+    const entries = [];
+    let totalBytes = 0;
+    for (const f of fs.readdirSync(DISK_AUDIO_CACHE_DIR)) {
+      const full = path.join(DISK_AUDIO_CACHE_DIR, f);
+      try {
+        const st = fs.statSync(full);
+        if (now - st.mtimeMs > DISK_AUDIO_CACHE_TTL_MS) {
+          fs.rmSync(full, { force: true });
+          continue;
+        }
+        totalBytes += st.size;
+        entries.push({ full, mtimeMs: st.mtimeMs, size: st.size });
+      } catch {}
+    }
+    if (totalBytes > MAX_DISK_AUDIO_CACHE_BYTES) {
+      entries.sort((a, b) => a.mtimeMs - b.mtimeMs);
+      for (const item of entries) {
+        if (totalBytes <= MAX_DISK_AUDIO_CACHE_BYTES * 0.7) break;
+        try {
+          fs.rmSync(item.full, { force: true });
+          totalBytes -= item.size;
+        } catch {}
+      }
+    }
+  } catch {}
+}
+
 function guardarAudioDiskCache(job = {}, result = {}) {
   try {
-    if (!result?.buffer?.length || result.buffer.length > MAX_MB_AUDIO) return;
+    if (!result?.buffer?.length || result.buffer.length > 15 * MB) return;
     const paths = audioDiskCachePaths(job);
     if (!paths) return;
     fs.mkdirSync(DISK_AUDIO_CACHE_DIR, { recursive: true });
     fs.writeFileSync(paths.audio, result.buffer);
     fs.writeFileSync(paths.meta, JSON.stringify({ createdAt: Date.now(), seconds: result.seconds || 0, title: job.title || "Audio" }));
+    podarAudioDiskCache();
   } catch {}
 }
 

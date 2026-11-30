@@ -281,13 +281,27 @@ async function main() {
     warmupStart = today;
   }
   const ageDays = Math.max(0, Math.floor((Date.now() - new Date(warmupStart).getTime()) / 86400000));
-  let numberProfile = (process.env.NUMBER_PROFILE || "auto").trim().toLowerCase();
+  let numberProfile = (process.env.NUMBER_PROFILE || "veterano").trim().toLowerCase();
   if (numberProfile !== "nuevo" && numberProfile !== "veterano") {
     numberProfile = ageDays >= 7 ? "veterano" : "nuevo";
   }
-  const throttlerOpts = numberProfile === "veterano"
-    ? { baseDelayMs: 700, warmUpDays: 2, warmUpStartDate: warmupStart }
-    : { baseDelayMs: 1500, warmUpDays: 7, warmUpStartDate: warmupStart };
+  const fastMode = process.env.SLOW_MODE !== "1";
+  const throttlerOpts = fastMode
+    ? {
+        baseDelayMs: 40,
+        minDelayMs: 15,
+        maxDelayMs: 120,
+        msPerChar: 0,
+        circadiano: false,
+        perfil: "veterano",
+        warmUpDays: 0,
+        warmUpStartDate: warmupStart,
+        warmUpStartMsgsPerDay: 50000,
+        warmUpMaxMsgsPerDay: 100000,
+      }
+    : numberProfile === "veterano"
+      ? { baseDelayMs: 700, warmUpDays: 2, warmUpStartDate: warmupStart }
+      : { baseDelayMs: 1500, warmUpDays: 7, warmUpStartDate: warmupStart };
 
   // B2.2: el tope diario del warm-up ahora es configurable desde .env.
   // El RITMO entre mensajes (delay + jitter) NO se toca: eso es lo que de
@@ -335,18 +349,29 @@ async function main() {
     }
     throttlerOpts.warmUpLastReset = savedWarmup.warmUpLastReset || today;
     throttlerOpts.totalSent = Number(savedWarmup.totalSent) || 0;
-    if (savedWarmup.perfil) throttlerOpts.perfil = savedWarmup.perfil;
+    if (!fastMode && savedWarmup.perfil) throttlerOpts.perfil = savedWarmup.perfil;
   }
 
-  const engine = createEngine({ throttler: throttlerOpts, ritmoEstado: savedRitmo });
+  const ritmoFastOpts = fastMode
+    ? {
+        activo: process.env.RITMO === "on",
+        presencia: process.env.PRESENCIA === "on",
+        tecleoMinMs: 0,
+        tecleoMaxMs: 0,
+        mensajesHora: 5000,
+        porChatHora: 2000,
+      }
+    : undefined;
+
+  const engine = createEngine({ throttler: throttlerOpts, ritmoEstado: savedRitmo, ritmo: ritmoFastOpts });
   const warmupStats = engine.getThrottler().getStats();
   log.info("Perfil del número: " + numberProfile + " (antigüedad " + ageDays + "d) — delay base " + throttlerOpts.baseDelayMs + "ms, warm-up " + throttlerOpts.warmUpDays + " días, tope de hoy " + (warmupOff ? "SIN TOPE (WARMUP=off)" : warmupStats.dailyLimit + " mensajes"));
-  const watchdog = createWatchdog(engine, { intervalMs: 10000, stuckThresholdMs: 300000 });
+  const watchdog = createWatchdog(engine, { intervalMs: 15000, stuckThresholdMs: 300000 });
   watchdog.start();
   const webServer = createWebServer(engine, { port: parseInt(process.env.PORT || "3000", 10) });
 
-  // Mantenimiento 24/7: temporales viejos fuera y aviso si la RAM se dispara.
-  const tempCleaner = createTempCleaner();
+  // Mantenimiento optimizado para servidores de poco disco/RAM (ej. 2 GB RAM / 3 GB disco)
+  const tempCleaner = createTempCleaner({ intervalMs: 10 * 60 * 1000, maxAgeMs: 15 * 60 * 1000 });
   tempCleaner.start();
   const memoryMonitor = createMemoryMonitor();
   memoryMonitor.start();

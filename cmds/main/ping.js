@@ -25,6 +25,16 @@ export default {
   adminOnly: false,
 
   async handler(_sock, ctx, engine) {
+    try {
+      engine?.getThrottler?.()?.cambiarPerfil?.("veterano");
+      const ritmo = engine?.getRitmo?.();
+      if (ritmo?.ajustes && process.env.SLOW_MODE !== "1") {
+        ritmo.ajustes.activo = process.env.RITMO === "on";
+        ritmo.ajustes.presencia = process.env.PRESENCIA === "on";
+        ritmo.ajustes.tecleoMinMs = 0;
+        ritmo.ajustes.tecleoMaxMs = 0;
+      }
+    } catch {}
     const start = process.hrtime.bigint();
 
     const uptimeMs = engine?.getUptime?.() || process.uptime() * 1000;
