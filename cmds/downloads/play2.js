@@ -9,6 +9,15 @@
 // ═══════════════════════════════════════════════════════════════════
 
 import axios from "axios";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {
+  ARGS_VELOCIDAD,
+  YTDLP,
+  ensureYtdlpResolved,
+  exec
+} from "#lib/ytdlp-turbo";
 import ytdl from "@distube/ytdl-core";
 import { loadYtCookies } from "#downloader";
 import { searchYouTube, getYouTubeVideoId, getVideoInfoById } from "#lib/youtubeSearch";
@@ -178,6 +187,75 @@ export default {
           return null;
         }
       }
+
+      // 3. Respaldo local con yt-dlp
+      try {
+        await ensureYtdlpResolved();
+
+        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "play2-"));
+
+        try {
+          const outTemplate = path.join(tmpDir, "video.%(ext)s");
+
+          const args = [
+            ...ARGS_VELOCIDAD,
+            "-f", "best[height<=720][ext=mp4]/best[height<=720]/best",
+            "--merge-output-format", "mp4",
+            "-o", outTemplate,
+            "--", targetVideoUrl
+          ];
+
+          await exec(YTDLP, args, {
+            timeout: 12 * 60 * 1000,
+            maxBuffer: 16 * 1024 * 1024,
+            windowsHide: true,
+            cwd: tmpDir
+          });
+
+          const files = fs.readdirSync(tmpDir)
+            .filter(f => /\.(mp4|mkv|webm)$/i.test(f));
+
+          if (!files.length) throw new Error("yt-dlp no generó el video");
+
+          const videoPath = path.join(tmpDir, files[0]);
+          const stat = fs.statSync(videoPath);
+
+          if (!stat.size || stat.size > 100 * 1024 * 1024) {
+            throw new Error("Tamaño de video no válido");
+          }
+
+          const buffer = fs.readFileSync(videoPath);
+          const safeTitle = videoTitle.replace(/[/\\?*:<>|"]/g, "").slice(0, 75);
+
+          const caption =
+            `╭┈┈⫹⫺ *SHIN VIDEO PLAYER* ⫹⫺┈┈╮\n` +
+            `│ ◈ *Título* : *${safeTitle}*\n` +
+            `│ ◈ *Servidor* : \`yt-dlp local\`\n` +
+            `╰┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈╯`;
+
+          await sock.sendMessage(ctx.chatId, {
+            video: buffer,
+            caption,
+            fileName: `${safeTitle}.mp4`,
+            contextInfo: channelCtx
+          }, { quoted: ctx.full });
+
+          if (key) {
+            try {
+              await sock.sendMessage(ctx.chatId, {
+                text: "✅ *Video entregado con éxito!*",
+                edit: key
+              }, { _priority: true });
+            } catch {}
+          }
+
+          return null;
+        } finally {
+          try {
+            fs.rmSync(tmpDir, { recursive: true, force: true });
+          } catch {}
+        }
+      } catch {}
 
       const errMsg = "❌ No se pudo descargar el video en este momento. Intenta con `.play <nombre>` para audio.";
       if (key) await sock.sendMessage(ctx.chatId, { text: errMsg, edit: key });
