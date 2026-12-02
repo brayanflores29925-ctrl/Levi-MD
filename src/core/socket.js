@@ -10,6 +10,7 @@
 // ═══════════════════════════════════════════════════════════════════
 
 import makeWASocket, {
+  proto,
   Browsers, makeCacheableSignalKeyStore,
   fetchLatestBaileysVersion, jidDecode, DisconnectReason,
 } from "baileys";
@@ -29,6 +30,7 @@ import NodeCache from "node-cache";
 import log from "#logger";
 import { instalarGuardia, normalizarContenido, normalizarNodos, asegurarContexto } from "../lib/wa-guard.js";
 import { estilizar } from "#lib/theme";
+import { instalar as instalarStickerSonido } from "../lib/patchStickerSonido.js";
 
 export { getCachedMeta, setCachedMeta, deleteCachedMeta };
 
@@ -109,6 +111,15 @@ function dejarDeTeclear(sock, jid) {
 }
 
 export function connectSocket(engine, opts) {
+  // Andamio experimental: WhatsApp todavía no expone el campo 134 de los
+  // stickers con sonido en el proto de Baileys. Se instala una sola vez y
+  // sólo cambia el tráfico de esos stickers; el resto viaja igual.
+  if (instalarStickerSonido(proto)) {
+    log.info("Stickers con sonido: soporte experimental activo");
+  } else {
+    log.warn("Stickers con sonido: no se pudo activar el soporte");
+  }
+
   opts = opts || {};
   const sessionDir = opts.sessionDir || "./Sessions/Owner";
   const pairingNumber = opts.pairingNumber || "";

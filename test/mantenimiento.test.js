@@ -64,6 +64,7 @@ test("limpieza: borra solo lo viejo y, en la carpeta del sistema, solo lo del bo
   crear(path.join(sistema, "ginko-mp3-abc", "a.mp3"), true);
   fs.utimesSync(path.join(sistema, "ginko-mp3-abc"), viejo, viejo);
   crear(path.join(sistema, "in_1700000000000_k3j2.mp3"), true);
+  crear(path.join(sistema, "levi-sonido-550e8400-e29b-41d4-a716-446655440000.ogg"), true);
   crear(path.join(sistema, "de-otro-programa.txt"), true);
   crear(path.join(sistema, "ginko_tts_1.mp3"), false);
 
@@ -76,8 +77,9 @@ test("limpieza: borra solo lo viejo y, en la carpeta del sistema, solo lo del bo
     ahora,
   });
 
-  assert.equal(n, 3);
+  assert.equal(n, 4);
   assert.ok(!fs.existsSync(path.join(propia, "viejo.mp3")));
+  assert.ok(!fs.existsSync(path.join(sistema, "levi-sonido-550e8400-e29b-41d4-a716-446655440000.ogg")));
   assert.ok(fs.existsSync(path.join(propia, "en-uso.mp3")), "lo reciente no se toca");
   assert.ok(fs.existsSync(path.join(propia, ".nomedia")), "lo oculto no se toca");
   assert.ok(!fs.existsSync(path.join(sistema, "ginko-mp3-abc")));

@@ -30,6 +30,7 @@ const HORA = 60 * 60 * 1000;
 const PATRONES_SISTEMA = [
   /^ginko-/,
   /^ginko_/,
+  /^levi-sonido-[a-f0-9-]+\.ogg$/i,
   /^vectorink$/,
   /^(in|out)_\d+_[a-z0-9]+\.mp3$/,
 ];

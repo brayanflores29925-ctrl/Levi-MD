@@ -132,3 +132,22 @@ test("botonesATexto no inventa nada cuando no hay botones", () => {
   assert.equal(botonesATexto([]), "");
   assert.equal(botonesATexto(undefined), "");
 });
+
+test("enviarProtocolo entrega un Message ya construido sin pasar por sendMessage", async () => {
+  const { enviarProtocolo } = await import("#motor/enviar");
+  const sock = sockFalso();
+  const mensaje = { stickerMessage: { mimetype: "image/webp" } };
+  const r = await enviarProtocolo(sock, PRIVADO, mensaje, { messageId: "PROTO1" });
+  assert.equal(r, "FALSO");
+  assert.equal(sock.llamadas.length, 1);
+  assert.equal(sock.llamadas[0].tipo, "relayMessage");
+  assert.deepEqual(sock.llamadas[0].mensaje, mensaje);
+  assert.equal(sock.llamadas[0].opciones.messageId, "PROTO1");
+});
+
+test("enviarProtocolo devuelve null si el socket no tiene relayMessage o falla", async () => {
+  const { enviarProtocolo } = await import("#motor/enviar");
+  assert.equal(await enviarProtocolo({}, PRIVADO, {}), null);
+  const sock = sockFalso({ romper: true });
+  assert.equal(await enviarProtocolo(sock, PRIVADO, { conversation: "hola" }), null);
+});

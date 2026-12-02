@@ -186,4 +186,32 @@ export async function enviar(sock, jid, crudo = {}, opciones = {}) {
   return enviarPlano(sock, jid, contenido, botones, { ...opciones, citado });
 }
 
-export default { enviar, botonesATexto };
+export default { enviar, enviarProtocolo, botonesATexto };
+
+/**
+ * Envía un `Message` de protobuf ya construido por un comando.
+ *
+ * La frontera normal (`enviar`) cubre texto, imágenes, video y botones.
+ * Hay un caso que no puede pasar por ella: los mensajes cuyo contenido se
+ * arma en el cable y no como texto/media normal —hoy, los stickers con
+ * sonido del campo experimental 134—. En vez de dejar que el comando llame
+ * a `sock.relayMessage` por su cuenta, esta función mantiene la regla:
+ * sale por el motor, conserva el guardián de `wa-guard` y nunca lanza.
+ *
+ * @param {object} sock socket de Baileys
+ * @param {string} jid chat destino
+ * @param {object} mensaje `proto.Message` ya construido
+ * @param {object} [opciones] { messageId, additionalNodes, citado }
+ * @returns {Promise<object|null>} identificador del mensaje o null si no salió
+ */
+export async function enviarProtocolo(sock, jid, mensaje, opciones = {}) {
+  if (!sock || typeof sock.relayMessage !== "function" || !mensaje) return null;
+  const opcionesRelay = {};
+  if (opciones.messageId) opcionesRelay.messageId = opciones.messageId;
+  if (Array.isArray(opciones.additionalNodes)) opcionesRelay.additionalNodes = opciones.additionalNodes;
+  try {
+    return await sock.relayMessage(jid, mensaje, opcionesRelay);
+  } catch {
+    return null;
+  }
+}
