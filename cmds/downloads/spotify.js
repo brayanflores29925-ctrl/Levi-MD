@@ -7,7 +7,9 @@ import axios from "axios";
 import { getChannelContext } from "../../src/lib/contextBuilder.js";
 
 const GUS_API = (process.env.GUS_API_URL || "https://gus-api-md.vercel.app/api").replace(/\/+$/, "");
-const GUS_KEY = (process.env.GUS_API_KEY || "").trim();
+// ⚠️ Key hardcodeada a pedido del dueño. Ojo: el repo es público, cualquiera puede leerla.
+// El .env sigue teniendo prioridad si define GUS_API_KEY.
+const GUS_KEY = (process.env.GUS_API_KEY || "gus_1798780348.0647df10e6c2.724b743481d66f1a").trim();
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 
 // La key viaja solo como header/parámetro — NUNCA hardcodeada ni en el repo.

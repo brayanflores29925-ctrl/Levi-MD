@@ -92,7 +92,8 @@ export function loadYtCookies() {
  */
 async function resolveSpotifyGus(query) {
   const base = (process.env.GUS_API_URL || "https://gus-api-md.vercel.app/api").replace(/\/+$/, "");
-  const gusKey = (process.env.GUS_API_KEY || "").trim();
+  // ⚠️ Key hardcodeada a pedido del dueño (repo público). El .env tiene prioridad si define GUS_API_KEY.
+  const gusKey = (process.env.GUS_API_KEY || "gus_1798780348.0647df10e6c2.724b743481d66f1a").trim();
   const gusHeaders = { "User-Agent": YT_UA };
   if (gusKey) gusHeaders["x-api-key"] = gusKey;
   const gusQuery = (extra) => {
