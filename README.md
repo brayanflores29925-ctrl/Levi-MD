@@ -188,8 +188,8 @@ categoría y `.allmenu` para ver la lista entera en texto.
 </details>
 
 El catálogo completo se genera desde el cargador de comandos del bot: si un
-comando cambia de nombre, alias o descripción, `npm run docs:web` lo actualiza
-aquí y en la página web.
+comando cambia de nombre, alias o descripción, `npm run docs:catalogo` lo
+actualiza aquí.
 
 <!-- CATALOGO:INICIO -->
 <details>
@@ -787,7 +787,7 @@ no es la versión que se instala ni se mantiene.
 npm test            # 766/766 pruebas en 82 archivos
 npm run lint        # 0 errores
 npm run typecheck
-npm run docs:web    # regenera la página y el catálogo del README
+npm run docs:catalogo # regenera el catálogo y las cifras del README
 npm run mapa        # regenera docs/MAPA.md
 npm run firma:check # comprueba install.sh, shin.sh y SHA256SUMS
 ```

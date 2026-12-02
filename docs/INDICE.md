@@ -66,7 +66,7 @@ algo de ahí se necesita hoy, se sube a un documento vivo en vez de citarlo.
 2. **Nada histórico se actualiza.** Si un documento describe una fecha, se
    archiva; intentar mantenerlo al día es lo que lo vuelve mentira.
 3. **Lo que se puede generar, se genera.** El plano, la página de comandos y el
-   recuento de pruebas salen de `npm run mapa` y `npm run docs:web`. Un número
+   recuento de pruebas salen de `npm run mapa` y `npm run docs:catalogo`. Un número
    escrito a mano envejece; uno generado, no.
 4. **Antes de publicar, la suite mira.** Si la documentación dice una versión y
    el código dice otra, no entra (`scripts/versiones.mjs --check`).

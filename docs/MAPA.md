@@ -36,7 +36,7 @@ para y dice la orden exacta que hay que escribir.
 | `boot/` | 1 | El arranque: licencia, banner, vinculación y carga de servicios. Un solo archivo, en orden. |
 | `cmds/` | 230 | Los comandos de WhatsApp, uno por archivo. Se cargan en caliente: aquí no hay `import` que los una. |
 | `data/` | — | La base de datos del bot y su respaldo JSON. Se crea sola. |
-| `docs/` | 23 | Documentación para quien lee y para quien toca el código. |
+| `docs/` | 21 | Documentación para quien lee y para quien toca el código. |
 | `logs/` | — | El registro diario del bot. |
 | `media/` | — | Temporales de descargas y conversiones. Se vacían solos. |
 | `scripts/` | 19 | Herramientas de mantenimiento (arranque, publicación, pruebas, auditorías). No las usa el bot al correr. |
@@ -101,7 +101,6 @@ WhatsApp
 | `npm run format:check` | Comprobar el formato sin escribir nada. |
 | `npm run typecheck` | TypeScript leyendo el JS con los JSDoc (sin convertirlo). |
 | `npm run test:pairing` | Prueba la vinculación contra WhatsApp de verdad (una vez, a mano). |
-| `npm run docs:web` | Regenera la página de comandos y los números de la documentación. |
 | `npm run contador` | Recuenta comandos y pruebas para el README (lo usa el CI). |
 | `npm run mapa` | Regenera este mapa. |
 | `npm run postinstall` | Aplica los parches al conector de WhatsApp. Se ejecuta al instalar. |
@@ -110,6 +109,7 @@ WhatsApp
 | `npm run release` | Alias de `publicar`. |
 | `npm run firma:check` | Comprobar que las huellas cuadran con los archivos. |
 | `npm run test:cobertura` | La suite con cobertura de líneas y ramas. |
+| `npm run docs:catalogo` | Regenera el catálogo del README y los números de la documentación. |
 
 ## Las dependencias, una por una
 

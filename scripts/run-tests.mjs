@@ -94,9 +94,9 @@ console.log("─".repeat(52));
 console.log(`${fail ? "✕" : "✓"}  ${pass}/${total} pruebas · ${archivos.length} archivos${omitidas ? ` · ${omitidas} omitidas` : ""}`);
 if (rotos.length) console.log(`   Archivos con fallos: ${rotos.join(", ")}`);
 
-// Resumen de la última corrida: lo usa `npm run docs:web` para que la página
-// del proyecto y el README anuncien los números REALES de la suite en vez de
-// unos escritos a mano que envejecen. Es solo informativo: si no se puede
+// Resumen de la última corrida: lo usa `npm run docs:catalogo` para que el
+// README anuncie los números REALES de la suite en vez de unos escritos a
+// mano que envejecen. Es solo informativo: si no se puede
 // escribir, la suite no falla por eso.
 if (!filtro.length) {
   try {
@@ -120,17 +120,17 @@ if (!filtro.length) {
   }
 }
 
-// Recordatorio amable: la página del proyecto anuncia estos números.
+// Recordatorio amable: el README anuncia estos números.
 if (!filtro.length && !fail) {
   try {
-    const pagina = fs.readFileSync(path.resolve("docs/web/index.html"), "utf8");
-    const suyo = (pagina.match(/(\d+)\/(\d+) pruebas/) || [])[0];
+    const readme = fs.readFileSync(path.resolve("README.md"), "utf8");
+    const suyo = (readme.match(/(\d+)\/(\d+) pruebas/) || [])[0];
     const real = `${pass}/${total} pruebas`;
     if (suyo && suyo !== real) {
-      console.log(`   ⚠  docs/web/index.html dice "${suyo}" y la suite dice "${real}" → npm run docs:web`);
+      console.log(`   ⚠  README.md dice "${suyo}" y la suite dice "${real}" → npm run docs:catalogo`);
     }
   } catch {
-    /* sin página generada: nada que avisar */
+    /* sin README a mano: nada que avisar */
   }
 }
 

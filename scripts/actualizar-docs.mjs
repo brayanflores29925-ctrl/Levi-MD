@@ -5,13 +5,13 @@
  * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
  */
 // ═══════════════════════════════════════════════════════════════════
-//  actualizar-web.mjs — regenera docs/web/index.html
+//  actualizar-docs.mjs — sincroniza el catálogo y las cifras del README
 //
-//  La página de presentación (docs/web/index.html) no lleva la lista de
-//  comandos escrita a mano: se saca del propio bot con loadCommands() y se
-//  incrusta en docs/web/plantilla.html. Así nunca queda desactualizada.
+//  La lista de comandos no se escribe a mano: se saca del propio bot con
+//  loadCommands() y se escribe en el bloque marcado del README. Así el
+//  catálogo nunca queda desactualizado ni anuncia comandos que no existen.
 //
-//  Uso:  npm run docs:web       (o: node scripts/actualizar-web.mjs)
+//  Uso:  npm run docs:catalogo  (o: node scripts/actualizar-docs.mjs)
 // ═══════════════════════════════════════════════════════════════════
 import fs from "node:fs";
 import path from "node:path";
@@ -21,9 +21,6 @@ import { collectCategories } from "../src/lib/menu-shared.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(__dirname, "..");
-const PLANTILLA = path.join(RAIZ, "docs", "web", "plantilla.html");
-const DESTINO = path.join(RAIZ, "docs", "web", "index.html");
-const MARCADOR = "__DATOS__";
 const RESUMEN = path.join(RAIZ, "test", "resumen-suite.json");
 const PAQUETE = path.join(RAIZ, "package.json");
 const README = path.join(RAIZ, "README.md");
@@ -166,10 +163,9 @@ function numerosReales(catalogo) {
  * con el catálogo recién contado.
  *
  * Por qué: cada sitio llevaba su propia cuenta y ninguna coincidía con el
- * cargador — el README decía 213, la cabecera de `scripts/auditar-comandos.mjs`
- * 217 y la plantilla de la página 211 comandos «en 18 carpetas». Con esto,
- * `npm run docs:web` deja las tres con el mismo número y ninguna se escribe a
- * mano.
+ * cargador — el README decía 213 y la cabecera de
+ * `scripts/auditar-comandos.mjs` 217. Con esto, `npm run docs:catalogo`
+ * deja el README con el número real y ninguna cifra se escribe a mano.
  *
  * `docs/PROCEDENCIA.md` no entra aquí a propósito: es un acta fechada
  * (2026-09-29) con su propio desglose por linaje, y reescribirle el total sin
@@ -359,11 +355,6 @@ function resumir(cmd) {
 }
 
 async function principal() {
-  if (!fs.existsSync(PLANTILLA)) {
-    console.error("✖ Falta docs/web/plantilla.html");
-    process.exit(1);
-  }
-
   const comandos = await loadCommands();
   const vistos = new Set();
   const catalogo = [];
@@ -377,41 +368,23 @@ async function principal() {
 
   catalogo.sort((a, b) => a.cat.localeCompare(b.cat) || a.n.localeCompare(b.n));
 
-  const plantilla = fs.readFileSync(PLANTILLA, "utf8");
-  if (!plantilla.includes(MARCADOR)) {
-    console.error('✖ La plantilla perdió el marcador "' + MARCADOR + '"');
-    process.exit(1);
-  }
-
-  // Los marcadores de números se sustituyen por la realidad del repo.
-  let html = plantilla.replace(MARCADOR, JSON.stringify(catalogo));
+  // Las cifras y el catálogo se sustituyen por la realidad del repo.
   const contado = contarCatalogo(comandos, catalogo);
   const numeros = numerosReales(contado);
   sincronizarCifras(contado, numeros);
   sincronizarCatalogoReadme(catalogo);
-  for (const [clave, valor] of Object.entries(numeros)) {
-    html = html.split(clave).join(valor);
-  }
-  const sobrantes = html.match(/__[A-Z]+__/g);
-  if (sobrantes) {
-    console.error("✖ Quedaron marcadores sin rellenar: " + [...new Set(sobrantes)].join(", "));
-    process.exit(1);
-  }
-
-  fs.writeFileSync(DESTINO, html);
-  const kb = (fs.statSync(DESTINO).size / 1024).toFixed(1);
   console.log(
-    "✓ docs/web/index.html regenerado · " +
+    "✓ README actualizado · " +
       catalogo.length +
       " comandos · " +
       numeros.__PRUEBAS__ +
-      " pruebas · " +
-      kb +
-      " KB"
+      "/" +
+      numeros.__PRUEBAS_TOTAL__ +
+      " pruebas"
   );
 }
 
 principal().catch((err) => {
-  console.error("✖ No se pudo regenerar la página:", err.message || err);
+  console.error("✖ No se pudo actualizar la documentación:", err.message || err);
   process.exit(1);
 });

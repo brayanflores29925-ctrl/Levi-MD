@@ -22,7 +22,6 @@
     "format:check": "prettier --check \"**/*.{js,mjs,cjs,json,yml,yaml}\"",
     "typecheck": "tsc",
     "test:pairing": "node scripts/verificar-pairing.js",
-    "docs:web": "node scripts/actualizar-web.mjs",
     "contador": "node tools/contador.js",
     "mapa": "node tools/mapa.mjs",
     "postinstall": "node scripts/patch-baileys.cjs",
@@ -30,7 +29,8 @@
     "publicar": "node scripts/publicar.mjs",
     "release": "node scripts/publicar.mjs",
     "firma:check": "node scripts/firma-instalador.mjs --check",
-    "test:cobertura": "node --test --experimental-test-coverage"
+    "test:cobertura": "node --test --experimental-test-coverage",
+    "docs:catalogo": "node scripts/actualizar-docs.mjs"
   },
   "imports": {
     "#engine": "./src/core/engine.js",

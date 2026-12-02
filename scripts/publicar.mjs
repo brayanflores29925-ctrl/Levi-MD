@@ -261,7 +261,7 @@ dato(`rama ${opciones.rama} · ${cambios ? "hay cambios sin commitear (entrarán
 const plan = [
   `subir la versión a ${destino} (package.json, package-lock.json, datos.json)`,
   "firma: SHA256SUMS nuevo y shin.sh apuntando a la etiqueta nueva",
-  "regenerar docs/web y las imágenes del README",
+  "regenerar el catálogo del README y sus imágenes",
   opciones.rapido ? "saltar la suite (--rapido)" : "pasar la suite completa",
   `git commit + git tag ${etiqueta} + push de ${opciones.rama} y de la etiqueta`,
   opciones.sinRelease || (!hayGh && !hayApi)
@@ -371,10 +371,10 @@ if (!opciones.rapido) {
 
 // ─────────────────────────── 5. documentación ───────────────────────────
 paso("Actualizando la documentación");
-const WEB = path.join(AQUI, "actualizar-web.mjs");
-if (fs.existsSync(WEB)) ejecutar(process.execPath, [WEB], { permitirFallo: true });
+const DOCS = path.join(AQUI, "actualizar-docs.mjs");
+if (fs.existsSync(DOCS)) ejecutar(process.execPath, [DOCS], { permitirFallo: true });
 sincronizarNumerosReadme();
-bien("página de comandos y números de pruebas al día");
+bien("catálogo del README y números de pruebas al día");
 
 // Último control antes de firmar en git: si algún paso de arriba tocó el
 // instalador (o su SHA256SUMS) después de la firma, aquí se para. Es la

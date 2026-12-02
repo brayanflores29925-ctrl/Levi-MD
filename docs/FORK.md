@@ -268,7 +268,7 @@ orden es justo lo que se olvida cuando se hace a mano:
 2. firma el instalador (`SHA256SUMS`) y comprueba que la huella cuadre;
 3. pasa **la suite entera** —si algo está en rojo, se detiene ahí, sin commit,
    sin etiqueta y sin tocar GitHub;
-4. regenera `docs/web` y las imágenes con los números reales de esa corrida;
+4. regenera el catálogo del README y las imágenes con los números reales de esa corrida;
 5. hace el commit, crea la etiqueta anotada y sube la rama y la etiqueta;
 6. publica la release con las notas que genera GitHub;
 7. imprime la línea de instalación, ya apuntando a la versión nueva.
@@ -292,17 +292,17 @@ pegues tú; el resto del trabajo ya está hecho y subido.
 
 ### Y por qué el orden importa
 
-`docs/web` y las imágenes se generan con lo que diga el repositorio en ese
+El catálogo del README y las imágenes se generan con lo que diga el repositorio en ese
 momento, y el instalador se firma antes de la suite. Si lo haces al revés,
 publicas una huella que corresponde a otro archivo, o anuncias en la portada los
 números de la corrida anterior. El script no puede equivocarse de orden porque
 el orden está escrito una sola vez.
 
-De todo eso, la suite vigila tres cosas de verdad: que `docs/web/index.html`
-tenga **exactamente** los comandos que carga el bot, que la página y el README
-anuncien **el mismo** número de pruebas, y que el número de archivos de prueba
-sea el real. Si añades un comando o una prueba y olvidas regenerar, el test
-falla y te lo dice antes de publicar.
+De todo eso, la suite vigila tres cosas de verdad: que el catálogo del README
+tenga **exactamente** los comandos que carga el bot, que anuncie **el** número
+de pruebas de la última corrida, y que el número de archivos de prueba sea el
+real. Si añades un comando o una prueba y olvidas regenerar, el test falla y te
+lo dice antes de publicar.
 
 Lo que **no** comprueba nadie son las cifras que llevan las imágenes
 (`docs/assets/datos.json`): por eso `npm run publicar` las regenera siempre. Si
@@ -328,8 +328,8 @@ node scripts/firma-instalador.mjs
 # 3. la suite en verde (con la huella ya recalculada)
 npm test
 
-# 4. regenerar la web con los números reales
-npm run docs:web
+# 4. regenerar el catálogo con los números reales
+npm run docs:catalogo
 
 # 5. commit, etiqueta y push
 git add -A
