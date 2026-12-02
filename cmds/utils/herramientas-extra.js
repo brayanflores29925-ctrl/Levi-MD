@@ -1,133 +1,114 @@
-const signos = [
-  'aries', 'tauro', 'geminis', 'géminis', 'cancer', 'cáncer',
-  'leo', 'virgo', 'libra', 'escorpio', 'sagitario',
-  'capricornio', 'acuario', 'piscis'
-];
-
-const respuestas = [
-  'Hoy puede ser un buen momento para aprender algo nuevo.',
-  'Ten paciencia: algunas cosas necesitan su propio tiempo.',
-  'Una conversación interesante podría alegrarte el día.',
-  'Organiza tus ideas antes de tomar una decisión.',
-  'Aprovecha las oportunidades para seguir aprendiendo.'
-];
-
-function limpiarHTML(texto = '') {
-  return texto
-    .replace(/<[^>]*>/g, '')
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#x27;|&#39;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .trim();
-}
-
-function escaparSVG(texto = '') {
-  return texto.replace(/[&<>"']/g, c => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&apos;'
-  })[c]);
-}
-
 export default {
-  command: [
-    'simi', 'llama', 'google', 'buscar',
-    'wikipedia', 'clima', 'horoscopo', 'attp', 'attp2', 'attp3'
-  ],
-  category: 'utils',
-  description: 'Herramientas, búsquedas e inteligencia artificial',
-  cooldown: 3,
+  command: ['simi', 'llama', 'chatgpt', 'gpt', 'google', 'clima', 'wikipedia', 'horoscopo'],
 
-  run: async ({ msg, sock, args, text, command }) => {
-    const entrada = (text || args?.join(' ') || '').trim();
-    const cmd = String(command || '').toLowerCase();
+  run: async (m, { conn, text, usedPrefix, command }) => {
+    const responder = async (txt) => conn.sendMessage(m.chat, { text: txt }, { quoted: m });
 
-    if (!entrada) {
-      return msg.reply(`Uso: ${cmd} <texto>`);
-    }
-
-    try {
-      // SIMI Y LLAMA
+    // --- 1. INTELIGENCIA ARTIFICIAL (Con "Pensando...") ---
+    if (['simi', 'llama', 'chatgpt', 'gpt'].includes(command)) {
+      if (!text) return responder(`Uso: ${usedPrefix}${command} <pregunta>`);
       
-    if (cmd === 'simi' || cmd === 'llama' || cmd === 'chatgpt' || cmd === 'gpt') {
-      if (!text) return m.reply('Uso: .' + cmd + ' <pregunta>');
-      await m.reply('💭 *Pensando...*');
-      const prompt = cmd === 'simi' ? 'Responde como SimSimi, un loro gracioso. Usuario: ' + text : text;
+      await responder('💭 *Pensando...*');
+      
       try {
+        const prompt = command === 'simi' 
+          ? 'Responde como SimSimi, un loro gracioso y sarcástico. Sé breve. Usuario dice: ' + text 
+          : text;
+          
         const res = await fetch('https://text.pollinations.ai/' + encodeURIComponent(prompt) + '?model=openai');
         const respuesta = await res.text();
-        return m.reply(respuesta.trim());
+        
+        return responder((command === 'llama' ? '🦙 ' : '🤖 ') + respuesta.trim());
       } catch (e) {
-        return m.reply('❌ Error de conexión con la IA.');
+        return responder('❌ Error de conexión con la IA.');
       }
     }
-    
-    
-    if (cmd === 'clima') {
-      if (!text) return m.reply('Uso: .clima <ciudad>');
+
+    // --- 2. GOOGLE (5 Resultados + Foto de lo que pidieron) ---
+    if (command === 'google') {
+      if (!text) return responder(`Uso: ${usedPrefix}google <búsqueda>`);
+      await responder('🔍 *Buscando en Google...*');
+      
+      try {
+        // A) Extraer 5 resultados de DuckDuckGo
+        const res = await fetch('https://html.duckduckgo.com/html/?q=' + encodeURIComponent(text), { headers: { 'User-Agent': 'Mozilla/5.0' } });
+        const html = await res.text();
+        
+        const regex = /<a rel="nofollow" class="result__a" href="([^"]+)">(.*?)<\/a>.*?<a class="result__snippet"[^>]*>(.*?)<\/a>/gs;
+        let match;
+        let resultsText = '';
+        let count = 0;
+
+        while ((match = regex.exec(html)) !== null && count < 5) {
+          let url = match[1];
+          if (url.startsWith('//duckduckgo.com/l/?uddg=')) {
+            url = decodeURIComponent(url.split('uddg=')[1].split('&')[0]);
+          }
+          const title = match[2].replace(/<[^>]*>?/gm, '');
+          let snippet = match[3] ? match[3].replace(/<[^>]*>?/gm, '') : '';
+          if (snippet.length > 100) snippet = snippet.substring(0, 100) + '...';
+
+          resultsText += `*${count + 1}.* ${title}\n🔗 ${url}\n📝 ${snippet}\n\n`;
+          count++;
+        }
+
+        if (count === 0) {
+          resultsText += `🔎 No pude extraer los resultados. Búscalo aquí:\nhttps://www.google.com/search?q=${encodeURIComponent(text)}`;
+        }
+
+        // B) Generar una foto representativa con IA
+        const imgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(text + ', high quality photo, detailed')}?width=768&height=768&nologo=true&seed=${Date.now()}`;
+
+        // C) Enviar la foto con los resultados abajo
+        try {
+          return await conn.sendMessage(m.chat, { 
+            image: { url: imgUrl }, 
+            caption: `🔍 *Resultados de Google para:* ${text}\n\n` + resultsText 
+          }, { quoted: m });
+        } catch (imgErr) {
+          // Si la imagen falla, envía solo el texto
+          return responder(`🔍 *Resultados para:* ${text}\n\n` + resultsText);
+        }
+        
+      } catch (e) {
+        return responder(`❌ Error al buscar. Prueba aquí:\nhttps://www.google.com/search?q=${encodeURIComponent(text)}`);
+      }
+    }
+
+    // --- 3. CLIMA ---
+    if (command === 'clima') {
+      if (!text) return responder(`Uso: ${usedPrefix}clima <ciudad>`);
       try {
         const res = await fetch('https://wttr.in/' + encodeURIComponent(text) + '?format=j1');
         const data = await res.json();
         const curr = data.current_condition[0];
-        return m.reply('🌤️ *Clima en ' + text + '*\n🌡️ Temp: ' + curr.temp_C + '°C\n💨 Viento: ' + curr.windspeedKmph + ' km/h\n💧 Humedad: ' + curr.humidity + '%');
-      } catch (e) { return m.reply('❌ No encontré esa ciudad.'); }
+        return responder(`🌤️ *Clima en ${text}*\n\n🌡️ Temperatura: ${curr.temp_C}°C\n💨 Viento: ${curr.windspeedKmph} km/h\n💧 Humedad: ${curr.humidity}%`);
+      } catch (e) {
+        return responder('❌ No encontré esa ciudad.');
+      }
     }
-        if (cmd === 'horoscopo') {
-        const signo = entrada.toLowerCase();
 
-        if (!signos.includes(signo)) {
-          return msg.reply(
-            `Signos disponibles:\n${signos.join(', ')}`
-          );
+    // --- 4. WIKIPEDIA ---
+    if (command === 'wikipedia') {
+      if (!text) return responder(`Uso: ${usedPrefix}wikipedia <tema>`);
+      try {
+        const res = await fetch('https://es.wikipedia.org/w/api.php?action=query&list=search&srsearch=' + encodeURIComponent(text) + '&format=json&origin=*');
+        const data = await res.json();
+        if (data.query && data.query.search.length > 0) {
+          const art = data.query.search[0];
+          return responder(`📚 *${art.title}*\n🔗 https://es.wikipedia.org/wiki/${encodeURIComponent(art.title.replace(/ /g, '_'))}`);
         }
-
-        const frase = respuestas[
-          Math.floor(Math.random() * respuestas.length)
-        ];
-
-        return msg.reply(
-          `🔮 *HORÓSCOPO: ${signo.toUpperCase()}*\n\n` +
-          `${frase}\n\n_Contenido recreativo._`
-        );
+        return responder('❌ No encontré resultados en Wikipedia.');
+      } catch (e) {
+        return responder('❌ Error al consultar Wikipedia.');
       }
+    }
 
-      // ATTP: STICKER DE TEXTO
-      if (['attp', 'attp2', 'attp3'].includes(cmd)) {
-        const sharp = (await import('sharp')).default;
-        const color = cmd === 'attp' ? '#ffffff' :
-          cmd === 'attp2' ? '#ffdf00' : '#ff69b4';
-
-        const svg = `
-          <svg width="512" height="512" xmlns="http://www.w3.org/2000/svg">
-            <rect width="100%" height="100%" fill="#171717" rx="50"/>
-            <text x="256" y="256"
-              fill="${color}"
-              font-size="58"
-              font-weight="bold"
-              font-family="Arial"
-              text-anchor="middle"
-              dominant-baseline="middle">
-              ${escaparSVG(entrada.slice(0, 80))}
-            </text>
-          </svg>`;
-
-        const buffer = await sharp(Buffer.from(svg))
-          .webp({ quality: 85 })
-          .toBuffer();
-
-        return sock.sendMessage(
-          msg.chat,
-          { sticker: buffer },
-          { quoted: msg }
-        );
-      }
-    } catch (error) {
-      console.error(`[HERRAMIENTAS] ${cmd}:`, error.message);
-      return msg.reply(`❌ No se pudo ejecutar ${cmd}. Intenta más tarde.`);
+    // --- 5. HORÓSCOPO ---
+    if (command === 'horoscopo') {
+      if (!text) return responder(`Uso: ${usedPrefix}horoscopo <signo>`);
+      const frases = ['Hoy es un buen día para tomar decisiones.', 'La energía fluye a tu favor.', 'Podrías recibir una noticia inesperada.', 'Es momento de cuidar tu salud.', 'Una conversación pendiente te dará claridad.'];
+      return responder(`🔮 *Horóscopo para ${text.toUpperCase()}*\n\n${frases[Math.floor(Math.random() * frases.length)]}`);
     }
   }
 };
