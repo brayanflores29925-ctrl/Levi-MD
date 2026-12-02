@@ -11,6 +11,7 @@ import os from 'os';
 import path from 'path';
 import { spawn } from 'child_process';
 import { withLimit } from '#lib/limits';
+import { mejorarLocal } from '../../src/services/mejora-imagen.js';
 
 const fetchFn = fetch;
 
@@ -35,14 +36,27 @@ export default {
         if (!/^image\/(jpe?g|png|webp)$/i.test(resolvedMime))
           return msg.reply(`《✧》 El formato *${resolvedMime}* no es compatible`);
         const result = await vectorinkEnhanceFromBuffer(buffer, resolvedMime);
-        if (!result?.ok || !result?.buffer) {
-          const errDetail = result?.error?.code || result?.error?.step || result?.error?.message || 'error desconocido';
-          return msg.reply(`《✧》 No se pudo *mejorar* la imagen (${errDetail})`);
+        if (result?.ok && result?.buffer) {
+          return await sock.sendMessage(msg.chat, { image: result.buffer, caption: '' }, { quoted: msg });
         }
-        await sock.sendMessage(msg.chat, { image: result.buffer, caption: '' }, { quoted: msg });
+
+        // Sin cuota externa (429 ip_limit) no se deja al usuario sin
+        // respuesta: se aplica la mejora local con sharp, que no gasta
+        // créditos y funciona sin red.
+        const errDetail = result?.error?.code || result?.error?.step || result?.error?.message || 'error desconocido';
+        try {
+          const local = await mejorarLocal(buffer, { factor: 2 });
+          await sock.sendMessage(msg.chat, {
+            image: local.buffer,
+            caption: '✨ Mejora local aplicada (el servicio externo no está disponible).',
+          }, { quoted: msg });
+          return undefined;
+        } catch (localError) {
+          return msg.reply(`《✧》 No se pudo *mejorar* la imagen (${errDetail}; local: ${localError.message})`);
+        }
       } catch (e) {
         log.error(e);
-        await msg.reply(`> Ocurrió un error inesperado ejecutando *${usedPrefix + command}*.\n> [Error: *${e?.message || String(e)}*]`);
+        await msg.reply(`《✧》 No pude *mejorar* la imagen.\n> ${e?.message || 'Error desconocido'}`);
       }
     });
   }

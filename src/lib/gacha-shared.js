@@ -401,8 +401,11 @@ export function rollsDe(chat) {
 export function limpiarRolls(rolls, ahora = Date.now()) {
   let borrados = 0;
   for (const [msgId, roll] of Object.entries(rolls || {})) {
+    // Un tiro reclamado sigue siendo útil hasta que vence su retención:
+    // permite responder a quien lo cita con el nombre del dueño en vez
+    // de «no hay ningún personaje». Sólo se elimina al expirar.
     const expirado = roll?.expiresAt && ahora > roll.expiresAt;
-    if (expirado || roll?.claimed === true) {
+    if (expirado) {
       delete rolls[msgId];
       borrados++;
     }

@@ -326,15 +326,23 @@ test(".claim respeta la reserva de otro usuario", async () => {
   assert.equal(db.getCharacter(charKey).user, undefined);
 });
 
-test("limpiarRolls elimina expirados y reclamados, conserva los vivos", () => {
+test("limpiarRolls elimina expirados y conserva reclamados durante su retención", () => {
   const ahora = Date.now();
   const rolls = {
     vivo: { expiresAt: ahora + 1000 },
     viejo: { expiresAt: ahora - 1 },
     reclamado: { claimed: true, expiresAt: ahora + 1000 },
   };
-  assert.equal(limpiarRolls(rolls, ahora), 2);
-  assert.deepEqual(Object.keys(rolls), ["vivo"]);
+  assert.equal(limpiarRolls(rolls, ahora), 1);
+  assert.deepEqual(Object.keys(rolls), ["vivo", "reclamado"]);
+  assert.equal(limpiarRolls(rolls, ahora + 2000), 2);
+  assert.deepEqual(rolls, {});
+});
+
+test("limpiarRolls no borra reclamados sin fecha de expiración", () => {
+  const rolls = { viejo: { claimed: true } };
+  assert.equal(limpiarRolls(rolls, Date.now()), 0);
+  assert.deepEqual(Object.keys(rolls), ["viejo"]);
 });
 
 test("ultimoRollVigente cae al tiro vivo más reciente si el último fue limpiado", () => {

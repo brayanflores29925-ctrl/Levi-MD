@@ -46,7 +46,7 @@ abajo.
 | | |
 |---|---|
 | **Comandos** | 216 únicos · 754 nombres con alias · 18 categorías |
-| **Pruebas** | 732/732 pruebas (211 con `better-sqlite3`) |
+| **Pruebas** | 745/745 pruebas (211 con `better-sqlite3`) |
 | **Node** | ≥ 22.5 |
 | **Datos** | SQLite con respaldo JSON automático |
 | **Licencia** | AGPL-3.0-only |
@@ -120,7 +120,7 @@ Todo vive en `.env`. Estas son las claves que de verdad cambian el comportamient
 | `LOG_LEVEL` | `info` | `debug` muestra todo |
 | `PORT` / `PANEL_PASSWORD` | `3000` / — | Panel web. Si lo expones fuera de `127.0.0.1`, la contraseña es obligatoria |
 
-## 📚 Los 223 comandos
+## 📚 Los 224 comandos
 
 Escribe `.menu` dentro de WhatsApp. Los imprescindibles:
 
@@ -694,7 +694,7 @@ bot anterior que no se migraron a `main`.
 ## 🧪 Pruebas
 
 ```bash
-npm test        # 732/732 pruebas (211 con better-sqlite3 instalado)
+npm test        # 745/745 pruebas (211 con better-sqlite3 instalado)
 npm run lint
 ```
 

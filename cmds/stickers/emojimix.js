@@ -6,19 +6,9 @@
  */
 import fs from 'fs';
 import path from 'path';
-import axios from 'axios';
 import db from '../../src/services/ginko-db.js';
+import { getEmojiMix } from '../../src/services/emojimix.js';
 import { state } from '#lib/theme';
-
-async function getEmojiMix(emoji1, emoji2) {
-  try {
-    const url = `https://emojik.vercel.app/s/${encodeURIComponent(emoji1)}_${encodeURIComponent(emoji2)}?size=128`;
-    const response = await axios.get(url, { responseType: 'arraybuffer', timeout: 15000 });
-    return Buffer.from(response.data, 'binary');
-  } catch {
-    return null;
-  }
-}
 
 export default {
   command: ['emojimix'],

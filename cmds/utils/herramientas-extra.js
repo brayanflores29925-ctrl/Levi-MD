@@ -8,6 +8,8 @@
 // Wikipedia y horóscopo. Sustituyen al antiguo listener paralelo que vivía
 // dentro de play.js y pisaba comandos del router.
 
+import { buscarWeb } from "../../src/services/busqueda-web.js";
+
 const UA = "Mozilla/5.0 (compatible; Levi-MD/3.9; +https://github.com/brayanflores29925-ctrl/Levi-MD)";
 const TIMEOUT_MS = 15000;
 
@@ -42,28 +44,6 @@ async function iaTexto(prompt) {
   return texto;
 }
 
-async function buscarWeb(consulta) {
-  const res = await pedir(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(consulta)}`, {
-    headers: { Accept: "text/html" },
-  });
-  const html = await res.text();
-  const resultados = [];
-  const patron = /<a rel="nofollow" class="result__a" href="([^"]+)">([\s\S]*?)<\/a>(?:(?!<a rel="nofollow" class="result__a"))*?<a class="result__snippet"[^>]*>([\s\S]*?)<\/a>/g;
-  let match;
-  while ((match = patron.exec(html)) && resultados.length < 5) {
-    let url = match[1];
-    if (url.startsWith("//duckduckgo.com/l/?uddg=")) {
-      url = decodeURIComponent(url.split("uddg=")[1].split("&")[0]);
-    }
-    resultados.push({
-      titulo: limpiarHtml(match[2]),
-      url,
-      resumen: limpiarHtml(match[3]).slice(0, 180),
-    });
-  }
-  return resultados;
-}
-
 const signos = [
   "Hoy es un buen día para tomar decisiones.",
   "La energía fluye a tu favor.",
@@ -93,14 +73,17 @@ export default {
       }
 
       if (command === "google") {
-        const resultados = await buscarWeb(consulta);
+        const { fuente, resultados, errores } = await buscarWeb(consulta);
         if (!resultados.length) {
-          return msg.reply(`🔎 No pude extraer resultados. Búscalo aquí:\nhttps://www.google.com/search?q=${encodeURIComponent(consulta)}`);
+          return msg.reply(
+            `🔎 No pude extraer resultados${errores?.length ? ` (${errores[0]})` : ""}. Búscalo aquí:\n`
+            + `https://www.google.com/search?q=${encodeURIComponent(consulta)}`,
+          );
         }
         const cuerpo = resultados
           .map((r, i) => `*${i + 1}.* ${r.titulo}\n🔗 ${r.url}${r.resumen ? `\n📝 ${r.resumen}` : ""}`)
           .join("\n\n");
-        return msg.reply(`🔍 *Resultados para:* ${consulta}\n\n${cuerpo}`);
+        return msg.reply(`🔍 *Resultados para:* ${consulta}\n\n${cuerpo}\n\n> Fuente: ${fuente}`);
       }
 
       if (command === "clima") {
