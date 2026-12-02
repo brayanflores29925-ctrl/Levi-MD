@@ -66,6 +66,7 @@ export default {
       }
     }
     
+    
     if (cmd === 'clima') {
       if (!text) return m.reply('Uso: .clima <ciudad>');
       try {
@@ -75,7 +76,7 @@ export default {
         return m.reply('🌤️ *Clima en ' + text + '*\n🌡️ Temp: ' + curr.temp_C + '°C\n💨 Viento: ' + curr.windspeedKmph + ' km/h\n💧 Humedad: ' + curr.humidity + '%');
       } catch (e) { return m.reply('❌ No encontré esa ciudad.'); }
     }
-    if (cmd === 'horoscopo') {
+        if (cmd === 'horoscopo') {
         const signo = entrada.toLowerCase();
 
         if (!signos.includes(signo)) {
