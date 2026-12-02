@@ -12,7 +12,7 @@ const GUS_API = (process.env.GUS_API_URL || "https://gus-api-md.vercel.app/api")
 const GUS_KEY = (process.env.GUS_API_KEY || "gus_1798780348.0647df10e6c2.724b743481d66f1a").trim();
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 
-// La key viaja solo como header/parámetro — NUNCA hardcodeada ni en el repo.
+// La key viaja en la cabecera; no incluirla en mensajes ni registros.
 function gusHeaders() {
   const h = { "User-Agent": UA };
   if (GUS_KEY) h["x-api-key"] = GUS_KEY;
@@ -110,11 +110,14 @@ export async function searchSpotify(query, limite = 5) {
   return [];
 }
 
-export async function downloadSpotifyTrack(trackUrl) {
+export async function downloadSpotifyTrack(trackUrl, { verificarAudio = false } = {}) {
+  const preparar = async (item) => verificarAudio
+    ? { ...item, audio: await fetchAudioPayload(item.url) }
+    : item;
   // 1. Gus-API /spotify/dl (principal)
   try {
     const res = await axios.get(`${GUS_API}/spotify/dl`, {
-      params: gusParams({ url: trackUrl }),
+      params: { url: trackUrl },
       timeout: 15000,
       headers: gusHeaders(),
     });
@@ -124,8 +127,8 @@ export async function downloadSpotifyTrack(trackUrl) {
       (Array.isArray(d?.download) ? d.download.find((x) => x?.url)?.url : d?.download) ||
       d?.download_url ||
       d?.mp3;
-    if ((res.data?.ok || res.data?.status) && audioUrl) {
-      return {
+    if ((res.data?.ok || res.data?.status) && audioUrl && !String(audioUrl).includes("/spotify/dl?")) {
+      return await preparar({
         url: audioUrl,
         title: d.titulo || d.title || "",
         artist: d.artista || d.artist || "",
@@ -133,7 +136,7 @@ export async function downloadSpotifyTrack(trackUrl) {
         cover: d.portada || d.cover_url || null,
         duration: d.duracion || d.duration || "",
         provider: "Gus-API",
-      };
+      });
     }
   } catch {}
 
@@ -144,7 +147,7 @@ export async function downloadSpotifyTrack(trackUrl) {
       headers: { "User-Agent": UA },
     });
     if (res.data?.status && res.data?.result?.download_url) {
-      return {
+      return await preparar({
         url: res.data.result.download_url,
         title: res.data.result.title || "",
         artist: res.data.result.artist || "",
@@ -152,7 +155,7 @@ export async function downloadSpotifyTrack(trackUrl) {
         cover: res.data.result.cover_url || null,
         duration: res.data.result.duration || "",
         provider: "Izuka Spotify",
-      };
+      });
     }
   } catch {}
 
@@ -163,7 +166,7 @@ export async function downloadSpotifyTrack(trackUrl) {
       headers: { "User-Agent": UA },
     });
     if (res.data?.status && res.data?.result?.url) {
-      return {
+      return await preparar({
         url: res.data.result.url,
         title: res.data.result.title || "",
         artist: res.data.result.artist || "",
@@ -171,7 +174,7 @@ export async function downloadSpotifyTrack(trackUrl) {
         cover: null,
         duration: "",
         provider: "Nexray Spotify",
-      };
+      });
     }
   } catch {}
 
@@ -187,9 +190,9 @@ async function fetchAudioPayload(audioUrl) {
       headers: { "User-Agent": UA },
     });
     const buf = Buffer.from(res.data);
-    if (buf.length > 20 * 1024) return buf;
+    if (buf.length > 20 * 1024 && !String(res.headers["content-type"] || "").includes("json")) return buf;
   } catch {}
-  return { url: audioUrl };
+  throw new Error("El proveedor no pudo entregar el audio. Intenta de nuevo más tarde.");
 }
 
 export default {
@@ -250,20 +253,11 @@ export default {
     }
 
     try {
-      // Si la búsqueda ya trajo el enlace de descarga directo, nos saltamos la llamada /dl
-      const dl = trackMeta?.audioUrl
-        ? {
-            url: trackMeta.audioUrl,
-            title: trackMeta.title,
-            artist: trackMeta.artist,
-            album: trackMeta.album,
-            cover: trackMeta.cover,
-            duration: trackMeta.duration,
-            provider: "Gus-API",
-          }
-        : await downloadSpotifyTrack(targetUrl);
+      // download[] puede apuntar a /spotify/dl, que devuelve JSON, no audio.
+      // Resolverlo siempre permite usar los proveedores de respaldo si Gus falla.
+      const dl = await downloadSpotifyTrack(targetUrl, { verificarAudio: true });
       if (!dl?.url) {
-        const errTxt = `❌ No se pudo descargar la pista de Spotify. Prueba con \`${prefix}play <nombre>\`.`;
+        const errTxt = `❌ Los proveedores de Spotify no pudieron entregar el audio. Prueba más tarde o con \`${prefix}play <nombre>\`.`;
         if (key) await sock.sendMessage(ctx.chatId, { text: errTxt, edit: key });
         return null;
       }
@@ -305,7 +299,7 @@ export default {
       }
 
       const safeFileName = `${artist} - ${title}`.replace(/[/\\?*:<>|"]/g, "").slice(0, 75) + ".mp3";
-      const audioPayload = await fetchAudioPayload(dl.url);
+      const audioPayload = dl.audio;
 
       const audioMsg = await sock.sendMessage(
         ctx.chatId,

@@ -116,26 +116,34 @@ async function resolveSpotifyGus(query) {
     }
 
     const track = items[0];
-    // Si la búsqueda ya trae enlace de descarga directo, se salta la llamada /dl
+    // El enlace de búsqueda puede ser /spotify/dl (JSON), no un MP3.
+    // Resolver el endpoint antes de ganar la carrera con los respaldos.
     let dlUrl = Array.isArray(track.download)
-      ? track.download.find((d) => d?.url)?.url
+      ? track.download.find((item) => item?.url)?.url
       : track.descarga || track.download_url;
     let d = null;
-    if (!dlUrl && track.url) {
-      const dlRes = await fetch(`${base}/spotify/dl?${gusQuery({ url: track.url })}`, {
+    const isGusEndpoint = (url) => {
+      try {
+        const parsed = new URL(url, base + "/");
+        return parsed.origin === new URL(base).origin && parsed.pathname.replace(/\/+$/, "").endsWith("/spotify/dl");
+      } catch { return false; }
+    };
+    if (!dlUrl || isGusEndpoint(dlUrl)) {
+      if (!track.url) throw new Error("No Gus Spotify track URL");
+      const dlRes = await fetch(`${base}/spotify/dl?${new URLSearchParams({ url: track.url })}`, {
         headers: gusHeaders,
         signal: ctrl.signal,
       });
       const dlData = await dlRes.json();
       d = dlData?.data;
-      dlUrl =
-        d?.descarga ||
+      dlUrl = d?.descarga ||
         (Array.isArray(d?.download) ? d.download.find((x) => x?.url)?.url : d?.download) ||
-        d?.download_url;
-      if ((!dlData?.ok && !dlData?.status) || !dlUrl) {
-        throw new Error("No Gus Spotify download URL");
+        d?.download_url || d?.mp3;
+      if (!dlRes.ok || (!dlData?.ok && !dlData?.status) || !dlUrl || isGusEndpoint(dlUrl)) {
+        throw new Error("Gus Spotify download unavailable");
       }
     }
+    if (!dlUrl) throw new Error("No Gus Spotify download URL");
 
     const durStr = track.duracion || d?.duracion || "";
     const durSec = parseDurationSeconds(durStr, 0);
