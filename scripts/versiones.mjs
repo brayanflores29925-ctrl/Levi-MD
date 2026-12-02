@@ -35,6 +35,11 @@ export const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 // ejemplos de `FORK.md` hablan del fork de quien lee, no de nosotros.
 const DONDE_LA_VERSION = [
   /(raw\.githubusercontent\.com\/riokuroxi-svg\/Shin-MD\/)v\d+\.\d+\.\d+/g,
+  // El fork Levi-MD también publica su propio instalador de un comando:
+  // si no se cuadra, la documentación manda a una etiqueta vieja.
+  /(raw\.githubusercontent\.com\/brayanflores29925-ctrl\/Levi-MD\/)v\d+\.\d+\.\d+/g,
+  /(VERSION="\$\{SHIN_VERSION:-)v\d+\.\d+\.\d+(\}")/g,
+  /(por ejemplo )v\d+\.\d+\.\d+/g,
   /(--version\s+)v\d+\.\d+\.\d+/g,
   /(Shin-MD\s+)v\d+\.\d+\.\d+/g,
   // El panel de la consola, que se enseña copiado en la documentación:
@@ -62,6 +67,21 @@ export function versionDe(raiz = RAIZ) {
  * documentación que la menciona.
  * @returns {{ruta: string, antes: string, despues: string}[]} los cambios
  */
+/**
+ * Sustituye la versión conservando los grupos de la regla.
+ *
+ * Todas las reglas capturan primero el texto que va ANTES de la versión
+ * y, si hace falta, el que va DESPUÉS (p. ej. el `}` de `${SHIN_VERSION:-v…}`).
+ * Así se pueden usar reglas con una o dos capturas sin volver a escribir
+ * una `v` de más ni comerse el cierre.
+ */
+function reemplazarEtiqueta(texto, re, etiqueta) {
+  return texto.replace(re, (...args) => {
+    const grupos = args.slice(1, -2);
+    return (grupos[0] || "") + etiqueta + grupos.slice(1).join("");
+  });
+}
+
 export function sincronizarVersiones({ raiz = RAIZ, seco = false } = {}) {
   const etiqueta = `v${versionDe(raiz)}`;
   const cambios = [];
@@ -69,7 +89,7 @@ export function sincronizarVersiones({ raiz = RAIZ, seco = false } = {}) {
     const texto = fs.readFileSync(ruta, "utf8");
     let nuevo = texto;
     for (const re of DONDE_LA_VERSION) {
-      nuevo = nuevo.replace(re, (_, antes) => `${antes}${etiqueta}`);
+      nuevo = reemplazarEtiqueta(nuevo, re, etiqueta);
     }
     if (nuevo !== texto) {
       cambios.push({

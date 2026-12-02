@@ -333,14 +333,32 @@ export function componerPantalla({
   registro = [],
   ancho = 72,
   alto = 24,
+  codigoVinculacion = null,
 } = {}) {
   const cabecera = enmarcar(
     construirCabecera({ estado, reinicios, pid, salud, equipo, ancho: ancho - 4, url }),
     ancho,
     `${MARCA} ${version}`,
   );
-  const pie = `${GRIS}Ctrl+C parar · r reiniciar${RESET}`;
-  const hueco = Math.max(1, alto - cabecera.length - 1);
+  // El código de vinculación va en una caja FIJA, siempre arriba del
+  // registro. Antes se dibujaba dentro del registro y el propio registro
+  // lo empujaba fuera de pantalla justo cuando había que teclearlo: el
+  // código se pedía bien, pero se iba hacia arriba entre el ruido.
+  const cajaCodigo = codigoVinculacion
+    ? [
+        "",
+        `${AMBAR}╭─ tu código ──────────────────────────────────────────╮${RESET}`,
+        `${AMBAR}│${RESET}  ${NEGRITA}${VERDE}${espaciarCodigo(codigoVinculacion.codigo)}${RESET}`,
+        `${AMBAR}│${RESET}  ${GRIS}cuenta ${codigoVinculacion.numero} · caduca en ~60 s${RESET}`,
+        `${AMBAR}╰──────────────────────────────────────────────────────╯${RESET}`,
+        "",
+      ]
+    : [];
+
+  const pie = codigoVinculacion
+    ? `${VERDE}◈ teclea el código de arriba en WhatsApp › Dispositivos vinculados${RESET} · ${GRIS}Ctrl+C parar${RESET}`
+    : `${GRIS}Ctrl+C parar · r reiniciar${RESET}`;
+  const hueco = Math.max(1, alto - cabecera.length - cajaCodigo.length - 1);
 
   const envueltas = [];
   let avisadoElQr = false;
@@ -358,10 +376,15 @@ export function componerPantalla({
 
   // El registro se pega debajo de la caja y se rellena por abajo: así no
   // queda un hueco raro entre el panel y lo que va diciendo el bot.
-  const lineas = [...cabecera, ...cola];
+  const lineas = [...cabecera, ...cajaCodigo, ...cola];
   while (lineas.length < alto - 1) lineas.push("");
 
   return { lineas, pie };
+}
+
+/** Separa el código para que no se confundan 8/B, 1/l al teclearlo. */
+function espaciarCodigo(codigo = "") {
+  return [...String(codigo)].join(" ");
 }
 
 // ─────────────────────────── ejecución ───────────────────────────
@@ -434,14 +457,25 @@ async function resolverVinculacion(tty) {
   return [...ARGS, "--code", limpio];
 }
 
-/** Una línea de la terminal, sin romper el modo normal ni dejar residuos. */
-function preguntarLinea(pregunta) {
+/**
+ * Una línea de la terminal, sin romper el modo normal ni dejar residuos.
+ * Con `limiteMs`, si nadie escribe se cierra sola y se sigue con lo que
+ * hubiera: mejor un bot con el número viejo que un panel congelado.
+ */
+function preguntarLinea(pregunta, { limiteMs = 0 } = {}) {
   return new Promise((listo) => {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    rl.question(pregunta, (respuesta) => {
-      rl.close();
-      listo(respuesta);
-    });
+    let temporizador = null;
+    const terminar = (respuesta) => {
+      if (temporizador) clearTimeout(temporizador);
+      try { rl.close(); } catch {}
+      listo(respuesta || "");
+    };
+    if (limiteMs > 0) {
+      temporizador = setTimeout(() => terminar(""), limiteMs);
+      temporizador.unref?.();
+    }
+    rl.question(pregunta, terminar);
   });
 }
 
@@ -463,6 +497,17 @@ async function principal() {
   // terminal, y el número se le pasa al bot ya resuelto. Antes no se
   // hacía: el bot arrancaba a ciegas y acababa enseñando un QR.
   const vinculacion = await resolverVinculacion(tty);
+  // El número con el que se resolvió, para poder reutilizarlo si el bot
+  // pierde la sesión a mitad de camino (WhatsApp desvincula desde el
+  // teléfono) sin obligar a escribir la orden entera otra vez.
+  let numeroResuelto = (() => {
+    try {
+      const p = parseArgs(vinculacion || []);
+      return p.phone || "";
+    } catch {
+      return "";
+    }
+  })();
   if (vinculacion === null) {
     // Todavía no hay panel, ni supervisor, ni temporizadores: se sale sin
     // más y con código 1 para que un servicio sepa que no arrancó.
@@ -470,10 +515,25 @@ async function principal() {
     return;
   }
 
+  // Se enciende cuando el bot se cae porque WhatsApp lo desvinculó.
+  // El supervisor lo informa en el gancho `cayo`; aquí se lee para
+  // decidir si hay que pedir el número otra vez.
+  let caidaPorSesion = false;
+  // El código de vinculación que hay que teclear, si lo hay. Se pinta en
+  // una caja fija del panel y no se mueve aunque el registro siga
+  // escribiendo: es lo único que hay que leer en ese momento.
+  let codigoVinculacion = null;
+  // Verdadero mientras hay una pregunta abierta en la terminal. Lo lee
+  // `pintar()` para no borrar lo que la persona está escribiendo.
+  let repreguntando = false;
+
   const supervisor = crearSupervisor({
     raiz: RAIZ,
     argumentos: vinculacion,
     capturar: tty,
+    // Cuando el bot muere por sesión perdida, el número puede cambiar:
+    // el supervisor lo vuelve a leer antes de cada arranque.
+    argumentosVivos: () => argumentosDelHijo(),
     ganchos: {
       arrancado: ({ pid }) => {
         estado.pid = pid;
@@ -493,22 +553,101 @@ async function principal() {
         estado.nombre = "arrancando";
         pintar();
       },
-      cayo: ({ code, signal, esperaMs }) => {
+      cayo: ({ code, signal, esperaMs, sesionPerdida }) => {
+        caidaPorSesion = Boolean(sesionPerdida);
         estado.nombre = "esperando";
         estado.salud = null;
         estado.pid = 0;
         const como = signal ? `señal ${signal}` : `código ${code}`;
         anotar(`se cayó (${como}); vuelvo en ${(esperaMs / 1000).toFixed(1)}s`);
         pintar();
+        // `sesionPerdida` lo pone el supervisor cuando el bot avisa de que
+        // WhatsApp lo desvinculó (401/403/411). En ese caso la sesión ya
+        // está borrada y reintentar con el mismo número es inútil: hay que
+        // pedir el número OTRA VEZ. Antes se preguntaba una sola vez, antes
+        // de arrancar, y por eso el panel se quedaba esperando para siempre.
+        if (caidaPorSesion) repreguntar({ tras: "desvinculado" });
       },
       rendido: ({ caidas }) => {
         estado.nombre = "rendido";
         anotar(`se cayó ${caidas} veces en ${VENTANA_MS / 1000}s; dejo de intentarlo`);
         pintar();
       },
-      salida: (texto) => tragar(texto),
+      salida: (texto) => {
+        // El bot publica `SHIN_PAIRING::<numero>::<codigo>` cuando pide el
+        // código. Se saca del flujo antes de que llegue al registro, para
+        // que no se lo lleve el desplazamiento de líneas.
+        const conMarca = String(texto);
+        const re = /SHIN_PAIRING::([^:\s]+)::([A-Za-z0-9]{4}-?[A-Za-z0-9]{4})/g;
+        let m;
+        while ((m = re.exec(conMarca)) !== null) {
+          codigoVinculacion = { numero: m[1], codigo: m[2] };
+          pintar(true);
+        }
+        const sinMarca = conMarca.replace(re, "");
+        if (sinMarca.trim() || !conMarca.includes("SHIN_PAIRING::")) tragar(sinMarca);
+      },
     },
   });
+
+  // Los argumentos con los que hay que arrancar al bot AHORA.
+  // Si el panel consiguió un número nuevo tras una desvinculación, se usa
+  // ese; si no, los de siempre. Todo esto lo llama el supervisor.
+  async function argumentosDelHijo() {
+    // Si hay una pregunta abierta, se espera a que conteste: así el bot no
+    // arranca con el número viejo mientras se está escribiendo el nuevo.
+    if (preguntaEnCurso) {
+      try { await preguntaEnCurso; } catch {}
+    }
+    const base = ARGS.filter((a) => a !== "--code").filter((_, i, todos) => {
+      // quita también el número que venga detrás de un --code
+      return !(i > 0 && todos[i - 1] === "--code");
+    });
+    return numeroResuelto ? [...base, "--code", numeroResuelto] : vinculacion;
+  }
+
+  // ── Volver a preguntar el número sin salirse del programa ──────
+  // Se usa cuando WhatsApp desvincula la sesión a mitad de camino.
+  // Devuelve una promesa que se resuelve cuando ya hay número (o cuando
+  // se rinde). El supervisor la espera antes de relanzar: así no arranca
+  // el bot con el número viejo mientras la persona todavía escribe.
+  let preguntaEnCurso = null;
+  function repreguntar({ tras = "" } = {}) {
+    if (preguntaEnCurso) return preguntaEnCurso;
+    preguntaEnCurso = (async () => {
+      repreguntando = true;
+      try {
+        // Se sale del panel unas líneas para que la pregunta se lea entera
+        // y el cursor vuelva a estar donde se escribe.
+        salirPantalla();
+        console.log("");
+        console.log(ui.estado("aviso", tras === "desvinculado"
+          ? "WhatsApp desvinculó esta sesión desde el teléfono."
+          : "hace falta vincular otra vez."));
+        console.log("  " + ui.COLOR.tenue("si el bot sigue en el teléfono, bórralo de Dispositivos vinculados"));
+        console.log("");
+        console.log(ui.panelVinculacion().join("\n"));
+        // Con límite: si el teclado no responde (pantalla bloqueada, script
+        // sin entrada), no puede dejar el panel esperando para siempre.
+        const numero = (await preguntarLinea(ui.preguntaNumero(), { limiteMs: 120_000 })).trim();
+        const limpio = parseArgs(["--code", numero]).phone;
+        if (!limpio) {
+          console.log(ui.estado("error", "ese número no tiene dígitos usables; sigo con el anterior."));
+        } else {
+          numeroResuelto = limpio;
+          console.log(ui.estado("ok", `vinculando con el número ${limpio}.`));
+        }
+      } catch {
+        // Si no hay teclado (systemd, nohup) se sigue con lo que había.
+      } finally {
+        repreguntando = false;
+        preguntaEnCurso = null;
+        entrarPantalla();
+        pintar(true);
+      }
+    })();
+    return preguntaEnCurso;
+  }
 
   // ── el flujo de texto del bot ─────────────────────────────────
   function anotar(texto) {
@@ -550,6 +689,9 @@ async function principal() {
 
   function pintar(forzar = false) {
     if (!tty || pintando) return;
+    // Con una pregunta abierta, el repintado borraría lo que se está
+    // escribiendo (el marco empieza con \x1b[2J). Se espera.
+    if (repreguntando) return;
     const ahora = Date.now();
     if (!forzar && ahora - ultimoPintado < PINTAR_MIN_MS) return;
     pintando = true;
@@ -569,6 +711,7 @@ async function principal() {
       registro: lineas,
       ancho,
       alto,
+      codigoVinculacion,
     });
 
     // Redibujo completo: home, cada línea con borrado hasta el final, y

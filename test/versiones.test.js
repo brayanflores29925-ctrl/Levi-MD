@@ -92,3 +92,32 @@ test("lo histórico no entra en la propagación de versiones", async () => {
     "ningún archivo de docs/historico/ se reescribe: " + lista.filter((f) => f.includes("historico")).join(", "),
   );
 });
+
+test("el cuadre del fork Levi-MD no duplica la v ni rompe ${SHIN_VERSION}", async () => {
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const { sincronizarVersiones } = await import("../scripts/versiones.mjs");
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), "levi-versiones-"));
+  try {
+    fs.writeFileSync(path.join(raiz, "package.json"), JSON.stringify({ name: "levi-md", version: "3.9.5" }));
+    fs.writeFileSync(
+      path.join(raiz, "shin.sh"),
+      'VERSION="${SHIN_VERSION:-v1.2.3}"\n# https://raw.githubusercontent.com/brayanflores29925-ctrl/Levi-MD/v1.2.3/shin.sh\n',
+    );
+    fs.writeFileSync(
+      path.join(raiz, "README.md"),
+      "curl https://raw.githubusercontent.com/brayanflores29925-ctrl/Levi-MD/v1.2.3/install.sh\n",
+    );
+    sincronizarVersiones({ raiz });
+    const shin = fs.readFileSync(path.join(raiz, "shin.sh"), "utf8");
+    assert.match(shin, /VERSION="\$\{SHIN_VERSION:-v3\.9\.5\}"/);
+    assert.match(shin, /Levi-MD\/v3\.9\.5\/shin\.sh/);
+    assert.doesNotMatch(shin, /vv3\./);
+    const readme = fs.readFileSync(path.join(raiz, "README.md"), "utf8");
+    assert.match(readme, /Levi-MD\/v3\.9\.5\/install\.sh/);
+    assert.doesNotMatch(readme, /vv3\./);
+  } finally {
+    fs.rmSync(raiz, { recursive: true, force: true });
+  }
+});

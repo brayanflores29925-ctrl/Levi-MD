@@ -64,9 +64,9 @@ let _cachedVersion = null;
 export function localVersion() {
   if (_cachedVersion) return _cachedVersion;
   try {
-    _cachedVersion = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, "package.json"), "utf8")).version || "3.7.9";
+    _cachedVersion = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, "package.json"), "utf8")).version || "3.9.5";
   } catch {
-    _cachedVersion = "3.7.9";
+    _cachedVersion = "3.9.5";
   }
   return _cachedVersion;
 }

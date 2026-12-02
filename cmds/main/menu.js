@@ -114,9 +114,9 @@ function localVersion() {
   if (__localVersion) return __localVersion;
   try {
     const pkgPath = path.join(__dirname, "..", "..", "package.json");
-    __localVersion = JSON.parse(fs.readFileSync(pkgPath, "utf8")).version || "3.7.9";
+    __localVersion = JSON.parse(fs.readFileSync(pkgPath, "utf8")).version || "3.9.5";
   } catch {
-    __localVersion = "3.7.9";
+    __localVersion = "3.9.5";
   }
   return __localVersion;
 }

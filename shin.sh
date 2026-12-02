@@ -4,7 +4,7 @@
 #  https://github.com/riokuroxi-svg/Shin-MD
 #  Copyright (C) 2026 riokuroxi-svg · SPDX-License-Identifier: AGPL-3.0-only
 #
-#    curl -fsSL https://raw.githubusercontent.com/brayanflores29925-ctrl/Levi-MD/v3.7.9/shin.sh | sh
+#    curl -fsSL https://raw.githubusercontent.com/brayanflores29925-ctrl/Levi-MD/v3.9.5/shin.sh | sh
 #
 #  Eso es todo. No hace falta `pkg update`, ni descargar tres archivos,
 #  ni comprobar huellas a mano, ni `cd`, ni `npm start`.
@@ -48,7 +48,7 @@
 # ═══════════════════════════════════════════════════════════════════
 set -eu
 
-VERSION="${SHIN_VERSION:-v3.7.9}"
+VERSION="${SHIN_VERSION:-v3.9.5}"
 REPO="${SHIN_REPO:-brayanflores29925-ctrl/Levi-MD}"
 
 # ─────────────────────────── salida ───────────────────────────
@@ -245,7 +245,7 @@ _previo=""
 for _a in "$@"; do
   case "$_previo" in
     --version|-v)
-      case "$_a" in ""|-*) morir "$_previo necesita una etiqueta (por ejemplo v3.7.9)" ;; esac
+      case "$_a" in ""|-*) morir "$_previo necesita una etiqueta (por ejemplo v3.9.5)" ;; esac
       VERSION="$_a"
       _previo=""
       continue
@@ -258,7 +258,7 @@ for _a in "$@"; do
   _previo="$_a"
 done
 case "$_previo" in
-  --version|-v) morir "$_previo necesita una etiqueta (por ejemplo v3.7.9)" ;;
+  --version|-v) morir "$_previo necesita una etiqueta (por ejemplo v3.9.5)" ;;
 esac
 
 case "$VERSION" in

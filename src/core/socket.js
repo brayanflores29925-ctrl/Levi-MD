@@ -72,6 +72,27 @@ export function formatearCodigoDeVinculacion(pair) {
 }
 
 /**
+ * Detecta errores de cifrado / sesión Signal recuperables re-negociando
+ * PreKeys o sender-key sin necesidad de reiniciar ni desvincular el bot.
+ *
+ * Los fallos vistos en producción ("Bad MAC", "No Signal session",
+ * "failed to encrypt pkmsg") no se arreglan reintentando el mismo envío:
+ * hace falta renovar la sesión y volver a intentarlo una vez.
+ */
+export function esErrorDeSesionSignal(err) {
+  if (!err) return false;
+  const msg = String(err?.message || err || "").toLowerCase();
+  return (
+    msg.includes("encrypt") ||
+    msg.includes("session") ||
+    msg.includes("pkmsg") ||
+    msg.includes("no signal") ||
+    msg.includes("bad mac") ||
+    msg.includes("prekey")
+  );
+}
+
+/**
  * Enciende el «escribiendo…» el tiempo que tardaría una persona en escribir
  * ese texto, y lo apaga al mandar.
  *
@@ -183,6 +204,7 @@ export function connectSocket(engine, opts) {
     try { s.ws?.close(); } catch {}
     try { s.end?.(new Error("replaced")); } catch {}
     try { s.msgRetryCounterCache?.close(); } catch {}
+    try { s._signalKeyCache?.close(); } catch {}
   }
 
   if (typeof engine.onShutdown === "function") {
@@ -224,7 +246,12 @@ export function connectSocket(engine, opts) {
     engine.transit(engine.LIFECYCLE.CONNECT);
     log.gray("Conectando con WhatsApp...");
 
-    const { state, saveCreds: sc, close: cerrarBaseAuth } = await useSQLiteAuthState(sessionDir);
+    const {
+      state,
+      saveCreds: sc,
+      close: cerrarBaseAuth,
+      resetSignalKeys: authResetSignalKeys,
+    } = await useSQLiteAuthState(sessionDir);
     // Una auth.db por conexión: se cierra al caer el socket (no se acumulan).
     let authCerrada = false;
     const cerrarAuth = () => {
@@ -251,6 +278,10 @@ export function connectSocket(engine, opts) {
     console.info = () => {};
     console.debug = () => {};
 
+    // Caché de llaves Signal: además de ahorrar lecturas a SQLite, se puede
+    // vaciar cuando una sesión se queda desincronizada (resetSignalKeys).
+    const signalKeyCache = new NodeCache({ stdTTL: 300, checkperiod: 120, useClones: false });
+
     const s = crearSocket({
       version: ver,
       logger: pino({ level: "silent" }),
@@ -258,7 +289,7 @@ export function connectSocket(engine, opts) {
       printQRInTerminal: false,
       auth: {
         creds: state.creds,
-        keys: makeCacheableSignalKeyStore(state.keys, pino({ level: "silent" })),
+        keys: makeCacheableSignalKeyStore(state.keys, pino({ level: "silent" }), signalKeyCache),
       },
       markOnlineOnConnect: false,
       syncFullHistory: false,
@@ -287,6 +318,14 @@ export function connectSocket(engine, opts) {
     // esperar a que aparezcan en un mensaje.
     lid.conectarSesion(s);
     s.msgRetryCounterCache = msgRetryCounterCache;
+    s._signalKeyCache = signalKeyCache;
+    s.resetSignalKeys = (resetOpts = {}) => {
+      const res = typeof authResetSignalKeys === "function"
+        ? authResetSignalKeys(resetOpts)
+        : { senderKeys: 0, sessions: 0, total: 0, alcance: resetOpts?.chatJid || "todos" };
+      try { signalKeyCache.flushAll(); } catch {}
+      return res;
+    };
     s.ev.on("creds.update", saveCreds);
     s.ev.on("group-participants.update", ({ id }) => { deleteCachedMeta(id); });
     // La 7.x emite cada pareja que descubre (mensaje, app-state, usync).
@@ -315,6 +354,38 @@ export function connectSocket(engine, opts) {
     // (También conserva el fix "Waiting for message" del msgStore.)
     const origSM = s.sendMessage.bind(s);
     const sendQueue = engine.getSendQueue();
+
+    /**
+     * Ejecuta un envío y, si falla por una sesión Signal rota, renueva las
+     * llaves y lo reintenta UNA vez. Los canales/difusión no tienen sesión
+     * Signal que renegociar, así que ahí no se toca nada.
+     */
+    async function conRecuperacionSignal(jid, fn) {
+      try {
+        return await fn();
+      } catch (err) {
+        if (!esErrorDeSesionSignal(err) || !jid || jid.endsWith("@broadcast") || jid.endsWith("@newsletter")) {
+          throw err;
+        }
+        try {
+          if (jid.endsWith("@g.us")) {
+            s.resetSignalKeys?.({ chatJid: jid });
+          } else if (typeof s.assertSessions === "function") {
+            await s.assertSessions([jid], true);
+          }
+          if (typeof s.uploadPreKeysToServerIfRequired === "function") {
+            await s.uploadPreKeysToServerIfRequired();
+          } else if (typeof s.uploadPreKeys === "function") {
+            await s.uploadPreKeys(5);
+          }
+          log.gray(`Signal: sesión renovada para ${jid}, reintentando envío`);
+          return await fn();
+        } catch {
+          throw err;
+        }
+      }
+    }
+
     s.sendMessage = async (j, c, o) => {
       // Baileys hace `me.lid.split(...)` al enviar a un JID @lid. Si
       // la sesión es anterior al despliegue de LID y nunca guardó ese dato,
@@ -379,7 +450,7 @@ export function connectSocket(engine, opts) {
         const tecleando = !esLigero && !isPriority && ritmo && ritmo.ajustes.presencia;
         if (tecleando) await teclear(s, j, qo.messageLength, ritmo);
         try {
-          return await origSM(j, c, o);
+          return await conRecuperacionSignal(j, () => origSM(j, c, o));
         } finally {
           if (tecleando) dejarDeTeclear(s, j);
         }
@@ -419,7 +490,7 @@ export function connectSocket(engine, opts) {
       const text = m?.conversation || m?.extendedTextMessage?.text || m?.imageMessage?.caption || "";
       const ritmo = engine.getRitmo && engine.getRitmo();
       const esCaliente = !!(ritmo && j && ritmo.caliente(j));
-      return sendQueue.enqueue(() => origRelay(j, m, o), {
+      const sentId = await sendQueue.enqueue(() => conRecuperacionSignal(j, () => origRelay(j, m, o)), {
         messageLength: String(text).length,
         destino: j,
         esRespuesta: esCaliente,
@@ -429,6 +500,18 @@ export function connectSocket(engine, opts) {
         // crean mensaje nuevo: respetan el delay pero no gastan cuota.
         countsForQuota: !esRelayLigero(m),
       });
+      // Guardar también tarjetas interactivas / álbumes en msgStore para que
+      // getMessage() pueda reenviarlas si el teléfono pide retry receipt.
+      try {
+        const msgId = (typeof sentId === "string" && sentId) || o?.messageId;
+        if (msgId && m) {
+          const st = { key: { remoteJid: j, id: msgId, fromMe: true }, message: m };
+          msgStore.set(j + ":" + msgId, st);
+          msgStore.set(SK + msgId, st);
+          while (msgStore.size > SMAX) msgStore.delete(msgStore.keys().next().value);
+        }
+      } catch {}
+      return sentId;
     };
 
     s.decodeJid = (jid) => {
@@ -665,6 +748,11 @@ export function connectSocket(engine, opts) {
           log.warn("Desvinculado (" + code + ") — limpiando sesión");
           health.recordError(new Error("logged_out"));
           clearSession();
+          // Avisar al panel de que esto NO es una caída cualquiera: la
+          // sesión ya no sirve y hay que volver a vincular. Sin este aviso,
+          // el supervisor relanzaba el bot con el mismo número, este volvía
+          // a salir con 401 y el bucle no se rompía nunca.
+          try { if (process.send) process.send("sesion-perdida"); } catch {}
           process.exit(1);
         }
 
@@ -754,9 +842,20 @@ export function connectSocket(engine, opts) {
             if (process.env.SHIN_PAIRING_DEBUG === "1") log.info("Pairing: solicitando código de vinculación…");
             const pair = await s.requestPairingCode(phone);
             const code = formatearCodigoDeVinculacion(pair);
-            // El código se dibuja aparte del registro: es lo único que la
-            // persona tiene que mirar, y entre líneas de log se perdía.
-            console.log(panelCodigo({ numero: phone, codigo: code }));
+            // El código va en una línea con MARCA, no dibujado en el
+            // registro. El registro se desplaza y el código acababa fuera
+            // de pantalla justo cuando había que teclearlo. El panel lo
+            // intercepta y lo deja fijo en su propia fila.
+            //
+            //   SHIN_PAIRING::<numero>::<codigo>
+            //
+            // Sin panel (node index.js a secas) nadie intercepta la marca y
+            // se ve la tarjeta dibujada como siempre.
+            if (process.env.SHIN_VIGILADO === "1") {
+              console.log("SHIN_PAIRING::" + phone + "::" + code);
+            } else {
+              console.log(panelCodigo({ numero: phone, codigo: code }));
+            }
           }
         } catch (e) { log.error("Pairing: " + (e.message || e)); }
       }, pairingDelayMs);
