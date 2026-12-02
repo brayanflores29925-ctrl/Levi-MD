@@ -57,42 +57,41 @@ if (!archivos.length) {
 
 let pass = 0;
 let fail = 0;
+let omitidas = 0;
 const rotos = [];
 
 for (const archivo of archivos) {
   const rel = path.relative(process.cwd(), archivo);
-  const r = spawnSync(process.execPath, [archivo], {
+  // Fijar TAP: Node 26 cambia el formato predeterminado fuera de --test.
+  const r = spawnSync(process.execPath, ["--test-reporter=tap", archivo], {
     encoding: "utf8",
     env: { ...process.env, NODE_ENV: process.env.NODE_ENV || "test" },
   });
 
   const salida = (r.stdout || "") + (r.stderr || "");
-  // El formato del resumen cambió con Node: hasta 22 salía en TAP («# pass 12»)
-  // y desde 24 sale en spec («ℹ pass 12»). Leyendo solo uno, la suite entera
-  // contaba 0 pruebas aunque pasaran todas. Se aceptan los dos.
   const num = (etiqueta) => {
-    const m =
-      salida.match(new RegExp(`^# ${etiqueta} (\\d+)$`, "m")) ||
-      salida.match(new RegExp(`^ℹ ${etiqueta} (\\d+)$`, "m"));
+    const m = salida.match(new RegExp(`^# ${etiqueta} (\\d+)$`, "m"));
     return m ? Number(m[1]) : 0;
   };
   const p = num("pass");
   const f = num("fail");
+  const saltadas = num("skipped");
   pass += p;
   fail += f;
+  omitidas += saltadas;
 
-  const ok = r.status === 0 && f === 0;
+  const ok = r.status === 0 && f === 0 && num("tests") > 0 && num("cancelled") === 0 && p + saltadas > 0;
   if (!ok) {
     fail = fail || 1; // el proceso murió sin llegar a imprimir el resumen
     rotos.push(rel);
     process.stdout.write(salida); // el detalle completo solo si algo falla
   }
-  console.log(`${ok ? "✓" : "✕"}  ${rel} — ${p} ok${f ? `, ${f} fallando` : ""}`);
+  console.log(`${ok ? "✓" : "✕"}  ${rel} — ${p} ok${f ? `, ${f} fallando` : ""}${saltadas ? `, ${saltadas} omitidas` : ""}`);
 }
 
-const total = pass + fail;
+const total = pass + fail + omitidas;
 console.log("─".repeat(52));
-console.log(`${fail ? "✕" : "✓"}  ${pass}/${total} pruebas · ${archivos.length} archivos`);
+console.log(`${fail ? "✕" : "✓"}  ${pass}/${total} pruebas · ${archivos.length} archivos${omitidas ? ` · ${omitidas} omitidas` : ""}`);
 if (rotos.length) console.log(`   Archivos con fallos: ${rotos.join(", ")}`);
 
 // Resumen de la última corrida: lo usa `npm run docs:web` para que la página
@@ -109,6 +108,7 @@ if (!filtro.length) {
           total,
           archivos: archivos.length,
           fallos: fail,
+          omitidas,
           fecha: new Date().toISOString().slice(0, 10),
         },
         null,
