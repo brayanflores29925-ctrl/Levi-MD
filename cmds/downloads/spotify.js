@@ -7,7 +7,40 @@ import axios from "axios";
 import { getChannelContext } from "../../src/lib/contextBuilder.js";
 
 const GUS_API = (process.env.GUS_API_URL || "https://gus-api-md.vercel.app/api").replace(/\/+$/, "");
+const GUS_KEY = (process.env.GUS_API_KEY || "").trim();
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
+
+// La key viaja solo como header/parámetro — NUNCA hardcodeada ni en el repo.
+function gusHeaders() {
+  const h = { "User-Agent": UA };
+  if (GUS_KEY) h["x-api-key"] = GUS_KEY;
+  return h;
+}
+function gusParams(extra = {}) {
+  return GUS_KEY ? { key: GUS_KEY, ...extra } : { ...extra };
+}
+
+// Acepta el formato plano (data: [...]) y el nuevo anidado (data: { info, results: [...] })
+function normalizarPistasGus(data) {
+  const results = Array.isArray(data?.results) ? data.results : Array.isArray(data) ? data : [];
+  return results
+    .map((t) => {
+      const dl = Array.isArray(t.download)
+        ? t.download.find((d) => d?.url)?.url || null
+        : t.descarga || t.download_url || null;
+      return {
+        id: t.id || "",
+        title: t.titulo || t.title || "Pista Spotify",
+        artist: t.artista || t.artist || "Spotify",
+        album: t.album || "",
+        duration: t.duracion || t.duration || "",
+        cover: t.portada || t.thumb || t.thumbnail || null,
+        url: t.url || "",
+        audioUrl: dl,
+      };
+    })
+    .filter((t) => t.url || t.audioUrl);
+}
 
 function parseDurationSeconds(durationStr, ms) {
   if (typeof ms === "number" && ms > 0) return Math.round(ms / 1000);
@@ -24,21 +57,13 @@ export async function searchSpotify(query, limite = 5) {
   // 1. Gus-API (principal)
   try {
     const res = await axios.get(`${GUS_API}/spotify`, {
-      params: { q: query, limite },
+      params: gusParams({ q: query, limite }),
       timeout: 12000,
-      headers: { "User-Agent": UA },
+      headers: gusHeaders(),
     });
-    const items = res.data?.data;
-    if ((res.data?.ok || res.data?.status) && Array.isArray(items) && items.length > 0) {
-      return items.map((t) => ({
-        id: t.id || "",
-        title: t.titulo || t.title || "Pista Spotify",
-        artist: t.artista || t.artist || "Spotify",
-        album: t.album || "",
-        duration: t.duracion || t.duration || "",
-        cover: t.portada || t.thumb || t.thumbnail || null,
-        url: t.url || "",
-      })).filter((t) => t.url);
+    const items = normalizarPistasGus(res.data?.data);
+    if ((res.data?.ok || res.data?.status) && items.length > 0) {
+      return items;
     }
   } catch {}
 
@@ -87,12 +112,16 @@ export async function downloadSpotifyTrack(trackUrl) {
   // 1. Gus-API /spotify/dl (principal)
   try {
     const res = await axios.get(`${GUS_API}/spotify/dl`, {
-      params: { url: trackUrl },
+      params: gusParams({ url: trackUrl }),
       timeout: 15000,
-      headers: { "User-Agent": UA },
+      headers: gusHeaders(),
     });
     const d = res.data?.data;
-    const audioUrl = d?.descarga || d?.download || d?.download_url || d?.mp3;
+    const audioUrl =
+      d?.descarga ||
+      (Array.isArray(d?.download) ? d.download.find((x) => x?.url)?.url : d?.download) ||
+      d?.download_url ||
+      d?.mp3;
     if ((res.data?.ok || res.data?.status) && audioUrl) {
       return {
         url: audioUrl,
@@ -219,7 +248,18 @@ export default {
     }
 
     try {
-      const dl = await downloadSpotifyTrack(targetUrl);
+      // Si la búsqueda ya trajo el enlace de descarga directo, nos saltamos la llamada /dl
+      const dl = trackMeta?.audioUrl
+        ? {
+            url: trackMeta.audioUrl,
+            title: trackMeta.title,
+            artist: trackMeta.artist,
+            album: trackMeta.album,
+            cover: trackMeta.cover,
+            duration: trackMeta.duration,
+            provider: "Gus-API",
+          }
+        : await downloadSpotifyTrack(targetUrl);
       if (!dl?.url) {
         const errTxt = `❌ No se pudo descargar la pista de Spotify. Prueba con \`${prefix}play <nombre>\`.`;
         if (key) await sock.sendMessage(ctx.chatId, { text: errTxt, edit: key });

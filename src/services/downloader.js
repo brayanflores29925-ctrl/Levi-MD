@@ -92,41 +92,60 @@ export function loadYtCookies() {
  */
 async function resolveSpotifyGus(query) {
   const base = (process.env.GUS_API_URL || "https://gus-api-md.vercel.app/api").replace(/\/+$/, "");
+  const gusKey = (process.env.GUS_API_KEY || "").trim();
+  const gusHeaders = { "User-Agent": YT_UA };
+  if (gusKey) gusHeaders["x-api-key"] = gusKey;
+  const gusQuery = (extra) => {
+    const p = new URLSearchParams(extra);
+    if (gusKey) p.set("key", gusKey);
+    return p.toString();
+  };
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT);
   try {
-    const sRes = await fetch(`${base}/spotify?q=${encodeURIComponent(query)}&limite=3`, {
-      headers: { "User-Agent": YT_UA },
+    const sRes = await fetch(`${base}/spotify?${gusQuery({ q: query, limite: "3" })}`, {
+      headers: gusHeaders,
       signal: ctrl.signal,
     });
     const sData = await sRes.json();
-    const items = sData?.data;
+    // formato nuevo anidado: data.results; formato viejo plano: data: [...]
+    const items = Array.isArray(sData?.data?.results) ? sData.data.results : sData?.data;
     if ((!sData?.ok && !sData?.status) || !Array.isArray(items) || items.length === 0) {
       throw new Error("No Gus Spotify tracks");
     }
 
     const track = items[0];
-    const dlRes = await fetch(`${base}/spotify/dl?url=${encodeURIComponent(track.url)}`, {
-      headers: { "User-Agent": YT_UA },
-      signal: ctrl.signal,
-    });
-    const dlData = await dlRes.json();
-    const d = dlData?.data;
-    const dlUrl = d?.descarga || d?.download || d?.download_url;
-    if ((!dlData?.ok && !dlData?.status) || !dlUrl) {
-      throw new Error("No Gus Spotify download URL");
+    // Si la búsqueda ya trae enlace de descarga directo, se salta la llamada /dl
+    let dlUrl = Array.isArray(track.download)
+      ? track.download.find((d) => d?.url)?.url
+      : track.descarga || track.download_url;
+    let d = null;
+    if (!dlUrl && track.url) {
+      const dlRes = await fetch(`${base}/spotify/dl?${gusQuery({ url: track.url })}`, {
+        headers: gusHeaders,
+        signal: ctrl.signal,
+      });
+      const dlData = await dlRes.json();
+      d = dlData?.data;
+      dlUrl =
+        d?.descarga ||
+        (Array.isArray(d?.download) ? d.download.find((x) => x?.url)?.url : d?.download) ||
+        d?.download_url;
+      if ((!dlData?.ok && !dlData?.status) || !dlUrl) {
+        throw new Error("No Gus Spotify download URL");
+      }
     }
 
-    const durStr = track.duracion || d.duracion || "";
+    const durStr = track.duracion || d?.duracion || "";
     const durSec = parseDurationSeconds(durStr, 0);
 
     return {
       url: dlUrl,
-      title: d.titulo || track.titulo || "Spotify Audio",
-      author: d.artista || track.artista || "Spotify",
+      title: d?.titulo || track.titulo || "Spotify Audio",
+      author: d?.artista || track.artista || "Spotify",
       duration: durStr || (durSec ? `${Math.floor(durSec / 60)}:${String(durSec % 60).padStart(2, "0")}` : "0:00"),
       seconds: durSec,
-      thumbnail: d.portada || track.portada || null,
+      thumbnail: d?.portada || track.portada || null,
       provider: "Gus-API Spotify",
     };
   } finally {
