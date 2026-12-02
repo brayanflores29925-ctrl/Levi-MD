@@ -54,6 +54,9 @@ export default {
       await msg.reply(state('error', { detail: e.message }));
     } finally {
       if (tmpFile) fs.rmSync(tmpFile, { force: true });
+      // Versiones previas pudieron dejar temporales sueltos; se limpia
+      // sólo la carpeta propia si quedó vacía.
+      try { fs.rmdirSync('./tmp'); } catch {}
     }
   },
 };

@@ -37,13 +37,17 @@ export function desenvuelveBing(href = "") {
   try {
     const url = new URL(href, "https://www.bing.com");
     const u = url.searchParams.get("u");
-    if (u?.startsWith("a1")) {
+    if (u) {
+      // El parámetro `u` es base64 con prefijo `a1`. Si el destino no
+      // es http(s), se descarta: no se devuelve el envoltorio de Bing
+      // porque podría redirigir a un esquema peligroso.
+      if (!u.startsWith("a1")) return "";
       const destino = Buffer.from(u.slice(2), "base64").toString("utf8");
-      if (/^https?:\/\//i.test(destino)) return destino;
+      return /^https?:\/\//i.test(destino) ? destino : "";
     }
     return url.href;
   } catch {
-    return href;
+    return "";
   }
 }
 

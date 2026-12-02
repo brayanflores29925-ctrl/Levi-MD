@@ -7,6 +7,8 @@
 import fetch from 'node-fetch';
 import FormData from 'form-data';
 import * as cheerio from 'cheerio';
+import { convertirSticker, esWebpAnimado } from '../../src/services/sticker-convert.js';
+import { withLimit } from '#lib/limits';
 
 async function webp2mp4(source) {
   const form = new FormData();
@@ -75,6 +77,7 @@ export default {
   category: 'utils',
   description: 'Convertir un sticker a imagen o GIF.',
   run: async ({ msg, sock }) => {
+    return withLimit('media', 2, async () => {
     if (!msg.quoted) {
       return sock.reply(msg.chat, `《✧》 Debes citar un sticker para convertir.`, msg);
     }
@@ -86,8 +89,24 @@ export default {
         await msg.react('✖️');
         return sock.reply(msg.chat, `《✧》 No se pudo descargar el sticker.`, msg);
       }
-      const isAnimated = Boolean(quoted.isAnimated || quoted.msg?.isAnimated);
-      if (isAnimated) {
+      const isAnimated = Boolean(
+        quoted.isAnimated || quoted.msg?.isAnimated || esWebpAnimado(buffer),
+      );
+
+      // Primero se convierte en casa: el sticker no sale del equipo.
+      let local = null;
+      try {
+        local = await convertirSticker(buffer);
+      } catch (errorLocal) {
+        local = { error: errorLocal };
+      }
+
+      if (local?.tipo === 'video') {
+        await sock.sendMessage(msg.chat, { video: local.buffer, caption: 'ꕥ *Aquí tienes ฅ^•ﻌ•^ฅ*', gifPlayback: true }, { quoted: msg });
+      } else if (local?.tipo === 'image') {
+        await sock.sendMessage(msg.chat, { image: local.buffer, caption: 'ꕥ *Aquí tienes ฅ^•ﻌ•^ฅ*' }, { quoted: msg });
+      } else if (isAnimated) {
+        // Respaldo externo sólo si el conversor local falla.
         const mp4Buffer = await webp2mp4(buffer);
         await sock.sendMessage(msg.chat, { video: mp4Buffer, caption: 'ꕥ *Aquí tienes ฅ^•ﻌ•^ฅ*', gifPlayback: true }, { quoted: msg });
       } else {
@@ -99,5 +118,6 @@ export default {
       await msg.react('✖️');
       await sock.reply(msg.chat, `《✧》 Error al convertir el sticker.\n${error.message}`, msg);
     }
+    });
   }
 };

@@ -46,7 +46,7 @@ abajo.
 | | |
 |---|---|
 | **Comandos** | 216 únicos · 754 nombres con alias · 18 categorías |
-| **Pruebas** | 745/745 pruebas (211 con `better-sqlite3`) |
+| **Pruebas** | 753/753 pruebas (211 con `better-sqlite3`) |
 | **Node** | ≥ 22.5 |
 | **Datos** | SQLite con respaldo JSON automático |
 | **Licencia** | AGPL-3.0-only |
@@ -694,7 +694,7 @@ bot anterior que no se migraron a `main`.
 ## 🧪 Pruebas
 
 ```bash
-npm test        # 745/745 pruebas (211 con better-sqlite3 instalado)
+npm test        # 753/753 pruebas (211 con better-sqlite3 instalado)
 npm run lint
 ```
 

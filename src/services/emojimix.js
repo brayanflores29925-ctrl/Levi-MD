@@ -49,7 +49,7 @@ function cargar() {
 export function urlEmojimix(emoji1, emoji2) {
   const a = codigoEmoji(emoji1);
   const b = codigoEmoji(emoji2);
-  if (!a || !b) return null;
+  if (!a || !b || /[^0-9a-f-]/.test(a) || /[^0-9a-f-]/.test(b)) return null;
   const idx = cargar();
   const ruta = idx[`${a}_${b}`] || idx[`${b}_${a}`];
   return ruta ? BASE_GSTATIC + ruta : null;

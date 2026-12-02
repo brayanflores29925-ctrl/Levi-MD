@@ -37,6 +37,8 @@ test("emojimix usa el catálogo local y no el endpoint apagado", () => {
   assert.ok(!url.includes("vercel"));
   assert.equal(urlEmojimix("🦄", "🌈"), urlEmojimix("🌈", "🦄"));
   assert.equal(urlEmojimix("a", "b"), null);
+  assert.equal(urlEmojimix("a", "😀"), null);
+  assert.equal(urlEmojimix("😀", "b"), null);
 });
 
 test("emojimix codifica emojis compuestos por varios puntos de código", () => {
@@ -79,6 +81,17 @@ test("los parsers de búsqueda extraen título, URL directa y resumen", () => {
 test("desenvuelveBing deja URLs normales y no ejecuta nada", () => {
   assert.equal(desenvuelveBing("https://ejemplo.com/a?b=1"), "https://ejemplo.com/a?b=1");
   assert.equal(desenvuelveBing("basura"), "https://www.bing.com/basura");
+});
+
+test("la búsqueda descarta esquemas peligrosos", () => {
+  const malo = (u) => `<a class="result__a" href="${u}">x</a>`;
+  assert.deepEqual(parseDuckDuckGo(malo("javascript:alert(1)")), []);
+  assert.deepEqual(parseDuckDuckGo(malo("data:text/html,<script>alert(1)</script>")), []);
+  assert.deepEqual(
+    parseDuckDuckGo(`<a class="result__a" href="//duckduckgo.com/l/?uddg=${encodeURIComponent("javascript:alert(1)")}">x</a>`),
+    [],
+  );
+  assert.deepEqual(parseBing(`<li class="b_algo"><h2><a href="https://www.bing.com/ck/a?!&u=a1${Buffer.from("javascript:alert(1)").toString("base64")}">x</a></h2></li>`), []);
 });
 
 test("buscarWeb cae al proveedor alterno cuando el primero falla", async () => {
