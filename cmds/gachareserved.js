@@ -7,30 +7,19 @@
 import log from "#logger";
 import chalk from 'chalk';
 import db from '../src/services/ginko-db.js';
+import { limpiarRolls, rollsDe } from "#lib/gacha-shared";
 
-const limpiarRolls = async () => {
+const limpiarTiros = async () => {
   try {
-    const now = Date.now();
+    const ahora = Date.now();
     const allChats = db.getChat();
     for (const chat of allChats) {
       if (!chat.rolls) continue;
-      let rolls = chat.rolls;
-      if (typeof rolls === 'string') {
-        try { rolls = JSON.parse(rolls); } catch { continue; }
-      }
-      if (!rolls || typeof rolls !== 'object') continue;
-      let cambios = false;
-      for (const msgId of Object.keys(rolls)) {
-        const roll = rolls[msgId];
-        const expirado = roll?.expiresAt && now > roll.expiresAt;
-        const reclamado = roll?.claimed === true;
-        if (expirado || reclamado) {
-          delete rolls[msgId];
-          cambios = true;
-        }
-      }
-      if (cambios) {
-        db.setChat(chat.id, 'rolls', rolls);
+      const rolls = rollsDe(chat);
+      if (!limpiarRolls(rolls, ahora)) continue;
+      db.setChat(chat.id, 'rolls', rolls);
+      if (chat.ultimoRoll && !rolls[chat.ultimoRoll]) {
+        db.setChat(chat.id, 'ultimoRoll', '');
       }
     }
   } catch {
@@ -39,5 +28,5 @@ const limpiarRolls = async () => {
 };
 
 // .unref(): no debe impedir la salida limpia del proceso ni mutar DB al importar
-setInterval(limpiarRolls, 1800000).unref?.();
-setTimeout(limpiarRolls, 10000).unref?.();
+setInterval(limpiarTiros, 1800000).unref?.();
+setTimeout(limpiarTiros, 10000).unref?.();

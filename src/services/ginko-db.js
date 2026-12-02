@@ -57,6 +57,8 @@ const EXTRAS = {
     ["sales", "TEXT DEFAULT '{}'"], ["intercambios", "TEXT DEFAULT '[]'"],
     ["regalosPendientes", "TEXT DEFAULT '[]'"], ["timeTrade", "INTEGER DEFAULT 0"],
     ["warnLimit", "INTEGER DEFAULT 3"], ["expulsar", "INTEGER DEFAULT 0"],
+    // Último tiro de gacha del chat: permite `.claim` sin citar.
+    ["ultimoRoll", "TEXT DEFAULT ''"],
   ],
   g_settings: [
     ["botprem", "INTEGER DEFAULT 0"], ["botmod", "INTEGER DEFAULT 0"],
@@ -72,7 +74,7 @@ const TABLA_COLS = {
   g_chats: new Set([
     "id", "isBanned", "welcome", "goodbye", "sWelcome", "sGoodbye",
     "nsfw", "alerts", "gacha", "economy", "adminonly", "primaryBot",
-    "antilinks", "antistatus", "rolls", "autotr",
+    "antilinks", "antistatus", "rolls", "autotr", "ultimoRoll",
     ...EXTRAS.g_chats.map(([c]) => c),
   ]),
   g_chat_users: new Set([
@@ -106,6 +108,7 @@ function init(d) {
 
   ejecutarSqlOpcional(d, "ALTER TABLE g_users ADD COLUMN Subs INTEGER DEFAULT 0");
   ejecutarSqlOpcional(d, "ALTER TABLE g_chats ADD COLUMN autotr TEXT DEFAULT ''");
+  ejecutarSqlOpcional(d, "ALTER TABLE g_chats ADD COLUMN ultimoRoll TEXT DEFAULT ''");
   ejecutarSqlOpcional(d, "ALTER TABLE g_settings ADD COLUMN menu_variant INTEGER DEFAULT 1");
   ejecutarSqlOpcional(d, "ALTER TABLE g_settings ADD COLUMN instagram TEXT DEFAULT 'https://www.instagram.com/__ikg.05'");
 
