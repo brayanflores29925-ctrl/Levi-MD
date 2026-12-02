@@ -58,7 +58,7 @@ test("Downloader: getAudioUrl resuelve búsqueda de música resiliente", async (
 
 test("Spotify Command: maneja argumentos vacíos con guía de uso", async () => {
   const res = await spotifyCmd.handler(null, { arg: "", usedPrefix: "." });
-  assert.ok(res.includes("SPOTIFY MUSIC PLAYER"));
+  assert.ok(res.includes("SPOTIFY · LEVI-MD"));
   assert.ok(res.includes(".spotify <canción o link>"));
 });
 

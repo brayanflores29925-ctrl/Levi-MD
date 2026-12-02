@@ -91,12 +91,13 @@
     "readline-sync": "^1.4.10",
     "sharp": "^0.35.4",
     "syntax-error": "^1.4.0",
-    "ws": "^8.21.3"
+    "ws": "^8.23.1"
   },
   "overrides": {
     "libsignal": "npm:libsignal@6.0.0",
     "qs": "^6.16.0",
-    "zod": "4.6.6"
+    "zod": "4.6.6",
+    "ws": "^8.23.1"
   },
   "repository": {
     "type": "git",

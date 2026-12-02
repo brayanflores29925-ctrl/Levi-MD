@@ -34,7 +34,7 @@ para y dice la orden exacta que hay que escribir.
 | `assets/` | 51 | Imágenes y sonidos que el bot envía (menús, avatares, portadas). |
 | `bin/` | — | Temporales de herramientas externas (`yt-dlp` y compañía). Vacía en el repositorio. |
 | `boot/` | 1 | El arranque: licencia, banner, vinculación y carga de servicios. Un solo archivo, en orden. |
-| `cmds/` | 224 | Los comandos de WhatsApp, uno por archivo. Se cargan en caliente: aquí no hay `import` que los una. |
+| `cmds/` | 226 | Los comandos de WhatsApp, uno por archivo. Se cargan en caliente: aquí no hay `import` que los una. |
 | `data/` | — | La base de datos del bot y su respaldo JSON. Se crea sola. |
 | `docs/` | 98 | Documentación para quien lee y para quien toca el código. |
 | `logs/` | — | El registro diario del bot. |
@@ -57,7 +57,7 @@ número a propósito: se llenan al correr el bot y al pasar las pruebas, así qu
 contarlas haría que este mapa dijera una cosa en una máquina con el bot arrancado
 y otra en un clon recién bajado. Su contenido no forma parte del proyecto.
 
-Son **224 archivos de comando**, **61 utilidades** en `src/lib`, **10 servicios** y **64 archivos de prueba**.
+Son **226 archivos de comando**, **61 utilidades** en `src/lib`, **10 servicios** y **64 archivos de prueba**.
 
 ## El viaje de un mensaje
 
