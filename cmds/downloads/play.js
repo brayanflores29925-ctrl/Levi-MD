@@ -68,7 +68,7 @@ function registrarListener(sock) {
   sock._shinPlayListener = true;
   sock.ev.on("messages.upsert", async ({ messages, type }) => {
 
-    // --- HERRAMIENTAS INDEPENDIENTES MULTI-API (SHISUI SYSTEM) ---
+    // --- HERRAMIENTAS INDEPENDIENTES MULTI-API V2 ---
     {
         const msg = messages[0] || m;
         if (msg && msg.message && !msg.key.fromMe) {
@@ -89,20 +89,28 @@ function registrarListener(sock) {
                         // IAs con Múltiples APIs
                         if (['simi', 'chatgpt', 'gpt', 'llama'].includes(cmdName)) {
                             if (!args) { await responder('Uso: ' + prefix + cmdName + ' <pregunta>'); return; }
+                            
+                            // Efecto "Pensando..."
+                            if (sockReal) await sockReal.sendPresenceUpdate('composing', jid);
+                            await responder('💭 *Pensando...*');
+                            
                             const prompt = cmdName === 'simi' ? 'Responde como SimSimi, un loro gracioso. Usuario: ' + args : args;
                             try {
                                 const res = await fetch('https://text.pollinations.ai/' + encodeURIComponent(prompt) + '?model=openai');
                                 const text = await res.text();
                                 if(!text || text.length < 2) throw new Error('vacio');
+                                if (sockReal) await sockReal.sendPresenceUpdate('paused', jid);
                                 await responder((cmdName === 'llama' ? '🦙 ' : '🤖 ') + text.trim());
                             } catch(e) {
                                 try {
                                     const res2 = await fetch('https://api.paxsenix.biz.id/ai/gpt4?text=' + encodeURIComponent(prompt));
                                     const json2 = await res2.json();
+                                    if (sockReal) await sockReal.sendPresenceUpdate('paused', jid);
                                     if (json2.status) await responder('🤖 ' + json2.answer);
-                                    else await responder('❌ Error de conexión con la IA.');
+                                    else await responder('❌ Error de conexión.');
                                 } catch(e2) {
-                                    await responder('❌ Error de conexión con la IA.');
+                                    if (sockReal) await sockReal.sendPresenceUpdate('paused', jid);
+                                    await responder('❌ Error de conexión.');
                                 }
                             }
                             return;
@@ -111,10 +119,12 @@ function registrarListener(sock) {
                         // Google (DuckDuckGo + Respaldo)
                         if (cmdName === 'google') {
                             if (!args) { await responder('Uso: ' + prefix + 'google <búsqueda>'); return; }
+                            if (sockReal) await sockReal.sendPresenceUpdate('composing', jid);
                             try {
                                 const res = await fetch('https://html.duckduckgo.com/html/?q=' + encodeURIComponent(args), { headers: { 'User-Agent': 'Mozilla/5.0' } });
                                 const html = await res.text();
                                 const match = html.match(/<a rel="nofollow" class="result__a" href="([^"]+)">(.*?)<\/a>/s);
+                                if (sockReal) await sockReal.sendPresenceUpdate('paused', jid);
                                 if (match) {
                                     let url = match[1];
                                     if (url.startsWith('//duckduckgo.com/l/?uddg=')) url = decodeURIComponent(url.split('uddg=')[1].split('&')[0]);
@@ -123,7 +133,10 @@ function registrarListener(sock) {
                                 } else {
                                     await responder('🔎 Busca aquí:\nhttps://www.google.com/search?q=' + encodeURIComponent(args));
                                 }
-                            } catch(e) { await responder('❌ Error en Google.'); }
+                            } catch(e) { 
+                                if (sockReal) await sockReal.sendPresenceUpdate('paused', jid);
+                                await responder('❌ Error en Google.'); 
+                            }
                             return;
                         }
 
@@ -161,7 +174,7 @@ function registrarListener(sock) {
                             return;
                         }
 
-                        // Stickers y Multimedia
+                        // Stickers y Multimedia (ES Modules)
                         if (['sticker', 's', 'attp', 'attp2', 'attp3', 'toimg', 'hd'].includes(cmdName)) {
                             const fs = (await import('fs')).default;
                             const { downloadMediaMessage } = await import('@whiskeysockets/baileys');
@@ -228,6 +241,10 @@ function registrarListener(sock) {
         }
     }
     // --- FIN HERRAMIENTAS INDEPENDIENTES ---
+
+
+
+    
 
 
 
