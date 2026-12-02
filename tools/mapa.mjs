@@ -88,7 +88,7 @@ const SCRIPTS = {
   start: "Arranca el bot con el panel de la consola. Pregunta el número si hace falta.",
   "start:code": "Igual, pidiendo el código de vinculación.",
   "start:keep": "Arranca sin panel (vigía), pensado para un servicio.",
-  "start:qr": "Arranca mostrando el QR, sin pedir el número.",
+  "start:qr": "Alias de compatibilidad de --code: ya no hay QR, vincula por código.",
   "start:consola": "Arranca con la consola nueva (panel + vigilante), como el upstream.",
   contador: "Recuenta comandos y pruebas para el README (lo usa el CI).",
   vigia: "El vigilante: levanta el bot y lo recoge si se cae.",
@@ -200,7 +200,7 @@ export function generarMapa() {
   const scripts = contar("scripts");
 
   push(
-    `# Mapa de Shin-MD ${pkg.version}`,
+    `# Mapa de Levi-MD ${pkg.version}`,
     "",
     "> Generado con `npm run mapa`. No se edita a mano: los números y las listas",
     "> salen del repositorio, así que si algo se mueve, se vuelve a lanzar.",

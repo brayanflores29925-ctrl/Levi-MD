@@ -1,4 +1,4 @@
-# Mapa de Shin-MD 3.9.5
+# Mapa de Levi-MD 3.9.5
 
 > Generado con `npm run mapa`. No se edita a mano: los números y las listas
 > salen del repositorio, así que si algo se mueve, se vuelve a lanzar.
@@ -88,7 +88,7 @@ WhatsApp
 | --- | --- |
 | `npm run start` | Arranca el bot con el panel de la consola. Pregunta el número si hace falta. |
 | `npm run start:code` | Igual, pidiendo el código de vinculación. |
-| `npm run start:qr` | Arranca mostrando el QR, sin pedir el número. |
+| `npm run start:qr` | Alias de compatibilidad de --code: ya no hay QR, vincula por código. |
 | `npm run start:consola` | Arranca con la consola nueva (panel + vigilante), como el upstream. |
 | `npm run vigia` | El vigilante: levanta el bot y lo recoge si se cae. |
 | `npm run panel` | El panel web solo, sin el bot. |

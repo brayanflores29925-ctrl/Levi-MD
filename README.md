@@ -18,7 +18,7 @@
 
 <sub>
 
-**[Instalar](#-instalación-en-5-minutos)** ·
+**[Instalar](#-instalación-en-un-comando)** ·
 **[Comandos](#-los-224-comandos)** ·
 **[Botones](#-botones-y-el-aviso-actualizar-whatsapp)** ·
 **[Arte](#-arte-del-bot)** ·
@@ -53,101 +53,147 @@ abajo.
 
 ## ⚡ Instalación en un comando
 
-**Android (Termux).** Instala Termux desde [F-Droid](https://f-droid.org/packages/com.termux/)
-—la de Play Store está abandonada y rompe los paquetes— y pega esto:
+La forma recomendada es el arranque de **Levi-MD**, no clonar el repositorio a
+mano. Descarga una versión concreta, comprueba su huella SHA-256, instala lo que
+falte, deja el comando `shin` en el PATH y arranca el bot:
 
 ```bash
-pkg update -y && pkg install -y curl
-d=$(mktemp -d) && cd "$d"
-curl -fsSL https://raw.githubusercontent.com/brayanflores29925-ctrl/Levi-MD/v3.9.5/install.sh -o install.sh
-curl -fsSL https://raw.githubusercontent.com/brayanflores29925-ctrl/Levi-MD/v3.9.5/SHA256SUMS -o SHA256SUMS
-sha256sum -c SHA256SUMS && bash install.sh --version v3.9.5
+curl -fsSL https://raw.githubusercontent.com/brayanflores29925-ctrl/Levi-MD/v3.9.5/shin.sh | sh
 ```
 
-La última línea solo ejecuta si la huella coincide: instala una versión
-concreta, no lo que haya en `main` ese día.
+**Android (Termux).** Instala Termux desde
+[F-Droid](https://f-droid.org/packages/com.termux/) —la versión de Play Store
+está abandonada— y pega la orden anterior. El instalador reconoce Termux,
+instala Node/git si hacen falta, comprueba los parches del conector y activa el
+*wakelock* si puede.
 
-Luego se arranca así:
+**Servidor (VPS).** El mismo comando. Después, para dejarlo como servicio:
 
 ```bash
-cd ~/Levi-MD && npm start -- --code
+shin service              # systemd; usa --print para ver la unidad antes
 ```
 
-`--code` muestra un **código de 8 caracteres**. En el teléfono del bot:
-**Ajustes → Dispositivos vinculados → Vincular con número de teléfono** y lo
-escribes ahí.
+### Vincular WhatsApp
 
-1. En `.env` pon **tu número personal** en `OWNER_NUMBER` (solo dígitos, sin `+`).
-2. Escríbele `.menu` desde tu número.
+La primera vez se pide el **número del bot** (el secundario, no tu número
+personal). Después aparece un **código de 8 caracteres**:
 
-**Servidor (VPS).** El mismo bloque de arriba, y para arrancarlo:
+1. En el teléfono del bot: **Ajustes → Dispositivos vinculados → Vincular un
+   dispositivo → Vincular con número de teléfono**.
+2. Escribe el código. Si caduca, vuelve a arrancar con `shin --code`.
+3. En `.env`, pon **tu número personal** en `OWNER_NUMBER` (solo dígitos, sin
+   `+`), reinicia y escríbele `.menu` desde tu número.
 
-```bash
-cd ~/Levi-MD && npm start
-```
+El número se pregunta una sola vez; la sesión queda en `Sessions/Owner/auth.db`.
+En un servicio sin terminal, define `PAIRING_NUMBER=521...` en `.env` antes de
+arrancar. Ya no se usa QR para vincular: el código funciona igual en un móvil,
+un VPS y un contenedor.
 
-**Ya lo tienes instalado.** Un solo archivo manda sobre todo:
+### El comando `shin`
+
+El instalador lo deja en el PATH para no tener que recordar rutas:
 
 | Quiero… | Comando |
 |---|---|
-| actualizar conservando mi sesión | `bash ~/Levi-MD/install.sh --update --version v3.9.5` |
-| arreglar una instalación rota | `bash ~/Levi-MD/install.sh --repair` |
-| saber si todo está bien | `bash ~/Levi-MD/install.sh --verify` |
-| desinstalar y guardar mis datos | `bash ~/Levi-MD/install.sh --uninstall` |
+| arrancar el bot | `shin` |
+| arrancar pidiendo el código | `shin --code` |
+| actualizar y arrancar | `shin update` |
+| reparar y arrancar | `shin repair` |
+| comprobar la instalación | `shin verify` |
+| ver un diagnóstico completo | `shin doctor` |
+| dejarlo como servicio | `shin service` |
+| desinstalar conservando mis datos | `shin uninstall` |
 
-`--update` no toca `.env`, `Sessions/` ni `data/`, y antes de moverse hace un
-respaldo de la base.
+`--update` no toca `.env`, `Sessions/` ni `data/`: antes de moverse hace un
+respaldo consistente de la base y, si la versión nueva no supera las
+comprobaciones, vuelve a la anterior. Para fijar una versión concreta:
 
-⚠️ Usa un **número secundario**. Ningún bot es inmune a un ban: la diferencia es
-cuánto tarda en pasar.
+```bash
+bash ~/Levi-MD/install.sh --update --version v3.9.5
+```
+
+### Modo auditor: bajar los archivos antes de ejecutar
+
+El comando de una línea comprueba el instalador y su arranque. Si además
+quieres leerlos tú antes, descarga **los tres** archivos (el `SHA256SUMS` de la
+release firma tanto `install.sh` como `shin.sh`):
+
+```bash
+mkdir -p ~/levi-instalador && cd ~/levi-instalador
+for f in install.sh shin.sh SHA256SUMS; do
+  curl -fsSLO "https://raw.githubusercontent.com/brayanflores29925-ctrl/Levi-MD/v3.9.5/$f"
+done
+sha256sum -c SHA256SUMS && bash install.sh --version v3.9.5
+```
+
+Si falta `shin.sh`, `sha256sum -c` falla con «No such file or directory» y el
+`&&` impide instalar: es deliberado. Descarga los tres y vuelve a comprobar.
+
+> **Usa un número secundario.** Ningún bot es inmune a un baneo: la diferencia
+> es cuánto tarda en pasar. No arriesgues tu cuenta personal.
 
 ## 🎛️ Configuración que importa
 
-Todo vive en `.env`. Estas son las claves que de verdad cambian el comportamiento:
+Todo vive en `.env`. El instalador lo crea desde `.env.example` si no existe.
+Estas son las claves que de verdad cambian el comportamiento:
 
 | Variable | Por defecto | Para qué |
 |---|---|---|
-| `OWNER_NUMBER` | — | **Tu** número (el dueño). Sin esto el bot no reconoce a nadie |
-| `OWNERS` | — | Segundo dueño, separado por coma. Los dos mandan |
-| `OWNER_NAME` | `Levi-Bot` | Nombre que sale en `.owner` |
-| `PAIRING_METHOD` | `code` | `code` (8 dígitos) o `qr` |
+| `OWNER_NUMBER` | — | **Tu** número personal (el dueño). Solo dígitos, sin `+` |
+| `OWNER_NAME` | `Levi-Bot` | Nombre que aparece en `.owner` |
+| `OWNERS` / `CREATORS` | — | Más dueños. `CREATORS` además admite nombres: `521...:Nombre` |
+| `PAIRING_NUMBER` | — | Número del bot para servicios sin terminal; fuerza `--code` |
+| `BOT_PREFIX` | `.` | Prefijo de comandos. Admite varios separados por coma |
 | `WA_SAFE_MODE` | `1` | **Déjalo en 1**: degrada a texto lo que los WhatsApp viejos no pintan |
-| `WA_ALLOW_TIPOS` | vacío | Permite tipos riesgosos concretos: `eventMessage,albumMessage` |
-| `WA_BOT_NODE` | `0` | Marca los mensajes como «de un bot de IA». Encendido rompe clientes viejos |
+| `WA_CAPAS` | `auto` | Nivel de mensajes: `auto`, `completo`, `tarjeta` o `texto` |
+| `WA_ALLOW_TIPOS` | vacío | Excepciones puntuales: `eventMessage,albumMessage` |
+| `WA_BOT_NODE` | `0` | Marca los mensajes como «de un bot de IA». **Mejor en 0** |
 | `RICH_EXTRA` | `0` | Trucos estéticos. **Señal detectable: riesgo de ban** |
-| `MENU_IMAGE` / `MENU_VIDEO_PATH` | — | Fuerza la imagen o el vídeo del menú |
-| `BOT_PREFIX` | `./#!/` | Prefijos aceptados |
-| `LOG_LEVEL` | `info` | `debug` muestra todo |
-| `PORT` / `PANEL_PASSWORD` | `3000` / — | Panel web. Si lo expones fuera de `127.0.0.1`, la contraseña es obligatoria |
+| `MENU_STYLE` / `MENU_IMAGE` | `auto` / — | Estilo del menú e imagen forzada |
+| `NUMBER_PROFILE` | `veterano` | Ritmo del número: `nuevo`, `veterano` o `auto` (sólo manda con `SLOW_MODE=1`) |
+| `SLOW_MODE` | sin definir | Sin definir: modo rápido (40 ms entre mensajes). Con `1`: 700 ms si el número es veterano, 1500 ms si es nuevo |
+| `WARMUP_START_MSGS` / `WARMUP_MAX_MSGS` | `20` / `2000` | Tope diario inicial y final del warm-up en modo lento; en modo rápido el tope arranca en 50.000 y sube a 100.000 |
+| `WARMUP` | activado | `off` quita el tope diario, **no** la espera entre mensajes |
+| `GEMINI_KEY` / `GEMINI_MODEL` | — / `gemini-flash-latest` | Clave para `.ai` y `.deepseek`; el resto del bot no la necesita |
+| `LOG_LEVEL` | `info` | `debug` muestra más detalle |
+| `PORT` / `PANEL_PASSWORD` | `3000` / — | Panel web. Para exponerlo (`LOOPBACK=0`) la contraseña es obligatoria |
+
+La referencia completa, incluidas las opciones de descargas y mantenimiento,
+está en [`.env.example`](.env.example).
 
 ## 📚 Los 224 comandos
 
-Escribe `.menu` dentro de WhatsApp. Los imprescindibles:
+Escribe `.menu` dentro de WhatsApp. También tienes `.menucat` para elegir una
+categoría y `.allmenu` para ver la lista entera en texto.
 
 | Comando | Qué hace |
 |---|---|
 | `.menu` / `.menucat` / `.allmenu` | menú con botones nativos, por categorías y completo |
-| `.ping` | latencia de cola y socket |
-| `.diag` | **diagnóstico**: cómo te ve WhatsApp, si te reconoce como dueño y estado del guardián |
+| `.ping` / `.health` / `.diag` | latencia, salud del bot y diagnóstico de conexión/dueño |
 | `.diag botones` | manda una tarjeta de prueba y avisa si el envío salió |
-| `.setpfp` · `.setname` · `.setstatus` · `.setchannel` | foto, nombre, bio y canal del bot (solo dueño) |
-| `.play` · `.tiktok` · `.instagram` · `.spotify` | descargas con audio, vídeo y portada |
-| `.daily` · `.work` · `.banco` · `.casino` | economía con base de datos |
+| `.play` · `.play2` · `.tiktok` · `.instagram` · `.spotify` | descargas con audio, vídeo y portada |
+| `.sticker` · `.emojimix` · `.attp` · `.stiksound` | stickers normales, mezclados, animados y con sonido |
+| `.daily` · `.work` · `.balance` · `.casino` | economía con base de datos |
+| `.rw` · `.claim` · `.harem` | gacha: tirar, reclamar y ver tu colección |
+| `.ai` · `.deepseek` · `.google` · `.clima` | consultas con IA y utilidades sin clave |
 
 <details>
 <summary><b>👑 Lo que puede hacer el dueño</b></summary>
 
 `.setpfp` (foto, respondiendo a una imagen) · `.setname Corto/Largo` ·
-`.setstatus` · `.setchannel <enlace>` · `.setprefix` · `.self` (modo self) ·
-`.restart` · `.setowner` · `.update` · `.subir` · `.exec`
+`.setstatus` · `.setchannel <enlace>` · `.setprefix` · `.self` (modo privado) ·
+`.restart` · `.resetsignal` (renueva llaves Signal sin desvincular) ·
+`.addowner` / `.delowner` · `.subir` · `.exec`
 
 </details>
 
-El catálogo completo, generado desde el propio bot (nombres, alias y
-descripción reales de cada comando):
+El catálogo completo se genera desde el cargador de comandos del bot: si un
+comando cambia de nombre, alias o descripción, `npm run docs:web` lo actualiza
+aquí y en la página web.
 
+<!-- CATALOGO:INICIO -->
 <details>
-<summary><b>⚙️ Núcleo</b> · 7 comandos</summary>
+<summary><b>⭐ Núcleo</b> · 8 comandos</summary>
 
 | Comando | Alias | Qué hace |
 |---|---|---|
@@ -155,6 +201,7 @@ descripción reales de cada comando):
 | `.health` | `statsbot`, `salud` | Ver la salud del bot (RAM, uptime, yt-dlp/ffmpeg y errores recientes). |
 | `.infobot` | `botinfo` | Obtener información del bot. |
 | `.invite` | `invitar` | Invitar el bot a un grupo. |
+| `.lid` | `miid`, `identidad` | Muestra cómo ve el bot tu identidad (teléfono y LID). |
 | `.report` | `reporte`, `sug`, `suggest` | Enviar una sugerencia a los moderadores. |
 | `.status` | `estado` | Ver el estado del bot. |
 | `.warmup` | `tope`, `limite`, `limit` | Muestra el tope diario de mensajes del warm-up anti-ban |
@@ -162,16 +209,37 @@ descripción reales de cada comando):
 </details>
 
 <details>
-<summary><b>👑 Dueño</b> · 9 comandos</summary>
+<summary><b>💡 Información</b> · 9 comandos</summary>
 
 | Comando | Alias | Qué hace |
 |---|---|---|
-| `.botones` | `boton`, `capacidades` | Decide qué aguanta **este chat**: `texto`, `tarjeta`, `completo` o `auto`. |
-| `.diag` | `quien`, `quiensoy`, `diagnostico` | Explica cómo ve WhatsApp al remitente y si el bot lo reconoce como dueño. |
+| `.allmenu` | `fullmenu`, `am`, `comandos`, `allcommands` | Muestra la lista completa de todos los comandos organizados por categorías |
+| `.creadores` | `creators`, `owners`, `creadoresdelbot` | Muestra el dueño y los creadores del bot como tarjetas de contacto |
+| `.demo` | `showcase`, `carousel`, `reels`, `demostracion` | Muestra la suite estética e interactiva de Levi-Bot 🎠 |
+| `.menu` | `help`, `ayuda`, `h`, `menupanel` | Muestra el menú principal de Levi-MD |
+| `.menucat` | `mc`, `category`, `cat`, `categorias`, `categoria` | Muestra los módulos y comandos de una categoría |
+| `.owner` | `creator`, `creador`, `padre` | Muestra al owner del bot |
+| `.ping` | `p`, `speed`, `latencia` | Muestra la velocidad de respuesta y estado del sistema |
+| `.runtime` | `uptime` | Estado y tiempo de actividad del bot |
+| `.terminos` | `terms`, `licencia` | Términos de licencia (AGPL-3.0) y atribución |
+
+</details>
+
+<details>
+<summary><b>👑 Dueño</b> · 13 comandos</summary>
+
+| Comando | Alias | Qué hace |
+|---|---|---|
+| `.addowner` | `addcreador`, `agregarowner`, `addcreator` | Añade a alguien a la lista de dueños/creadores del bot |
+| `.botones` | `boton`, `capacidades` | Decide qué tipo de mensajes recibe este chat (tarjetas, sin cabecera o texto). |
+| `.compat` | `diagnostico` | Manda cuatro mensajes de prueba para ver cuál no lee tu WhatsApp. |
+| `.delowner` | `delcreador`, `quitarowner`, `delcreator` | Quita de la lista a alguien añadido con .addowner |
+| `.diag` | `quien`, `quiensoy` | Explica cómo ve WhatsApp al remitente y si el bot lo reconoce como dueño. |
 | `.ex` | `e` | Ejecutar código JavaScript en el bot. |
-| `.fix` | `update` | Actualizar y recargar los comandos del bot. |
+| `.fix` | `update` | Actualizar el código desde GitHub y recargar los comandos. |
 | `.r` | — | Ejecutar comandos del sistema. |
-| `.restart` | — | Reiniciar el socket del bot. |
+| `.resetsignal` | `fixsignal`, `clearsenderkeys` | Renueva las llaves Signal del grupo (o todas) sin desvincular el bot |
+| `.restart` | — | Reiniciar el bot. Si no hay supervisor, lo levanta solo. |
 | `.setmenu` | `menuvariant`, `menustyle`, `cambiarmenu` | Configura el estilo visual y la variante activa del menú principal |
 | `.subir` | `upload`, `escribir` | Escribe/actualiza un archivo del bot sin tocar Termux |
 | `.subircookies` | `cookies`, `ytcookies` | Sube tu cookies.txt de YouTube enviándolo como documento |
@@ -201,22 +269,6 @@ descripción reales de cada comando):
 | `.setprefix` | `setbotprefix` | Cambiar el prefijo del bot. |
 | `.setstatus` | — | Cambiar el estado del bot. |
 | `.setusername` | — | Cambiar el nombre de usuario del bot. |
-
-</details>
-
-<details>
-<summary><b>💡 Información</b> · 8 comandos</summary>
-
-| Comando | Alias | Qué hace |
-|---|---|---|
-| `.allmenu` | `fullmenu`, `am`, `comandos`, `allcommands` | Muestra la lista completa de todos los comandos organizados por categorías |
-| `.demo` | `showcase`, `carousel`, `reels`, `demostracion` | Muestra la suite estética e interactiva de Shin-MD 🎠 |
-| `.menu` | `help`, `ayuda`, `h`, `menupanel` | Muestra el menú interactivo principal de Levi-MD |
-| `.menucat` | `mc`, `category`, `cat` | Muestra los comandos de una categoría con estilo enriquecido |
-| `.owner` | `creator`, `creador`, `padre` | Muestra al owner del bot |
-| `.ping` | `p` | Mide la latencia y muestra el estado del bot |
-| `.runtime` | `uptime` | Estado y tiempo de actividad del bot |
-| `.terminos` | `terms`, `licencia` | Términos de licencia (AGPL-3.0) y atribución |
 
 </details>
 
@@ -312,7 +364,7 @@ descripción reales de cada comando):
 </details>
 
 <details>
-<summary><b>👥 Grupos</b> · 27 comandos</summary>
+<summary><b>👥 Grupos</b> · 28 comandos</summary>
 
 | Comando | Alias | Qué hace |
 |---|---|---|
@@ -321,6 +373,7 @@ descripción reales de cada comando):
 | `.clear` | — | Limpiar usuarios inactivos del grupo. |
 | `.close` | `cerrar` | Cerrar el grupo para que solo admins puedan enviar mensajes. |
 | `.count` | `mensajes`, `messages`, `msgcount` | Obtener el conteo de mensajes de un usuario. |
+| `.del` | `delete`, `borrar`, `eliminar`, `odelete` | Eliminar para todos el mensaje al que respondes. |
 | `.delwarn` | — | Eliminar una advertencia de un miembro del grupo. |
 | `.demote` | `degradar` | Descender a un usuario de administrador. |
 | `.gp` | `groupinfo` | Ver la información del grupo. |
@@ -342,7 +395,7 @@ descripción reales de cada comando):
 | `.topinactive` | `topinactivos`, `topinactiveusers` | Ver el top de usuarios más inactivos del grupo. |
 | `.warn` | — | Darle una advertencia a un miembro del grupo. |
 | `.warns` | — | Ver todas las advertencias de un miembro del grupo. |
-| `.welcome` | `bienvenida`, `goodbye`, `despedida`, `alerts`, `alertas`, `nsfw` | Configurar opciones del grupo. |
+| `.welcome` | `bienvenida`, `goodbye`, `despedida`, `alerts`, `alertas`, `nsfw`, `antilink`, `antienlaces`, `antilinks`, `antistatus`, `antiestados`, `rpg`, `economy`, `economia`, `gacha`, `adminonly`, `onlyadmin` | Configurar opciones del grupo. |
 
 </details>
 
@@ -370,10 +423,10 @@ descripción reales de cada comando):
 | `.instagram` | `ig`, `reel` | Descargar un reel de Instagram. |
 | `.mediafire` | `mf` | Descargar un archivo de MediaFire. |
 | `.pinterest` | `pin` | Buscar y descargar imágenes de Pinterest (⚠️ servicio temporalmente fuera de línea). |
-| `.play` | `yt`, `musica`, `music`, `mp3`, `ytmp3`, `ytaudio` | Busca, reproduce y descarga música/videos con botones interactivos y precalentado 🎵 |
+| `.play` | `yt`, `musica`, `music`, `mp3`, `ytmp3`, `ytaudio`, `playaudio`, `playmp3` | Busca, reproduce y descarga música/videos con botones interactivos y precalentado 🎵 |
 | `.play2` | `mp4`, `playvideo`, `ytvideo`, `ytmp4`, `video` | Busca y descarga videos de YouTube en formato MP4 📹 |
 | `.playsoundcloud` | `playsc`, `scplay`, `soundcloud`, `scdl` | Busca y descarga canciones desde SoundCloud ☁️ |
-| `.spotify` | `sp`, `spot`, `spotifydl`, `spotplay`, `spdl` | Busca y descarga canciones de Spotify en formato MP3 🎵 |
+| `.spotify` | `sp`, `spot`, `spotifydl`, `spotplay`, `spdl` | Busca y descarga canciones de Spotify en formato MP3 |
 | `.tiktok` | `tt` | Descargar un video de TikTok. |
 | `.twitter` | `x` | Descargar un video/imagen de Twitter/X. |
 | `.ytdlp` | `ytdl` | Descarga video/canciones con yt-dlp local (turbo + auto-update). |
@@ -382,16 +435,17 @@ descripción reales de cada comando):
 </details>
 
 <details>
-<summary><b>🎨 Stickers</b> · 17 comandos</summary>
+<summary><b>🎨 Stickers</b> · 19 comandos</summary>
 
 | Comando | Alias | Qué hace |
 |---|---|---|
 | `.addsticker` | `stickeradd` | Agregar un sticker a un paquete. |
+| `.attp` | `attp2`, `attp3` | Crear stickers de texto animados (attp, attp2, attp3). |
 | `.brat` | — | Crear un sticker estilo brat con texto. |
 | `.bratv` | — | Crear un video-sticker estilo brat. |
 | `.delmeta` | `delstickermeta` | Restablecer el pack y autor por defecto para tus stickers. |
 | `.delpack` | — | Eliminar un paquete de stickers. |
-| `.emojimix` | — | Mezclar dos emojis en un sticker. |
+| `.emojimix` | — | Combinar dos emojis en un sticker. |
 | `.getpack` | `pack`, `stickerpack` | Descargar un paquete de stickers. |
 | `.newpack` | `newstickerpack` | Crear un nuevo paquete de stickers. |
 | `.packlist` | `stickerpacks` | Listar tus paquetes de stickers. |
@@ -403,6 +457,7 @@ descripción reales de cada comando):
 | `.setstickerpackname` | `setpackname`, `packname` | Cambiar el nombre de un paquete de stickers. |
 | `.sticker` | `s` | Convertir una imagen o video a sticker. |
 | `.stickerdel` | `delsticker` | Eliminar un sticker de un paquete. |
+| `.stiksound` | `sks`, `stickerconsonido` | Crea stickers con sonido usando un sticker y un audio de MyInstants. |
 
 </details>
 
@@ -416,7 +471,7 @@ descripción reales de cada comando):
 </details>
 
 <details>
-<summary><b>🛠️ Utilidades</b> · 23 comandos</summary>
+<summary><b>🛠️ Utilidades</b> · 24 comandos</summary>
 
 | Comando | Alias | Qué hace |
 |---|---|---|
@@ -426,7 +481,7 @@ descripción reales de cada comando):
 | `.carbon` | `codigoimg`, `codeimg` | Convertir código en una imagen bonita (carbon). |
 | `.deepseek` | `ds`, `deepthink`, `reasoning`, `r1` | Razonamiento lógico avanzado y programación con DeepSeek-R1 🧠 |
 | `.encuesta` | `poll`, `votacion`, `quiz` | Crea una encuesta, un quiz con respuesta correcta o una votación de varias opciones. |
-| `.get` | `fetch` | Realizar solicitudes GET a páginas web. |
+| `.get` | `fetch` | Realizar solicitudes GET a páginas web (solo el dueño). |
 | `.gitclone` | `git` | Buscar y descargar un repositorio de GitHub. |
 | `.githubstalk` | `ghstalk`, `gh` | Ver información de un usuario de GitHub. |
 | `.hd` | `enhance`, `remini` | Mejorar la calidad de una imagen. |
@@ -438,6 +493,7 @@ descripción reales de cada comando):
 | `.readviewonce` | `read`, `readvo` | Convertir imagen/video de una vista a contenido. |
 | `.recordar` | `recordatorio`, `reminder`, `alarma` | Programar un recordatorio en X minutos. |
 | `.say` | `decir` | Repetir un mensaje como el bot. |
+| `.simi` | `llama`, `google`, `clima`, `wikipedia`, `wiki`, `horoscopo` | Consultas sin clave: IA, buscador, clima, Wikipedia y horóscopo. |
 | `.toimg` | `toimage` | Convertir un sticker a imagen o GIF. |
 | `.tourl` | — | Convertir una imagen/video/sticker respondido en un enlace. |
 | `.translate` | `trad`, `traducir`, `tr` | Traduce un texto o el mensaje al que respondas. |
@@ -460,7 +516,7 @@ descripción reales de cada comando):
 
 | Comando | Alias | Qué hace |
 |---|---|---|
-| `.angry` | `enojado`, `enojada`, `bleh`, `meh`, `bored`, `aburrido` | Comandos de reacciones de anime. |
+| `.angry` | `enojado`, `enojada`, `bleh`, `meh`, `bored`, `aburrido`, `aburrida`, `clap`, `aplaudir`, `coffee`, `cafe`, `dramatic`, `drama`, `drunk`, `ebria`, `ebrio`, `cold`, `impregnate`, `preg`, `preñar`, `embarazar`, `kisscheek`, `beso`, `besar`, `laugh`, `reír`, `love`, `amor`, `pout`, `mueca`, `punch`, `golpear`, `run`, `correr`, `sad`, `triste`, `scared`, `asustado`, `asustada`, `seduce`, `seducir`, `shy`, `timido`, `timida`, `sleep`, `dormir`, `smoke`, `fumar`, `spit`, `escupir`, `step`, `pisar`, `think`, `pensar`, `walk`, `caminar`, `hug`, `abrazar`, `kill`, `matar`, `eat`, `nom`, `comer`, `kiss`, `muak`, `wink`, `guiñar`, `pat`, `acariciar`, `happy`, `feliz`, `bully`, `molestar`, `bite`, `morder`, `blush`, `sonrojarse`, `wave`, `saludar`, `bath`, `bañarse`, `smug`, `presumir`, `smile`, `sonreir`, `highfive`, `chocar`, `handhold`, `tomar`, `cringe`, `avergonzarse`, `asco`, `bonk`, `golpe`, `cry`, `llorar`, `lick`, `lamer`, `slap`, `bofetada`, `dance`, `bailar`, `cuddle`, `acurrucar`, `sing`, `cantar`, `tickle`, `cosquillas`, `scream`, `gritar`, `push`, `empujar`, `nope`, `nop`, `jump`, `saltar`, `heat`, `calor`, `gaming`, `jugar`, `draw`, `dibujar`, `call`, `llamar`, `snuggle`, `acurrucarse`, `blowkiss`, `besito`, `trip`, `tropezar`, `stare`, `mirar`, `sniff`, `oler`, `curious`, `curioso`, `curiosa`, `thinkhard`, `comfort`, `consolar`, `peek`, `patear`, `patada`, `poke`, `toque`, `picar`, `feed`, `alimentar`, `baka`, `tonto`, `nod`, `asentir`, `shrug`, `encoger`, `thumbsup`, `pulgar`, `like`, `handshake`, `apreton`, `yawn`, `bostezar`, `bostezo`, `lurk`, `acechar`, `facepalm`, `palmada`, `tableflip`, `mesa`, `shoot`, `disparar`, `yeet`, `lanzar`, `peck`, `piquito` | Comandos de reacciones e interacciones de anime. |
 | `.anime` | `anibusc` | Buscar información de un anime por AniList. |
 | `.ppcp` | `ppcouple` | Generar imágenes para amistades o parejas. |
 | `.waifu` | `neko` | Obtener una imagen de waifu aleatoria. |
@@ -480,12 +536,13 @@ descripción reales de cada comando):
 </details>
 
 <details>
-<summary><b>🎲 Diversión</b> · 2 comandos</summary>
+<summary><b>🎲 Diversión</b> · 3 comandos</summary>
 
 | Comando | Alias | Qué hace |
 |---|---|---|
-| `.chiste` | `dato`, `datointeresante`, `consejo`, `piropo`, `8ball`, `8bola` | Comandos divertidos: chistes, datos, piropos, bola 8, love, dado, moneda. |
+| `.chiste` | `dato`, `datointeresante`, `consejo`, `piropo`, `8ball`, `8bola`, `ship`, `pareja`, `dado`, `moneda`, `coin` | Comandos divertidos: chistes, datos, piropos, bola 8, ship, dado, moneda. |
 | `.fax` | `facts`, `datos` | Dato curioso, frase y estado del bot con botones |
+| `.rankbromistas` | `rankgay`, `ranklindo`, `rankcornudos`, `ranknazis`, `rankotaku`, `ranklesbianas`, `rankinfieles`, `rankfieles`, `ranktherian`, `gay`, `feo` | Rankings de broma y medidores para animar el grupo. |
 
 </details>
 
@@ -494,7 +551,7 @@ descripción reales de cada comando):
 
 | Comando | Alias | Qué hace |
 |---|---|---|
-| `.anal` | `violar`, `cum`, `undress`, `encuerar`, `fuck`, `coger` | Comandos de reacciones NSFW entre usuarios. |
+| `.anal` | `violar`, `cum`, `undress`, `encuerar`, `fuck`, `coger`, `spank`, `nalgada`, `lickpussy`, `fap`, `paja`, `grope`, `sixnine`, `69`, `suckboobs`, `grabboobs`, `blowjob`, `mamada`, `bj`, `boobjob`, `yuri`, `tijeras`, `footjob`, `cummouth`, `cumshot`, `handjob`, `lickass`, `lickdick`, `fingering`, `creampie`, `facesitting`, `deepthroat`, `thighjob`, `bondage`, `pegging`, `futanari`, `futa`, `yaoi`, `bukkake`, `orgy`, `orgia`, `squirt`, `squirting` | Comandos de reacciones NSFW entre usuarios. |
 | `.danbooru` | `dbooru` | Buscar imágenes en Danbooru. |
 | `.gelbooru` | `gbooru` | Buscar imágenes en Gelbooru. |
 | `.r34` | `rule34`, `rule` | Buscar imágenes en Rule34. |
@@ -502,6 +559,7 @@ descripción reales de cada comando):
 | `.xvideos` | — | Buscar y descargar videos de XVideos. |
 
 </details>
+<!-- CATALOGO:FIN -->
 
 ## 🎛️ Botones y el aviso «Actualizar WhatsApp»
 
@@ -619,32 +677,44 @@ este es el enlace, por si vuelve a estar arriba: `count.getloli.com/get/@levi-md
 
 </details>
 
-## 🛡️ Anti-ban (heredado de Shin-MD)
+## 🛡️ Sesión, anti-ban y ritmo de envío
 
-Sin milagros, con parámetros concretos:
+No hay ningún bot inmune a un baneo. Lo que sí hace Levi-MD es no comportarse
+como un emisor descontrolado:
 
-- **Jitter gaussiano** (Box-Muller, σ 0.25) sobre una base de **1200 ms**
-  (rango 400–5000 ms, +25 ms por carácter).
-- **Warm-up de 7 días**: de 20 a 500 mensajes/día.
-- **×1.5** de espera a contactos nuevos.
-- **Cola serial** con reintentos: nada se manda en paralelo.
-- Reacciones, borrados y ediciones **no gastan** cuota diaria.
+- **Cola serial con reintentos**: nada se manda en paralelo y un envío colgado no
+  bloquea para siempre al resto.
+- **Jitter gaussiano y ritmo configurable**: la espera cambia según el perfil del
+  número, la hora y si el contacto es nuevo.
+- **Warm-up y tope diario configurables**: `.warmup` enseña el día y el límite
+  vigente; `WARMUP_START_MSGS`, `WARMUP_MAX_MSGS` y `WARMUP_DAYS` lo ajustan.
+- **Modo seguro de mensajes** (`WA_SAFE_MODE=1`): degrada lo que un WhatsApp
+  viejo no sabe dibujar, conservando el contenido.
+- **La sesión no se borra por un corte de red**: sólo se limpia cuando WhatsApp
+  dice que dejó de ser válida. `.resetsignal` renueva las llaves Signal de un
+  grupo sin desvincular el bot.
+- **Vigilancia**: si el proceso muere, el supervisor lo levanta con esperas
+  crecientes; si se cae cinco veces en dos minutos, se detiene y deja el error
+  en vez de entrar en un bucle.
 
-Esa combinación exacta es el **marcador de obra derivada** de Shin-MD descrito en
-el `NOTICE`.
+Para ver el estado real en vez de fiarte de una cifra escrita: `.diag`, `.diag
+motor`, `.health`, `.warmup` y `shin doctor`.
 
 ## 🗂️ Estructura
 
 ```
-index.js · boot/          arranque, sesión, anti-crash
-cmds/                     1 archivo = 1 comando (224)
-src/core/                 motor anti-ban, auth, watchdog, socket
-src/commands/             router, contexto, loader
-src/lib/                  wa-guard, owner-check, wa-nodes, native-reply, tema…
-src/storage/              SQLite + respaldo JSON
-src/network/              cola de envío, health
-assets/ imagenes/ media/  arte del bot
-docs/                     BOTONES.md, PROCEDENCIA.md, web/
+install.sh · shin.sh   instalación verificada y arranque de un comando
+index.js · boot/       arranque, sesión, anti-crash
+cmds/                  1 archivo = 1 comando (224)
+src/core/              motor anti-ban, auth, watchdog, socket
+src/commands/          router, contexto, loader
+src/lib/                wa-guard, owner-check, stickers, descargas seguras…
+src/services/           sesiones, economía, gacha, IA, watchdog
+src/storage/            SQLite + respaldo JSON
+src/network/            cola de envío, salud
+scripts/ · tools/      consola, publicación, documentación y mantenimiento
+assets/ · media/       arte del bot y portadas
+docs/                  guías, mapa y página de comandos
 test/                     82 archivos, 766 pruebas
 ```
 
@@ -657,49 +727,75 @@ Manda `.diag`. Te dice cómo te ve WhatsApp (`@s.whatsapp.net`, `@lid`, con sufi
 `:12`), qué número tiene guardado y por qué no coincide.
 
 Causa típica: `OWNER_NUMBER` con `+`, espacios, o es el número del bot en vez del
-tuyo.
+tuyo. El número que manda es tu **número personal**, el que escribe al bot.
 
 </details>
 
 <details>
 <summary><b>«Recibiste un mensaje que no es compatible con tu versión de WhatsApp»</b></summary>
 
-Con `WA_SAFE_MODE=1` ya no debería pasar. Si pasa:
+Con `WA_SAFE_MODE=1` no debería pasar. Si pasa:
 
 1. Revisa que no tengas `WA_BOT_NODE=1` ni `RICH_EXTRA=1`.
 2. `.diag botones` → si la tarjeta de prueba llega, el motor está sano.
 3. `.diag` → mira «mensajes degradados»: ahí sale el tipo culpable.
+4. Si es un chat concreto, `.botones texto` baja ese chat a texto seguro.
 
 </details>
 
 <details>
-<summary><b>El bot se desconecta solo</b></summary>
+<summary><b>El bot se desconecta o se reinicia solo</b></summary>
 
 ```bash
-pm2 logs levi --lines 100
+shin doctor
+tail -f ~/Levi-MD/logs/*.log
 ```
 
-Copia las últimas 30 líneas. No borres `data/`: ahí vive la sesión.
+No borres `data/` ni `Sessions/`: ahí viven la base y la vinculación. Si el
+problema son las llaves de un grupo, `.resetsignal` las renueva sin pedir otro
+código. Si el supervisor se rindió tras cinco caídas, lee el error antes de
+volver a arrancar.
+
+</details>
+
+<details>
+<summary><b>La instalación o una actualización falló</b></summary>
+
+```bash
+shin verify     # comprueba sin tocar nada
+shin doctor     # reúne versiones, parches, sesión y espacio
+shin repair     # reconstruye dependencias sin borrar tus datos
+```
+
+Para volver a una versión concreta:
+`bash ~/Levi-MD/install.sh --update --version v3.9.5`.
 
 </details>
 
 <details>
 <summary><b>Un comando no existe</b></summary>
 
-Puede estar en la rama `respaldo/levi-legacy`, que conserva los 382 comandos del
-bot anterior que no se migraron a `main`.
+El catálogo actual tiene 224 comandos. La rama `respaldo/levi-legacy` conserva
+el bot anterior: puede servir para consultar algo que todavía no se migró, pero
+no es la versión que se instala ni se mantiene.
 
 </details>
 
-## 🧪 Pruebas
+## 🧪 Pruebas y documentación
 
 ```bash
-npm test        # 766/766 pruebas en 82 archivos
-npm run lint
+npm test            # 766/766 pruebas en 82 archivos
+npm run lint        # 0 errores
+npm run typecheck
+npm run docs:web    # regenera la página y el catálogo del README
+npm run mapa        # regenera docs/MAPA.md
+npm run firma:check # comprueba install.sh, shin.sh y SHA256SUMS
 ```
 
-> `test/sqlite-respaldo.test.js` necesita `better-sqlite3`. Sin él el bot funciona
-> con el respaldo JSON, pero esa prueba no puede ejecutarse.
+La suite se ejecuta archivo por archivo para evitar el fallo de tubería del
+supervisor de Node. `test/resumen-suite.json` guarda la última corrida y es la
+fuente de las cifras que anuncian el README y la página. CI repite las pruebas
+en cada push.
 
 ## 📄 Licencia y atribución
 

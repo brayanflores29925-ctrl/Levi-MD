@@ -1,4 +1,4 @@
-# Cómo instalar Shin-MD, paso a paso
+# Cómo instalar Levi-MD, paso a paso
 
 Esta guía es para instalar **desde cero**, sin saber nada de Linux. Se lee de
 arriba a abajo. Cada comando va en un bloque que puedes **copiar tal cual**: no
@@ -57,12 +57,12 @@ pkg update -y && pkg upgrade -y
 
 Si en algún momento pregunta algo, deja la opción por defecto (pulsa Enter).
 
-### 1.3 Instala Shin-MD
+### 1.3 Instala Levi-MD
 
 Copia esta línea, pégala en Termux y pulsa Enter:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.5/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/brayanflores29925-ctrl/Levi-MD/v3.9.5/shin.sh | sh
 ```
 
 **Qué hace, en orden:**
@@ -74,10 +74,9 @@ curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.5/shin.s
 | huella | Calcula el SHA-256 y lo compara. Si no coincide —archivo cortado, o alguien lo cambió— **no ejecuta nada**. |
 | instalador | `--auto`: instala lo que falte, o actualiza, o repara, deja `shin` en el PATH y arranca el bot. |
 
-Lo único que ese esquema no puede comprobar es `shin.sh` mismo, que es de donde
-cuelga la cadena. Si quieres comprobarlo también, baja el archivo, míralo y
-ejecútalo tú: el README tiene los comandos sueltos en el apartado "modo
-auditor".
+`SHA256SUMS` cubre `install.sh` y `shin.sh`; el arranque comprueba el
+instalador antes de ejecutarlo. Si quieres revisar los tres archivos tú mismo,
+el README tiene el apartado **modo auditor** con los comandos sueltos.
 
 ### 1.4 Qué esperar
 
@@ -86,13 +85,13 @@ Verás algo así, y al final un resumen:
 ```
   ✓ Node 26.4.0   npm 11.20.0
   ✓ git listo
-  ▸ descargando Shin-MD v3.9.5
+  ▸ descargando Levi-MD v3.9.5
   ✓ dependencias instaladas
   ✓ 8 parches del conector verificados
   ✓ wakelock activo
 
 ╭──────────────────────────────────────────────╮
-│  Shin-MD 3.6.0 instalado                     │
+│  Levi-MD 3.9.5 instalado                     │
 ╰──────────────────────────────────────────────╯
 ```
 
@@ -113,7 +112,7 @@ Si dice menos de 22.5 (o dice "command not found"), instálalo desde
 <https://nodejs.org> — versión LTS. Después, el mismo bloque de arriba:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.5/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/brayanflores29925-ctrl/Levi-MD/v3.9.5/shin.sh | sh
 ```
 
 En un servidor donde quieras que siga corriendo sin tu sesión, mira
@@ -134,7 +133,7 @@ No hay que hacer nada: el instalador mira qué falta y lo resuelve.
 Si prefieres que nunca instale paquetes del sistema:
 
 ```sh
-SHIN_NO_INSTALAR=1 curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.5/shin.sh | sh
+SHIN_NO_INSTALAR=1 curl -fsSL https://raw.githubusercontent.com/brayanflores29925-ctrl/Levi-MD/v3.9.5/shin.sh | sh
 ```
 
 Y si quieres autorizarlo sin que pregunte (para un script de aprovisionamiento):
@@ -178,9 +177,9 @@ Vincular con número de teléfono**, y tecleas el código.
 ╰────────────────────────────────────────────────────────╯
 
 ╭ en línea ──────────────────────────────────────────────╮
-│ cuenta   Shin-MD                                       │
+│ cuenta   Levi-MD                                       │
 │ versión  v3.9.5                                        │
-│ comandos 213                                           │
+│ comandos 224                                           │
 │ prefijo  .                                             │
 │ panel    http://127.0.0.1:3000                         │
 ╰────────────────────────────────────────────────────────╯
@@ -247,7 +246,7 @@ muertes silenciosas en Android 14+.
 ## 5. Comprobar que todo está bien
 
 ```bash
-cd ~/Shin-MD && bash install.sh --verify
+shin verify
 ```
 
 Comprueba la instalación sin tocar nada. Y desde WhatsApp, estos comandos te
@@ -269,7 +268,7 @@ sobreviven a todo menos a `--purge`, que pregunta dos veces.
 
 | Quiero… | Comando |
 |---|---|
-| actualizar conservando mi sesión | `cd ~/Shin-MD && bash install.sh --update` |
+| actualizar conservando mi sesión | `cd ~/Levi-MD && bash install.sh --update` |
 | pasar a una versión concreta | `bash install.sh --update --version v3.9.5` |
 | seguir la rama `main` y dejar de estar fijado a una versión | `bash install.sh --update --branch main` |
 | arreglar una instalación rota | `bash install.sh --repair` |
@@ -285,21 +284,24 @@ tú decides cuándo cambias de versión.
 
 ## 7. Cuando algo sale mal
 
-### `npm start` dice "ENOENT: no such file or directory, open 'package.json'"
+### `shin` dice que no encuentra el proyecto
 
-Estás fuera de la carpeta. Los comandos de npm hay que lanzarlos **dentro** de
-`~/Shin-MD`:
+Comprueba la carpeta que dejó el instalador:
 
 ```bash
-cd ~/Shin-MD && npm start
+ls ~/Levi-MD/package.json
+cd ~/Levi-MD && npm start
 ```
+
+Si no existe, vuelve a ejecutar el instalador. Si existe pero las dependencias
+están rotas, usa `shin repair`.
 
 ### `Missing script: "panel"` o `Missing script: "vigia"`
 
 La instalación es más vieja que el comando. Actualiza:
 
 ```bash
-cd ~/Shin-MD && bash install.sh --update --version v3.9.5
+cd ~/Levi-MD && bash install.sh --update --version v3.9.5
 ```
 
 ### "Node 20 es demasiado antiguo"
@@ -313,14 +315,14 @@ Vuelve a ejecutar el instalador.
 
 ### El bot arranca, pero no responde a `.menu`
 
-Suele ser el número del dueño. En `~/Shin-MD/.env` tiene que estar **tu número**
+Suele ser el número del dueño. En `~/Levi-MD/.env` tiene que estar **tu número**
 (el de tu WhatsApp personal, el que escribe), en el formato largo de México:
 
 ```
 OWNER_NUMBER=5215574370307
 ```
 
-Solo dígitos, sin `+`, sin espacios, sin guiones. Después: `npm start`.
+Solo dígitos, sin `+`, sin espacios, sin guiones. Después: `shin`.
 
 ### Un mensaje sale como "no compatible con tu versión"
 
@@ -335,7 +337,7 @@ veces en dos minutos**, el vigía se rinde a propósito (`● RENDIDO`) y se par
 eso ya no lo arregla reiniciar. Mira el error:
 
 ```bash
-tail -f ~/Shin-MD/logs/*.log
+tail -f ~/Levi-MD/logs/*.log
 ```
 
 ### Al actualizar dice «No se pudo consultar el repositorio (¿sin conexión?)»
@@ -350,21 +352,22 @@ cortando la transferencia.
 Si estás en una versión anterior y ves ese mensaje, actualiza primero:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.5/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/brayanflores29925-ctrl/Levi-MD/v3.9.5/shin.sh | sh
 ```
 
 Y si el error real resulta ser `would clobber existing tag`, es que el proyecto
-rehízo una etiqueta: `git -C ~/Shin-MD fetch --tags --force origin` lo resuelve,
+rehízo una etiqueta: `git -C ~/Levi-MD fetch --tags --force origin` lo resuelve,
 y es exactamente lo que hace el instalador nuevo.
 
 ### Nada de esto funciona
 
 ```bash
-cd ~/Shin-MD && bash install.sh --verify
+shin verify
+shin doctor
 ```
 
-Y si sigue igual, `bash install.sh --repair` reconstruye las dependencias sin
-tocar tus datos.
+Y si sigue igual, `shin repair` reconstruye las dependencias sin tocar tus
+datos.
 
 ---
 
@@ -387,4 +390,4 @@ shin service --print    # ver la unidad antes de escribirla
 shin service --user     # servicio de usuario (sin root) + aviso de linger
 ```
 
-Después: `systemctl status shin-md` y `journalctl -u shin-md -f`.
+Después: `systemctl status levi-md` y `journalctl -u levi-md -f`.

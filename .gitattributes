@@ -1,0 +1,6 @@
+# La página de presentación es documentación, no el código del bot.
+# Sin esto, GitHub cuenta sus ~150 KB de HTML como si Levi-MD estuviera
+# escrito en HTML y las estadísticas de lenguajes salen deformadas.
+docs/web/*.html linguist-documentation=true
+# index.html además se genera con `npm run docs:web` desde plantilla.html.
+docs/web/index.html linguist-generated=true

@@ -1,4 +1,4 @@
-# Shin-MD en Termux (Android)
+# Levi-MD en Termux (Android)
 
 Guía para dejar el bot corriendo en el teléfono. Está escrita para alguien que
 nunca ha usado una terminal: cada comando se pega tal cual.
@@ -30,7 +30,7 @@ congelados: con ella, `pkg install` falla o instala Node viejo.
 ## 2. Abrir y pegar un comando
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/v3.9.5/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/brayanflores29925-ctrl/Levi-MD/v3.9.5/shin.sh | sh
 ```
 
 Ese archivo descarga el instalador de esa versión concreta y **comprueba su
@@ -47,7 +47,7 @@ El instalador hace esto, en orden, y se detiene en el primer problema:
 3. Instala `ffmpeg` y `yt-dlp` para multimedia y descargas (si tu repositorio
    llama al segundo `python-yt-dlp`, prueba ese). Si ninguno aparece, avisa y
    sigue: el bot arranca igual.
-4. Clona el proyecto en `~/Shin-MD`.
+4. Clona el proyecto en `~/Levi-MD`.
 5. Instala las dependencias con `npm ci` (reproducible, desde el lockfile).
 6. Comprueba que los **ocho parches** del conector están puestos, que los
    módulos clave están y que la carpeta se puede escribir.
@@ -81,18 +81,21 @@ es el hilo de referencia.
 ## 4. Arrancar y vincular
 
 ```bash
-cd ~/Shin-MD && npm start
+shin --code
 ```
 
 Eso levanta el bot y dibuja el panel: arriba el estado (grupos, memoria, disco,
 batería, la dirección del panel web) y debajo lo que va diciendo el bot. El
 panel no se mueve aunque el bot se reinicie, y `Ctrl+C` lo para todo.
 
-- **Con código:** `npm run start:code`. WhatsApp → *Dispositivos vinculados* →
-  *Vincular con número de teléfono* → mete el código de 8 caracteres que te
-  enseña el panel. El bot te pregunta el número una sola vez.
+La primera vez pide el **número del bot**. Después enseña el código de 8
+caracteres. En WhatsApp: *Dispositivos vinculados* → *Vincular un dispositivo*
+→ *Vincular con número de teléfono* → escribe el código.
+
+- **Sin `--code`:** `shin` arranca con la sesión que ya existe.
 - **No hay QR**: en la pantalla de un móvil no cabe y sale partido, así que la
-  vinculación es siempre por código.
+  vinculación es siempre por código. `npm start` y los scripts de npm sólo
+  hacen falta si trabajas dentro del repositorio.
 
 Para detenerlo: `Ctrl+C`. En Termux, `Ctrl` está en la fila de teclas extra.
 
@@ -108,7 +111,7 @@ reiniciar ya no arregla nada, hay que leer el error. Ahí es donde tienes que
 mirar el log:
 
 ```bash
-tail -f ~/Shin-MD/logs/*.log
+tail -f ~/Levi-MD/logs/*.log
 ```
 
 En el panel lo ves sin hacer nada: pasa a `SE CAYÓ · lo levanto solo en un
@@ -118,7 +121,7 @@ Si quieres el bot **sin** panel (por ejemplo, para dejarlo con `nohup` o en un
 VPS), lo mismo pero sin dibujo:
 
 ```bash
-cd ~/Shin-MD && npm run vigia -- --code
+cd ~/Levi-MD && npm run vigia -- --code
 ```
 
 El vigía no esquiva a Android. Si el sistema mata el proceso entero, se mueren
@@ -127,7 +130,7 @@ los dos. Para eso sirven los ajustes del punto 3.
 ### Mirar cómo está, sin abrir WhatsApp
 
 ```bash
-npm run panel
+cd ~/Levi-MD && npm run panel
 ```
 
 Dibuja dos cajas. La primera es el bot: si está activo, cuánto lleva encendido,
@@ -144,14 +147,14 @@ nada hacia fuera. Todo lo que enseña es de la máquina donde lo ejecutas.
 ## 5. Actualizar, reparar, desinstalar
 
 ```bash
-bash ~/Shin-MD/install.sh --update      # trae la versión nueva, conserva tus datos
-bash ~/Shin-MD/install.sh --repair      # reconstruye dependencias si algo se rompió
-bash ~/Shin-MD/install.sh --verify      # dice si está todo bien
-bash ~/Shin-MD/install.sh --uninstall   # quita el proyecto y deja tus datos al lado
+shin update     # trae la versión nueva, conserva tus datos
+shin repair     # reconstruye dependencias si algo se rompió
+shin verify     # dice si está todo bien
+bash ~/Levi-MD/install.sh --uninstall   # quita el proyecto y deja tus datos al lado
 ```
 
 Antes de actualizar, el instalador copia `.env`, `Sessions/` y `data/` a
-`~/Shin-MD/backups/`. Si la versión nueva no arranca, vuelve solo a la anterior
+`~/Levi-MD/backups/`. Si la versión nueva no arranca, vuelve solo a la anterior
 y te lo dice. Nunca ejecuta `git reset --hard` ni borra archivos que no sean suyos.
 
 ## 6. Cuando algo va mal
@@ -164,7 +167,7 @@ y te lo dice. Nunca ejecuta `git reset --hard` ni borra archivos que no sean suy
 | `E: Unable to locate package` | lista de paquetes vieja o espejo caído | `pkg update -y`; si sigue, `termux-change-repo` |
 | `ENOSPC` al instalar | sin espacio | `pkg clean` y libera 1,5 GB |
 | Se corta al vincular con datos móviles | red inestable | es lo que el bot ya tolera: no borra la sesión, reintenta solo |
-| `conector: los parches NO están completos` | instalación a medias | `bash ~/Shin-MD/install.sh --repair` |
+| `conector: los parches NO están completos` | instalación a medias | `bash ~/Levi-MD/install.sh --repair` |
 
 El instalador nunca pide contraseñas ni tokens, y no escribe credenciales en
 ningún registro.
@@ -180,8 +183,8 @@ proot-distro install ubuntu
 proot-distro login ubuntu
 # dentro de Ubuntu:
 apt update && apt install -y curl git
-curl -fsSL https://raw.githubusercontent.com/riokuroxi-svg/Shin-MD/main/install.sh -o install.sh
-bash install.sh
+curl -fsSL https://raw.githubusercontent.com/brayanflores29925-ctrl/Levi-MD/v3.9.5/install.sh -o install.sh
+bash install.sh --version v3.9.5
 ```
 
 Ventajas: binarios glibc normales (el `yt-dlp` oficial funciona sin trucos) y

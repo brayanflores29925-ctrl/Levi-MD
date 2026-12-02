@@ -26,6 +26,34 @@ const DESTINO = path.join(RAIZ, "docs", "web", "index.html");
 const MARCADOR = "__DATOS__";
 const RESUMEN = path.join(RAIZ, "test", "resumen-suite.json");
 const PAQUETE = path.join(RAIZ, "package.json");
+const README = path.join(RAIZ, "README.md");
+const CATALOGO_INICIO = "<!-- CATALOGO:INICIO -->";
+const CATALOGO_FIN = "<!-- CATALOGO:FIN -->";
+
+// El README enseñaba un catálogo escrito a mano: llegó a anunciar 224
+// comandos y sólo listar 214, con entradas que ya no existían. Ahora el
+// bloque entre marcadores se regenera desde el mismo cargador que usa el bot.
+// El orden y los rótulos reproducen las secciones que ya conoce el lector.
+const SECCIONES_README = [
+  ["main", "⭐", "Núcleo"],
+  ["info", "💡", "Información"],
+  ["owner", "👑", "Dueño"],
+  ["socket", "🔌", "Socket / dueño"],
+  ["economy", "💰", "Economía"],
+  ["gacha", "🎴", "Gacha"],
+  ["profile", "🪪", "Perfil"],
+  ["group", "👥", "Grupos"],
+  ["grupo", "👥", "Grupos (extra)"],
+  ["downloads", "📥", "Descargas"],
+  ["stickers", "🎨", "Stickers"],
+  ["media", "🖼️", "Media"],
+  ["utils", "🛠️", "Utilidades"],
+  ["utility", "🛠️", "Utilidades (extra)"],
+  ["anime", "🌸", "Anime"],
+  ["games", "🎮", "Juegos"],
+  ["fun", "🎲", "Diversión"],
+  ["nsfw", "🔞", "NSFW (+18)"],
+];
 
 /**
  * Cuenta el catálogo tal como lo ve el bot: comandos distintos, nombres con
@@ -250,11 +278,81 @@ function sincronizarCifras(catalogo, numeros) {
   }
 }
 
+/** Texto seguro dentro de una celda Markdown. */
+function celdaMarkdown(texto) {
+  return String(texto || "")
+    .replace(/\|/g, "\\|")
+    .replace(/\s*\n\s*/g, " ")
+    .trim();
+}
+
+/**
+ * Catálogo completo en Markdown: una sección por categoría, con todos los
+ * nombres y alias que realmente cargó el bot. No se escribe a mano.
+ */
+function catalogoMarkdown(catalogo) {
+  const porCategoria = new Map();
+  for (const cmd of catalogo) {
+    const cat = cmd.cat || "otros";
+    if (!porCategoria.has(cat)) porCategoria.set(cat, []);
+    porCategoria.get(cat).push(cmd);
+  }
+  const conocidas = new Set(SECCIONES_README.map(([cat]) => cat));
+  const secciones = [...SECCIONES_README];
+  for (const cat of [...porCategoria.keys()].sort()) {
+    if (!conocidas.has(cat)) secciones.push([cat, "📁", cat]);
+  }
+  const bloques = [];
+  for (const [cat, icono, titulo] of secciones) {
+    const comandos = (porCategoria.get(cat) || []).slice().sort((a, b) => a.n.localeCompare(b.n));
+    if (!comandos.length) continue;
+    const filas = comandos.map((cmd) => {
+      const alias = cmd.a.length ? cmd.a.map((a) => `\`${celdaMarkdown(a)}\``).join(", ") : "—";
+      return `| \`.${celdaMarkdown(cmd.n)}\` | ${alias} | ${celdaMarkdown(cmd.d)} |`;
+    });
+    bloques.push(
+      [
+        "<details>",
+        `<summary><b>${icono} ${titulo}</b> · ${comandos.length} ${
+          comandos.length === 1 ? "comando" : "comandos"
+        }</summary>`,
+        "",
+        "| Comando | Alias | Qué hace |",
+        "|---|---|---|",
+        ...filas,
+        "",
+        "</details>",
+      ].join("\n")
+    );
+  }
+  return bloques.join("\n\n");
+}
+
+/** Sustituye el catálogo del README entre sus marcadores. */
+function sincronizarCatalogoReadme(catalogo) {
+  if (!fs.existsSync(README)) return;
+  const antes = fs.readFileSync(README, "utf8");
+  const inicio = antes.indexOf(CATALOGO_INICIO);
+  const fin = antes.indexOf(CATALOGO_FIN);
+  if (inicio === -1 || fin === -1 || fin < inicio) {
+    throw new Error(
+      `README.md necesita los marcadores ${CATALOGO_INICIO} y ${CATALOGO_FIN} para regenerar el catálogo`
+    );
+  }
+  const despues = `${antes.slice(0, inicio + CATALOGO_INICIO.length)}\n${catalogoMarkdown(
+    catalogo
+  )}\n${antes.slice(fin)}`;
+  if (despues !== antes) {
+    fs.writeFileSync(README, despues);
+    console.log(`  ✓ README.md catálogo al día · ${catalogo.length} comandos`);
+  }
+}
+
 /** Deja solo lo que la página usa, en el mismo orden en que lo espera. */
 function resumir(cmd) {
   return {
     n: cmd.name,
-    a: (cmd.aliases || []).slice(0, 6),
+    a: (cmd.aliases || []).slice(),
     d: (cmd.description || "").trim(),
     cat: cmd.category || "utils",
   };
@@ -290,6 +388,7 @@ async function principal() {
   const contado = contarCatalogo(comandos, catalogo);
   const numeros = numerosReales(contado);
   sincronizarCifras(contado, numeros);
+  sincronizarCatalogoReadme(catalogo);
   for (const [clave, valor] of Object.entries(numeros)) {
     html = html.split(clave).join(valor);
   }

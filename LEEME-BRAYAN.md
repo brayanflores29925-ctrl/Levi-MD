@@ -7,62 +7,61 @@ lo que hay que mandar para que te ayuden.
 
 ## 1. Lo que necesitas
 
-- Un **número secundario** de WhatsApp (el bot va ahí, no en tu número personal).
-  El número que ya usas NO sirve para el bot: al vincular, ese número queda
-  conectado al bot.
-- Una computadora con Node **22.5 o superior**, o un teléfono con **Termux**.
+- Un **número secundario** de WhatsApp para el bot. El número que usas a diario
+  NO sirve para vincularlo: al conectar, ese número queda controlado por el bot.
+- Tu **número personal**, que será el del dueño (`OWNER_NUMBER`).
+- Un teléfono con **Termux** (Android) o una computadora/servidor. El instalador
+  comprueba Node **22.5 o superior** y, si falta, lo instala.
 
-Comprobar la versión de Node:
-
-```bash
-node -v      # tiene que decir v22.5.0 o más
-```
-
-Si dice menos, instala Node 22 desde <https://nodejs.org> (o con `nvm`).
+En Android, descarga Termux desde
+[F-Droid](https://f-droid.org/packages/com.termux/), no desde Play Store.
 
 ---
 
 ## 2. Instalar el bot
 
-Un solo bloque. Cópialo entero, pégalo en la terminal y espera:
+Pega esta sola línea y espera:
 
 ```bash
-pkg update -y && pkg install -y curl
-d=$(mktemp -d) && cd "$d"
-curl -fsSL https://raw.githubusercontent.com/brayanflores29925-ctrl/Levi-MD/v3.0.5/install.sh -o install.sh
-curl -fsSL https://raw.githubusercontent.com/brayanflores29925-ctrl/Levi-MD/v3.0.5/SHA256SUMS -o SHA256SUMS
-sha256sum -c SHA256SUMS && bash install.sh --version v3.0.5
+curl -fsSL https://raw.githubusercontent.com/brayanflores29925-ctrl/Levi-MD/v3.9.5/shin.sh | sh
 ```
 
-(En una computadora, salta la primera línea: solo hace falta en Termux.)
+Hace todo el camino: detecta el aparato, instala Node/git si hacen falta,
+comprueba la huella SHA-256 de la versión, descarga Levi-MD en `~/Levi-MD`,
+instala dependencias, verifica los parches y deja el comando `shin` en el PATH.
+Si algo se corta, vuelve a pegar la misma línea: continúa sin borrar tus datos.
 
-Eso tarda un rato: descarga el bot y sus librerías. Si sale algún aviso
-amarillo, se puede ignorar. **Rojo = ahí sí hay problema** (cópialo y mándalo).
+Al terminar verás un resumen con **`Levi-MD 3.9.5 instalado`**, la carpeta y el
+comando para arrancar.
 
-Al final te dice en qué carpeta quedó y el comando para arrancarlo. Tiene que
-decir **`Levi-MD 3.0.4 instalado`**.
-
-Si algo se corta a mitad, se vuelve a pegar el mismo bloque: continúa donde se
-quedó, no lo rompe.
+Si prefieres descargar y revisar los archivos antes de ejecutarlos, usa el
+**modo auditor** del [README](README.md#-modo-auditor-bajar-los-archivos-antes-de-ejecutar).
+Ahí se descargan `install.sh`, `shin.sh` y `SHA256SUMS` juntos; sin `shin.sh` la
+comprobación de huellas no puede completarse.
 
 ### Para actualizar más adelante
 
 ```bash
-bash ~/Levi-MD/install.sh --update --version v3.0.5
+shin update
 ```
 
-No toca tu `.env` ni tu sesión de WhatsApp, y antes de moverse guarda un
-respaldo de la base. Para saber si todo está bien: `bash ~/Levi-MD/install.sh --verify`.
+No toca tu `.env`, `Sessions/` ni `data/`, y antes de moverse guarda un respaldo
+consistente de la base. Otros comandos útiles:
+
+| Quiero… | Comando |
+|---|---|
+| arrancar | `shin` |
+| arrancar pidiendo código | `shin --code` |
+| reparar | `shin repair` |
+| comprobar | `shin verify` |
+| diagnóstico completo | `shin doctor` |
 
 ---
 
 ## 3. Crear tu configuración
 
-```bash
-cp .env.example .env
-```
-
-Abre `.env` con cualquier editor (`nano .env`) y cambia **solo esto**:
+El instalador ya crea `~/Levi-MD/.env` a partir de `.env.example` si no existe.
+Ábrelo con cualquier editor (`nano ~/Levi-MD/.env`) y cambia **solo esto**:
 
 ```env
 # TU número personal (no el del bot), solo dígitos, sin + ni espacios
@@ -92,11 +91,14 @@ compatible con tu versión de WhatsApp»* o que te limiten la cuenta.
 
 ## 4. Arrancar y vincular
 
+Desde cualquier carpeta:
+
 ```bash
-npm start
+shin --code
 ```
 
-Aparece un **código de 8 dígitos** en la terminal. En el teléfono del bot:
+La primera vez pregunta el **número del bot** (el secundario). Después aparece
+un **código de 8 caracteres** en el panel. En el teléfono del bot:
 
 **WhatsApp → Ajustes → Dispositivos vinculados → Vincular un dispositivo →
 Vincular con número de teléfono** → escribes el código.
@@ -104,15 +106,14 @@ Vincular con número de teléfono** → escribes el código.
 Cuando termine dice algo como `✓ conectado`. Ya puedes escribirle `.menu` desde
 tu número personal.
 
-Para dejarlo prendido aunque cierres la terminal:
+En un servidor, para dejarlo como servicio:
 
 ```bash
-npm install -g pm2
-pm2 start index.js --name levi
-pm2 save
+shin service
 ```
 
-`pm2 logs levi` muestra lo que pasa. `pm2 restart levi` lo reinicia.
+Con pm2 también puedes usar `pm2 start npm --name levi-md -- start` desde
+`~/Levi-MD`. `pm2 logs levi-md` muestra lo que pasa.
 
 ---
 
@@ -171,11 +172,13 @@ quien lo recibe no sabe dibujar. Casi siempre es una de estas dos cosas:
 ### El bot se desconecta solo
 
 ```bash
-pm2 logs levi --lines 100
+shin doctor
+tail -f ~/Levi-MD/logs/*.log
 ```
 
-Copia las últimas 30 líneas. No borres la carpeta `data/`: ahí vive la sesión y
-si la pierdes tienes que volver a vincular.
+Copia las últimas líneas del registro. No borres `Sessions/` (la vinculación)
+ni `data/` (la base y los datos). Si sólo fallan las llaves de un grupo,
+`.resetsignal` las renueva sin volver a vincular.
 
 ---
 
