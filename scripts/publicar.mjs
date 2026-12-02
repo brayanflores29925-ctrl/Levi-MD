@@ -373,16 +373,8 @@ if (!opciones.rapido) {
 paso("Actualizando la documentación");
 const WEB = path.join(AQUI, "actualizar-web.mjs");
 if (fs.existsSync(WEB)) ejecutar(process.execPath, [WEB], { permitirFallo: true });
-const PASTEL = path.join(RAIZ, "tools", "build_pastel.py");
-if (fs.existsSync(PASTEL) && hay("python3")) {
-  ejecutar("python3", [PASTEL], { permitirFallo: true });
-}
-const PERFIL = path.join(RAIZ, "tools", "build_perfil.py");
-if (fs.existsSync(PERFIL) && hay("python3")) {
-  ejecutar("python3", [PERFIL], { permitirFallo: true });
-}
 sincronizarNumerosReadme();
-bien("página de comandos, imágenes y números de pruebas al día");
+bien("página de comandos y números de pruebas al día");
 
 // Último control antes de firmar en git: si algún paso de arriba tocó el
 // instalador (o su SHA256SUMS) después de la firma, aquí se para. Es la

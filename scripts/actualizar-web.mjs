@@ -151,7 +151,33 @@ const CIFRAS_EN_PROSA = [
   [
     "README.md",
     [
+      // Las sustituciones devuelven el texto completo: dentro de una función
+      // de reemplazo `$1`/`$2` son literales y ensuciaban las insignias.
       [/\bLos \d+ comandos\b/g, (n) => `Los ${n.unicos} comandos`],
+      [
+        /\/badge\/comandos-\d+-[0-9A-Fa-f]+/g,
+        (n) => `/badge/comandos-${n.unicos}-25D366`,
+      ],
+      [
+        /\d+\+comandos\+%C2%B7\+\d+%2F\d+\+pruebas\+/g,
+        (n, numeros) => `${n.unicos}+comandos+%C2%B7+${numeros.__PRUEBAS__}%2F${numeros.__PRUEBAS_TOTAL__}+pruebas+`,
+      ],
+      [
+        /#-los-\d+-comandos/g,
+        (n) => `#-los-${n.unicos}-comandos`,
+      ],
+      [
+        /con \*\*\d+ comandos\*\*/g,
+        (n) => `con **${n.unicos} comandos**`,
+      ],
+      [
+        /1 archivo = 1 comando \(\d+\)/g,
+        (n) => `1 archivo = 1 comando (${n.unicos})`,
+      ],
+      [
+        /test\/\s+\d+ archivos, \d+ pruebas/g,
+        (n, numeros) => `test/                     ${numeros.__ARCHIVOS__} archivos, ${numeros.__PRUEBAS__} pruebas`,
+      ],
       [
         /\b\d+ comandos y \d+ pruebas\b/g,
         (n, numeros) => `${n.unicos} comandos y ${numeros.__PRUEBAS__} pruebas`,
@@ -177,10 +203,29 @@ const CIFRAS_EN_PROSA = [
         (n, numeros) => `${numeros.__PRUEBAS__}/${numeros.__PRUEBAS_TOTAL__} pruebas`,
       ],
       [
+        /pruebas-\d+%2F\d+/g,
+        (n, numeros) => `pruebas-${numeros.__PRUEBAS__}%2F${numeros.__PRUEBAS_TOTAL__}`,
+      ],
+      [
         /\bpruebas en \d+ archivos\b/g,
         (n, numeros) => `pruebas en ${numeros.__ARCHIVOS__} archivos`,
       ],
       [/\blas \d+ pruebas\b/g, (n, numeros) => `las ${numeros.__PRUEBAS__} pruebas`],
+      [
+        /(<text x="258" y="181">)\d+\/\d+ pruebas(<\/text>)/g,
+        (n, numeros, _todo, apertura, cierre) =>
+          `${apertura}${numeros.__PRUEBAS__}/${numeros.__PRUEBAS_TOTAL__} pruebas${cierre}`,
+      ],
+    ],
+  ],
+  [
+    "docs/assets/levi-anim.svg",
+    [
+      [/\b\d+ comandos\b/g, (n) => `${n.unicos} comandos`],
+      [
+        /\b\d+\/\d+ pruebas\b/g,
+        (n, numeros) => `${numeros.__PRUEBAS__}/${numeros.__PRUEBAS_TOTAL__} pruebas`,
+      ],
     ],
   ],
   [

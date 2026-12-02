@@ -91,7 +91,31 @@ export function collectCategories(commands, { exclude = ["menu"] } = {}) {
   return { cats, seenNames, pluginCount, caseCount, totalCommands: pluginCount + caseCount };
 }
 
+// Arte canónico de los menús. Antes se leían carpetas enteras (`assets/menus`,
+// `assets/image/shuffle` y la raíz de `assets/`), así que cualquier imagen
+// heredada que alguien dejara ahí podía acabar enviada por `.menu`. Ahora la
+// lista es explícita: si un archivo no está aquí, el bot no lo manda.
+const MENU_IMAGES = [
+  "assets/imagenes/levi-menu-1.jpg",
+  "assets/imagenes/levi-menu-2.jpg",
+  "assets/imagenes/levi-menu-3.jpg",
+  "assets/imagenes/levi-banner.png",
+  "assets/levi-mascota.png",
+  "assets/banner-default.png",
+];
+
+function leerPrimero(rutas) {
+  for (const p of rutas) {
+    try {
+      if (typeof p === "string" && fs.existsSync(p)) return fs.readFileSync(p);
+    } catch {}
+  }
+  return null;
+}
+
 export function getRandomBanner({ useHourly = true } = {}) {
+  // `media/banners/` sigue siendo la vía para personalizar: theme.js la lee
+  // dinámicamente por hora. Si no hay nada, se usa sólo arte canónico.
   if (useHourly) {
     try {
       const porHora = pickBanner();
@@ -99,63 +123,25 @@ export function getRandomBanner({ useHourly = true } = {}) {
     } catch {}
   }
 
-  const shuffleDir = path.join(ROOT_DIR, "assets/image/shuffle");
-  try {
-    if (fs.existsSync(shuffleDir)) {
-      const files = fs.readdirSync(shuffleDir).filter(f => /\.(jpe?g|png|webp)$/i.test(f));
-      if (files.length > 0) return fs.readFileSync(path.join(shuffleDir, pickRandom(files)));
-    }
-  } catch {}
-
-  const fallbackPaths = [
-    process.env.MENU_IMAGE,
-    path.join(ROOT_DIR, "assets/image/anita-landscape.jpg"),
-    path.join(ROOT_DIR, "assets/image/anita.png"),
-    path.join(ROOT_DIR, "assets/banner-default.png"),
-    path.join(ROOT_DIR, "assets/bocchi-banner.png"),
-  ].filter(Boolean);
-
-  for (const p of fallbackPaths) {
-    try {
-      if (typeof p === "string" && fs.existsSync(p)) return fs.readFileSync(p);
-    } catch {}
+  const personalizada = process.env.MENU_IMAGE;
+  if (personalizada) {
+    const imagen = leerPrimero([personalizada]);
+    if (imagen) return imagen;
   }
-  return null;
+
+  const disponibles = MENU_IMAGES
+    .map((rel) => path.join(ROOT_DIR, rel))
+    .filter((p) => fs.existsSync(p));
+  return leerPrimero([pickRandom(disponibles)]);
 }
 
 export function getRandomMenuImage() {
-  const pools = [
-    path.join(ROOT_DIR, "assets/menus"),
-    path.join(ROOT_DIR, "assets/image/shuffle"),
-    path.join(ROOT_DIR, "assets"),
-  ];
-  const candidates = [];
-  for (const dir of pools) {
-    try {
-      if (!fs.existsSync(dir)) continue;
-      for (const f of fs.readdirSync(dir)) {
-        if (/\.(jpe?g|png|webp)$/i.test(f)) candidates.push(path.join(dir, f));
-      }
-    } catch {}
-  }
-  if (!candidates.length) return null;
-  try {
-    return fs.readFileSync(pickRandom(candidates));
-  } catch {
-    return null;
-  }
+  return getRandomBanner({ useHourly: false });
 }
 
 export function getVideoAsset() {
-  const videoPaths = [
+  return leerPrimero([
     process.env.MENU_VIDEO_PATH,
-    path.join(ROOT_DIR, "assets/video/anita-mp4.mp4"),
-  ].filter(Boolean);
-
-  for (const p of videoPaths) {
-    try {
-      if (typeof p === "string" && fs.existsSync(p)) return fs.readFileSync(p);
-    } catch {}
-  }
-  return null;
+    path.join(ROOT_DIR, "assets/video/levi-mp4.mp4"),
+  ]);
 }

@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { pickRandom } from "#lib/random";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,7 +17,8 @@ import { resolveChannel } from "../../src/lib/channel.js";
 import { singleSelect, ctaUrl } from "#interactive";
 import { enviar } from "#motor/enviar";
 import db from "../../src/services/ginko-db.js";
-import { pickBanner, BRAND } from "#lib/theme";
+import { BRAND } from "#lib/theme";
+import { getRandomBanner, getVideoAsset } from "#lib/menu-shared";
 import menucatCmd, { CAT_LABELS, CAT_ICONS, CAT_DESC, CAT_ORDER } from "./menucat.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -38,16 +38,6 @@ if (Array.isArray(globalThis.owner)) {
   }
 }
 
-const bannerMemCache = new Map();
-function readBannerCached(filePath) {
-  const hit = bannerMemCache.get(filePath);
-  if (hit) return hit;
-  const buf = fs.readFileSync(filePath);
-  bannerMemCache.set(filePath, buf);
-  if (bannerMemCache.size > 5) bannerMemCache.delete(bannerMemCache.keys().next().value);
-  return buf;
-}
-
 function acelerarMotorEnCaliente(engine) {
   try {
     engine?.getThrottler?.()?.cambiarPerfil?.("veterano");
@@ -59,54 +49,6 @@ function acelerarMotorEnCaliente(engine) {
       ritmo.ajustes.tecleoMaxMs = 0;
     }
   } catch {}
-}
-
-function getRandomBanner() {
-  try {
-    const porHora = pickBanner();
-    if (porHora) return readBannerCached(porHora);
-  } catch {}
-
-  const shuffleDir = path.resolve(__dirname, "../../assets/image/shuffle");
-  try {
-    if (fs.existsSync(shuffleDir)) {
-      const files = fs.readdirSync(shuffleDir).filter((f) => /\.(jpe?g|png|webp)$/i.test(f));
-      if (files.length > 0) {
-        const chosen = pickRandom(files);
-        return readBannerCached(path.join(shuffleDir, chosen));
-      }
-    }
-  } catch {}
-
-  const fallbackPaths = [
-    process.env.MENU_IMAGE,
-    path.resolve(__dirname, "../../assets/imagenes/levi-menu-1.jpg"),
-    path.resolve(__dirname, "../../assets/imagenes/levi-menu-2.jpg"),
-    path.resolve(__dirname, "../../assets/imagenes/levi-banner.png"),
-    path.resolve(__dirname, "../../assets/levi-mascota.png"),
-    path.resolve(__dirname, "../../assets/banner-default.png"),
-  ].filter(Boolean);
-
-  for (const p of fallbackPaths) {
-    try {
-      if (typeof p === "string" && fs.existsSync(p)) return readBannerCached(p);
-    } catch {}
-  }
-  return null;
-}
-
-function getVideoAsset() {
-  const videoPaths = [
-    process.env.MENU_VIDEO_PATH,
-    path.resolve(__dirname, "../../assets/video/levi-mp4.mp4"),
-  ].filter(Boolean);
-
-  for (const p of videoPaths) {
-    try {
-      if (typeof p === "string" && fs.existsSync(p)) return fs.readFileSync(p);
-    } catch {}
-  }
-  return null;
 }
 
 let __localVersion = null;

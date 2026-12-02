@@ -8,18 +8,18 @@
 
 <br>
 
-[![Typing SVG](https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=1200&color=25D366&center=true&vCenter=true&width=620&lines=El+bot+que+no+se+cae+y+no+borra+tu+sesi%C3%B3n;216+comandos+%C2%B7+209%2F211+pruebas+%C2%B7+anti-ban;Sobre+el+n%C3%BAcleo+de+Shin-MD+(AGPL-3.0))](https://github.com/brayanflores29925-ctrl/Levi-MD)
+[![Typing SVG](https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=1200&color=25D366&center=true&vCenter=true&width=620&lines=El+bot+que+no+se+cae+y+no+borra+tu+sesi%C3%B3n;224+comandos+%C2%B7+766%2F766+pruebas+%C2%B7+anti-ban;Sobre+el+n%C3%BAcleo+de+Shin-MD+(AGPL-3.0))](https://github.com/brayanflores29925-ctrl/Levi-MD)
 
-![Comandos](https://img.shields.io/badge/comandos-213-25D366?style=for-the-badge&labelColor=0B1512)
-![Pruebas](https://img.shields.io/badge/pruebas-209%2F211-EE3D86?style=for-the-badge&labelColor=0B1512)
+![Comandos](https://img.shields.io/badge/comandos-224-25D366?style=for-the-badge&labelColor=0B1512)
+![Pruebas](https://img.shields.io/badge/pruebas-766%2F766-EE3D86?style=for-the-badge&labelColor=0B1512)
 ![Node](https://img.shields.io/badge/node-%E2%89%A5%2022.5-339933?style=for-the-badge&labelColor=0B1512)
-![Baileys](https://img.shields.io/badge/baileys-6.7.24-2F1A24?style=for-the-badge&labelColor=0B1512)
+![Baileys](https://img.shields.io/badge/baileys-7.0.0--rc14-2F1A24?style=for-the-badge&labelColor=0B1512)
 ![Licencia](https://img.shields.io/badge/licencia-AGPL--3.0--only-EE3D86?style=for-the-badge&labelColor=0B1512)
 
 <sub>
 
 **[Instalar](#-instalación-en-5-minutos)** ·
-**[Comandos](#-los-213-comandos)** ·
+**[Comandos](#-los-224-comandos)** ·
 **[Botones](#-botones-y-el-aviso-actualizar-whatsapp)** ·
 **[Arte](#-arte-del-bot)** ·
 **[Problemas](#-si-algo-no-funciona)** ·
@@ -34,7 +34,7 @@
 ## 🧩 Qué es esto
 
 Un bot de WhatsApp que se vincula como **dispositivo secundario** —sin API
-oficial, sin cuenta de empresa, sin tarjeta— con **213 comandos**: menús con
+oficial, sin cuenta de empresa, sin tarjeta— con **224 comandos**: menús con
 botones nativos, economía con base de datos, gacha, stickers, descargas
 (YouTube, TikTok, Instagram, Spotify…) y moderación de grupos.
 
@@ -45,8 +45,8 @@ abajo.
 
 | | |
 |---|---|
-| **Comandos** | 216 únicos · 754 nombres con alias · 18 categorías |
-| **Pruebas** | 753/753 pruebas (211 con `better-sqlite3`) |
+| **Comandos** | 224 únicos · 840 nombres con alias · 18 categorías |
+| **Pruebas** | 766/766 pruebas en 82 archivos |
 | **Node** | ≥ 22.5 |
 | **Datos** | SQLite con respaldo JSON automático |
 | **Licencia** | AGPL-3.0-only |
@@ -551,7 +551,7 @@ Se controla con `WA_SAFE_MODE` y `WA_ALLOW_TIPOS`. Además `.diag` te dice
 | Álbum de fotos | ⚠️ | degradado a texto salvo `WA_ALLOW_TIPOS=albumMessage` |
 | Evento de calendario | ⚠️ | ídem |
 | Tarjeta enriquecida «IA» | ⚠️ | ídem |
-| Añadir opción a encuesta viva | ❌ | el proto de `baileys@6.7.24` no lo trae |
+| Añadir opción a encuesta viva | ❌ | el proto de `baileys@7.0.0-rc14` no lo trae |
 
 Detalle técnico y comparativa con `@itsliaaa/baileys` y `whatsmeow`:
 **[docs/BOTONES.md](docs/BOTONES.md)**.
@@ -615,7 +615,7 @@ este es el enlace, por si vuelve a estar arriba: `count.getloli.com/get/@levi-md
 - **Portadas del play:** reemplaza los archivos de `media/covers/` (se elige una
   al azar por canción) y la de respaldo `media/audio-cover.jpg`.
 - **Imágenes del `.menucat`:** ponlas en `assets/imagenes/`.
-- **Vídeo del menú:** `assets/video/levi-mp4.mp4` o `MENU_VIDEO_PATH` en `.env`.
+- **Vídeo del menú:** sólo si defines `MENU_VIDEO_PATH` en `.env` (ya no se incluye un vídeo por defecto).
 
 </details>
 
@@ -637,7 +637,7 @@ el `NOTICE`.
 
 ```
 index.js · boot/          arranque, sesión, anti-crash
-cmds/                     1 archivo = 1 comando (213)
+cmds/                     1 archivo = 1 comando (224)
 src/core/                 motor anti-ban, auth, watchdog, socket
 src/commands/             router, contexto, loader
 src/lib/                  wa-guard, owner-check, wa-nodes, native-reply, tema…
@@ -645,7 +645,7 @@ src/storage/              SQLite + respaldo JSON
 src/network/              cola de envío, health
 assets/ imagenes/ media/  arte del bot
 docs/                     BOTONES.md, PROCEDENCIA.md, web/
-test/                     34 archivos, 211 pruebas
+test/                     82 archivos, 766 pruebas
 ```
 
 ## 🔧 Si algo no funciona
@@ -694,7 +694,7 @@ bot anterior que no se migraron a `main`.
 ## 🧪 Pruebas
 
 ```bash
-npm test        # 753/753 pruebas (211 con better-sqlite3 instalado)
+npm test        # 766/766 pruebas en 82 archivos
 npm run lint
 ```
 

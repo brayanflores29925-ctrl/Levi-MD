@@ -19,11 +19,13 @@ function getKeys() {
     global.geminiRolKey ||
     process.env.GEMINI_ROL_KEY ||
     global.geminiKey ||
+    process.env.GEMINI_KEY ||
     '';
   const model =
     global.geminiRolModel ||
     process.env.GEMINI_ROL_MODEL ||
     global.geminiModel ||
+    process.env.GEMINI_MODEL ||
     'gemini-flash-latest';
   return { key, model };
 }

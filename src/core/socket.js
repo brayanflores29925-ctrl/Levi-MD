@@ -162,10 +162,18 @@ export function connectSocket(engine, opts) {
   const health = engine.getHealth();
 
   let sock = null;
+  // Funciones crudas de Baileys por socket. Un envío pedido sobre un socket
+  // que acaba de caer se ejecuta (cuando vuelve la red) sobre el socket
+  // vigente: la respuesta a un comando no se pierde por llegar tarde.
+  const crudosPorSocket = new WeakMap();
   let retries = 0;
   let isRestarting = false;
   let reconnectTimer = null;
   let pairingTimer = null;
+  // Apagado pedido por el motor. La desconexión llega por eventos y puede
+  // quedar a medias (saveCreds es async): sin esta bandera, un close que
+  // termina DESPUÉS del shutdown volvía a programar un socket nuevo.
+  let apagado = false;
   let restartStreak = 0;
   let lastRestartAt = 0;
   let patientWarned = false;
@@ -188,9 +196,11 @@ export function connectSocket(engine, opts) {
   const msgRetryCounterCache = new NodeCache({ stdTTL: 3600, checkperiod: 600, useClones: false });
 
   function scheduleReconnect(delayMs) {
+    if (apagado) return;
     if (reconnectTimer) clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(() => {
       reconnectTimer = null;
+      if (apagado) return;
       start();
     }, delayMs);
     if (typeof reconnectTimer.unref === "function") reconnectTimer.unref();
@@ -209,6 +219,7 @@ export function connectSocket(engine, opts) {
 
   if (typeof engine.onShutdown === "function") {
     engine.onShutdown(() => {
+      apagado = true;
       if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
       if (pairingTimer) { clearTimeout(pairingTimer); pairingTimer = null; }
     });
@@ -240,7 +251,7 @@ export function connectSocket(engine, opts) {
   }
 
   async function start() {
-    if (isRestarting) return;
+    if (apagado || isRestarting) return;
     isRestarting = true;
 
     engine.transit(engine.LIFECYCLE.CONNECT);
@@ -282,6 +293,14 @@ export function connectSocket(engine, opts) {
     // vaciar cuando una sesión se queda desincronizada (resetSignalKeys).
     const signalKeyCache = new NodeCache({ stdTTL: 300, checkperiod: 120, useClones: false });
 
+    // Si el apagado llegó mientras se abría auth.db, no se fabrica socket:
+    // el proceso se está yendo y un socket nuevo quedaría huérfano.
+    if (apagado) {
+      cerrarAuth();
+      isRestarting = false;
+      return null;
+    }
+
     const s = crearSocket({
       version: ver,
       logger: pino({ level: "silent" }),
@@ -311,6 +330,9 @@ export function connectSocket(engine, opts) {
     });
 
     sock = s;
+    // El watchdog consulta engine.getSock(): sin esto siempre veía null y no
+    // podía cerrar una conexión colgada ni medir la sesión sorda.
+    try { engine.setSock?.(s); } catch { /* motor mínimo de pruebas */ }
     instalarGuardia(s); // idempotente: refuerza sendMessage/relayMessage
     patchGroupMetadata(s);
     // El conector guarda las parejas LID ↔ teléfono en el auth state: desde
@@ -354,13 +376,22 @@ export function connectSocket(engine, opts) {
     // (También conserva el fix "Waiting for message" del msgStore.)
     const origSM = s.sendMessage.bind(s);
     const sendQueue = engine.getSendQueue();
+    crudosPorSocket.set(s, { send: null, relay: null });
+
+    /**
+     * Socket sobre el que debe salir de verdad un envío. Si el que hizo la
+     * llamada ya fue sustituido por una reconexión, se usa el vigente.
+     */
+    function socketDeEnvio(origen) {
+      return sock && sock !== origen ? sock : origen;
+    }
 
     /**
      * Ejecuta un envío y, si falla por una sesión Signal rota, renueva las
      * llaves y lo reintenta UNA vez. Los canales/difusión no tienen sesión
      * Signal que renegociar, así que ahí no se toca nada.
      */
-    async function conRecuperacionSignal(jid, fn) {
+    async function conRecuperacionSignal(destinoSock, jid, fn) {
       try {
         return await fn();
       } catch (err) {
@@ -369,14 +400,14 @@ export function connectSocket(engine, opts) {
         }
         try {
           if (jid.endsWith("@g.us")) {
-            s.resetSignalKeys?.({ chatJid: jid });
-          } else if (typeof s.assertSessions === "function") {
-            await s.assertSessions([jid], true);
+            destinoSock.resetSignalKeys?.({ chatJid: jid });
+          } else if (typeof destinoSock.assertSessions === "function") {
+            await destinoSock.assertSessions([jid], true);
           }
-          if (typeof s.uploadPreKeysToServerIfRequired === "function") {
-            await s.uploadPreKeysToServerIfRequired();
-          } else if (typeof s.uploadPreKeys === "function") {
-            await s.uploadPreKeys(5);
+          if (typeof destinoSock.uploadPreKeysToServerIfRequired === "function") {
+            await destinoSock.uploadPreKeysToServerIfRequired();
+          } else if (typeof destinoSock.uploadPreKeys === "function") {
+            await destinoSock.uploadPreKeys(5);
           }
           log.gray(`Signal: sesión renovada para ${jid}, reintentando envío`);
           return await fn();
@@ -447,12 +478,16 @@ export function connectSocket(engine, opts) {
       // cuenta que nunca enciende el tecleo es señal de abuso. Va dentro del
       // turno de la cola (no antes), para que el orden sea siempre el mismo.
       const r = await sendQueue.enqueue(async () => {
+        // El socket que llamó puede haber muerto mientras esperaba en cola.
+        const destinoSock = socketDeEnvio(s);
+        const crudos = crudosPorSocket.get(destinoSock) || { send: origSM };
+        const enviarCrudo = crudos.send || origSM;
         const tecleando = !esLigero && !isPriority && ritmo && ritmo.ajustes.presencia;
-        if (tecleando) await teclear(s, j, qo.messageLength, ritmo);
+        if (tecleando) await teclear(destinoSock, j, qo.messageLength, ritmo);
         try {
-          return await conRecuperacionSignal(j, () => origSM(j, c, o));
+          return await conRecuperacionSignal(destinoSock, j, () => enviarCrudo(j, c, o));
         } finally {
-          if (tecleando) dejarDeTeclear(s, j);
+          if (tecleando) dejarDeTeclear(destinoSock, j);
         }
       }, qo);
       try {
@@ -466,11 +501,14 @@ export function connectSocket(engine, opts) {
       return r;
     };
 
+    crudosPorSocket.set(s, { ...(crudosPorSocket.get(s) || {}), send: origSM });
+
     // relayMessage (tarjetas interactivas: menú con botones, templates)
     // TAMBIÉN por la cola; sin esto los interactivos se saltarían el
     // anti-ban. Seguro: el sendMessage interno de Baileys usa su propia
     // closure relayMessage, no esta propiedad, así no hay recursión.
     const origRelay = s.relayMessage.bind(s);
+    crudosPorSocket.set(s, { ...(crudosPorSocket.get(s) || {}), relay: origRelay });
     s.relayMessage = async (j, m, o) => {
       // Misma guarda que en sendMessage: las tarjetas interactivas también
       // pueden ir a un chat @lid y tropezar con la misma línea de Baileys.
@@ -490,7 +528,12 @@ export function connectSocket(engine, opts) {
       const text = m?.conversation || m?.extendedTextMessage?.text || m?.imageMessage?.caption || "";
       const ritmo = engine.getRitmo && engine.getRitmo();
       const esCaliente = !!(ritmo && j && ritmo.caliente(j));
-      const sentId = await sendQueue.enqueue(() => conRecuperacionSignal(j, () => origRelay(j, m, o)), {
+      const sentId = await sendQueue.enqueue(() => {
+        const destinoSock = socketDeEnvio(s);
+        const crudos = crudosPorSocket.get(destinoSock) || { relay: origRelay };
+        const retransmitir = crudos.relay || origRelay;
+        return conRecuperacionSignal(destinoSock, j, () => retransmitir(j, m, o));
+      }, {
         messageLength: String(text).length,
         destino: j,
         esRespuesta: esCaliente,

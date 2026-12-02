@@ -19,18 +19,18 @@ las dos cosas a la vez.
 
 ---
 
-## Qué tiene este bot hoy (`baileys@6.7.24`, el tag "legacy")
+## Qué tiene este bot hoy (`baileys@7.0.0-rc14`)
 
 Comprobado con `grep` sobre `WAProto/index.js` de la versión instalada:
 
-| Campo del proto | ¿Está en 6.7.24? | ¿Este bot lo usa? |
+| Campo del proto | ¿Está en 7.0.0-rc14? | ¿Este bot lo usa? |
 |---|---|---|
 | `interactiveMessage` | sí (56 referencias) | sí — `src/lib/native-reply.js` |
 | `nativeFlowMessage` (`quick_reply`, `cta_url`, `cta_copy`, `cta_call`, `send_location`, `open_webview`, `single_select`) | sí | sí — `src/commands/interactive.js` |
-| `carouselMessage` | sí (19) | sí — `src/lib/carousel.js` |
-| `albumMessage` | sí (20) | sí — `src/lib/album.js` |
-| `eventMessage` (evento de calendario) | sí (20) | sí |
-| `richResponseMessage` (respuesta estilo IA) | sí (20) | parcial |
+| `carouselMessage` | sí (12) | sí — `src/lib/carousel.js` |
+| `albumMessage` | sí (13) | sí — `src/lib/album.js` |
+| `eventMessage` (evento de calendario) | sí (13) | sí |
+| `richResponseMessage` (respuesta estilo IA) | sí (13) | parcial |
 | `PollCreationMessage` (encuesta y encuesta tipo **quiz**) | sí | sí — `src/lib/poll-plus.js` |
 | **`pollAddOptionMessage`** (añadir opción a una encuesta viva) | **NO (0)** | **imposible** |
 
@@ -92,7 +92,7 @@ Lo que trae de más, según su propio código/README:
 
 - `interactiveMessage`, `carouselMessage`, `albumMessage`, `listMessage`,
   `templateMessage` con helpers (sí: aquí los botones están **más cómodos** que
-  en 6.7.24, donde el JSON se arma a mano).
+  en 7.0.0-rc14, donde el JSON se arma a mano).
 - Extras del mensaje como flags: `ai` (icono ✨), `spoiler`, `viewOnceV2`,
   `ephemeral`, `isLottie`, `groupStatus`, `mentionAll`, `interactiveAsTemplate`.
 - **`lidMapping`** en `lib/Signal/lid-mapping.js`: tabla LID → número. Esto
@@ -102,15 +102,16 @@ Lo que trae de más, según su propio código/README:
 
 **Veredicto: interesante, pero hoy no para este bot.** Motivos concretos:
 
-1. Es **v7 y ESM**: los 218 comandos y el arranque están escritos contra la API
-   de 6.7.24. Migrar de golpe es tocar todo a la vez.
+1. Es **v7 y ESM**: los 224 comandos y el arranque ya están escritos contra la API
+   de 7.x. Migrar otra vez de golpe es tocar todo a la vez.
 2. Arrastra **`whatsapp-rust-bridge`**, un binario nativo. En Termux/arm64 hay
    que ver si publica binario para esa arquitectura o si compila; para un bot
    que hoy se instala con `npm install` y ya, es el tipo de dependencia que
    rompe la instalación.
 3. Va por la **0.4.x** con un `alpha` en las dependencias: se mueve rápido.
 4. Este repo **parchea `baileys` en el `postinstall`**
-   (`scripts/patch-baileys-pairing.cjs`); ese parche es de la 6.7.24.
+   (`scripts/patch-baileys.cjs`); los ocho parches están hechos para esta
+   versión exacta.
 5. Y lo más importante: **no garantiza que WhatsApp pinte más cosas**. Los
    botones dependen del cliente del receptor, no del nombre de la librería.
 
@@ -128,7 +129,7 @@ Lo que trae de más, según su propio código/README:
 
 ## Comparación rápida con el repo en Go (`Shin-MD-Go`)
 
-| | Levi-MD (JS, 6.7.24) | Shin-MD-Go (whatsmeow) |
+| | Levi-MD (JS, 7.0.0-rc14) | Shin-MD-Go (whatsmeow) |
 |---|---|---|
 | Botones con helper tipado | sí (propios) | sí (del proto) |
 | Carrusel / lista / pin / evento | sí | sí |
@@ -141,7 +142,7 @@ El "descubrimiento" del repo en Go es real y no es magia: **el proto de WhatsApp
 creció** y `whatsmeow` lo trae tipado. Lo que en JS se arma copiando JSON de un
 foro, en Go es una función con tipos y prueba.
 
-**Recomendación:** este bot se queda en JS/6.7.24 (es el que funciona y el que
+**Recomendación:** este bot se queda en JS/7.0.0-rc14 (es el que funciona y el que
 se puede mantener sin saber programar). Las cosas nuevas de botones, si hacen
 falta, van al repo en Go. No migrar por migrar.
 

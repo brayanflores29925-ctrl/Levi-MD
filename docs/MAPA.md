@@ -31,19 +31,19 @@ para y dice la orden exacta que hay que escribir.
 
 | Carpeta | Archivos | Para qué |
 | --- | --- | --- |
-| `assets/` | 52 | Imágenes y sonidos que el bot envía (menús, avatares, portadas). |
+| `assets/` | 13 | Imágenes y sonidos que el bot envía (menús, avatares, portadas). |
 | `bin/` | — | Temporales de herramientas externas (`yt-dlp` y compañía). Vacía en el repositorio. |
 | `boot/` | 1 | El arranque: licencia, banner, vinculación y carga de servicios. Un solo archivo, en orden. |
 | `cmds/` | 230 | Los comandos de WhatsApp, uno por archivo. Se cargan en caliente: aquí no hay `import` que los una. |
 | `data/` | — | La base de datos del bot y su respaldo JSON. Se crea sola. |
-| `docs/` | 98 | Documentación para quien lee y para quien toca el código. |
+| `docs/` | 23 | Documentación para quien lee y para quien toca el código. |
 | `logs/` | — | El registro diario del bot. |
 | `media/` | — | Temporales de descargas y conversiones. Se vacían solos. |
 | `scripts/` | 19 | Herramientas de mantenimiento (arranque, publicación, pruebas, auditorías). No las usa el bot al correr. |
 | `Sessions/` | — | Las credenciales de WhatsApp. Nunca se comparte ni se sube. |
 | `src/` | 105 | El código del bot, por capas. Debajo va el desglose de cada subcarpeta. |
-| `test/` | 81 | Las pruebas. Una por tema; cada archivo corre solo. |
-| `tools/` | 16 | Utilidades de desarrollo: generadores de imágenes, vistas previas, este mapa. |
+| `test/` | 83 | Las pruebas. Una por tema; cada archivo corre solo. |
+| `tools/` | 6 | Utilidades de desarrollo: generadores de imágenes, vistas previas, este mapa. |
 | `src/commands/` | 6 | El motor de comandos: cargador, router, contexto de mensaje y permisos. |
 | `src/core/` | 5 | El conector: socket de WhatsApp, motor de estados, sesión y caché de metadatos. |
 | `src/lib/` | 68 | Utilidades sin estado: formato, JID, tiempo, APIs de respaldo, vinculación, idioma visual. |
@@ -57,7 +57,7 @@ número a propósito: se llenan al correr el bot y al pasar las pruebas, así qu
 contarlas haría que este mapa dijera una cosa en una máquina con el bot arrancado
 y otra en un clon recién bajado. Su contenido no forma parte del proyecto.
 
-Son **230 archivos de comando**, **68 utilidades** en `src/lib`, **17 servicios** y **80 archivos de prueba**.
+Son **230 archivos de comando**, **68 utilidades** en `src/lib`, **17 servicios** y **82 archivos de prueba**.
 
 ## El viaje de un mensaje
 
@@ -102,7 +102,6 @@ WhatsApp
 | `npm run typecheck` | TypeScript leyendo el JS con los JSDoc (sin convertirlo). |
 | `npm run test:pairing` | Prueba la vinculación contra WhatsApp de verdad (una vez, a mano). |
 | `npm run docs:web` | Regenera la página de comandos y los números de la documentación. |
-| `npm run docs:pastel` | Regenera las imágenes del README. |
 | `npm run contador` | Recuenta comandos y pruebas para el README (lo usa el CI). |
 | `npm run mapa` | Regenera este mapa. |
 | `npm run postinstall` | Aplica los parches al conector de WhatsApp. Se ejecuta al instalar. |

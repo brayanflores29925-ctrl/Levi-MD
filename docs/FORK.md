@@ -111,7 +111,7 @@ El nombre aparece en más sitios de los que parece. Esta es la lista completa:
 | `src/lib/theme.js` | el objeto `BRAND`: nombre, kanji 反魂, marca `❦` y el pie que firma **todos** los mensajes |
 | `src/web/server.js` | el nombre que aparece en el panel web |
 | `docs/assets/datos.json` | `comandos`, `pruebas`… los números del README |
-| `tools/build_pastel.py` | el texto que sale dibujado en las imágenes (nombre, kanji, frases) |
+| `tools/levi-card.py` y `tools/rioku-card.py` | las dos tarjetas de imagen del README |
 | `README.md` | títulos, insignias y créditos |
 
 > El kanji **反魂** y el nombre *Shin-MD* son la marca del proyecto original y
@@ -226,22 +226,22 @@ ruta dos veces antes de actuar. Si añades código que borre algo, úsala.
 
 ## 5. Tus imágenes y tu README
 
-El README de este proyecto tiene mucho dibujo: las secciones 01 a 09, las
-insignias y el pie son SVG generados. Salen de dos archivos:
+El README usa dos tarjetas generadas desde el arte original:
 
-- `docs/assets/datos.json` — **los números** (comandos, pruebas, versión).
-- `tools/build_pastel.py` — **qué dice cada tarjeta** y cómo se compone.
-- `tools/pastel_lienzo.py` — **el lienzo**: tipografías, colores y formas.
+- `assets/levi-card.jpg` — la genera `tools/levi-card.py` desde
+  `assets/levi-mascota.png`.
+- `assets/rioku-chibi-card.jpg` — la genera `tools/rioku-card.py` desde
+  `assets/rioku-chibi.png`.
 
 ```bash
-python3 -m pip install fonttools cairosvg pillow   # la primera vez
-npm run docs:pastel                                # o: python3 tools/build_pastel.py
+python3 -m pip install numpy pillow   # la primera vez
+python3 tools/levi-card.py
+python3 tools/rioku-card.py
 ```
 
-El nombre y el kanji que salen dibujados están escritos dentro de
-`tools/build_pastel.py` (busca `Shin-MD` y `反魂`): cámbialos ahí y vuelve a
-generar, o **borra las líneas `<img …>` del README** y quédate con texto. Las
-dos cosas son válidas.
+El nombre y el kanji del encabezado (`docs/assets/levi-anim.svg`) se editan
+directamente en ese SVG, o **borra las líneas `<img …>` del README** y quédate
+con texto. Las dos cosas son válidas.
 
 Si no quieres dibujos, no pasa nada: el README funciona sin ellos. Pero **los
 comandos de instalación tienen que estar en texto**, no dentro de una imagen.
@@ -328,9 +328,8 @@ node scripts/firma-instalador.mjs
 # 3. la suite en verde (con la huella ya recalculada)
 npm test
 
-# 4. regenerar la web y las imágenes con los números reales
+# 4. regenerar la web con los números reales
 npm run docs:web
-npm run docs:pastel
 
 # 5. commit, etiqueta y push
 git add -A

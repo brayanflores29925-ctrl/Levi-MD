@@ -3,16 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { getCommandBadges } from "../../src/lib/formatter.js";
 import { quickReply, singleSelect } from "../../src/commands/interactive.js";
 import { enviar } from "#motor/enviar";
 import { getChannelContext } from "../../src/lib/contextBuilder.js";
-import { pickBanner } from "#lib/theme";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+import { getRandomBanner } from "#lib/menu-shared";
 
 export const CAT_LABELS = {
   info: "INFORMACIÓN",
@@ -79,36 +74,8 @@ export const CAT_ORDER = [
   "economy", "gacha", "games", "fun", "anime", "profile", "socket", "nsfw", "owner", "otros",
 ];
 
-const bannerMemCache = new Map();
-function readBannerCached(filePath) {
-  const hit = bannerMemCache.get(filePath);
-  if (hit) return hit;
-  const buf = fs.readFileSync(filePath);
-  bannerMemCache.set(filePath, buf);
-  if (bannerMemCache.size > 4) bannerMemCache.delete(bannerMemCache.keys().next().value);
-  return buf;
-}
-
 function getBannerBuffer() {
-  try {
-    const porHora = pickBanner();
-    if (porHora) return readBannerCached(porHora);
-  } catch {}
-
-  const candidates = [
-    process.env.MENU_IMAGE,
-    path.resolve(__dirname, "../../assets/imagenes/levi-menu-1.jpg"),
-    path.resolve(__dirname, "../../assets/imagenes/levi-menu-2.jpg"),
-    path.resolve(__dirname, "../../assets/imagenes/levi-banner.png"),
-    path.resolve(__dirname, "../../assets/banner-default.png"),
-  ].filter(Boolean);
-
-  for (const p of candidates) {
-    try {
-      if (typeof p === "string" && fs.existsSync(p)) return readBannerCached(p);
-    } catch {}
-  }
-  return null;
+  return getRandomBanner();
 }
 
 function unwrapRawMessage(content) {

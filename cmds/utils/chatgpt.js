@@ -59,7 +59,7 @@ export default {
   description: 'Chatear con la IA con memoria conversacional y formato Meta AI.',
   run: async ({ msg, sock, usedPrefix, text }) => {
     const key = global.geminiKey || process.env.GEMINI_KEY;
-    const model = global.geminiModel || 'gemini-1.5-flash';
+    const model = global.geminiModel || process.env.GEMINI_MODEL || 'gemini-1.5-flash';
     const chatId = msg.chat;
 
     const comando = (text || '').trim().toLowerCase();

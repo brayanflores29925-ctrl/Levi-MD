@@ -103,7 +103,6 @@ const SCRIPTS = {
   "format:check": "Comprobar el formato sin escribir nada.",
   typecheck: "TypeScript leyendo el JS con los JSDoc (sin convertirlo).",
   "docs:web": "Regenera la página de comandos y los números de la documentación.",
-  "docs:pastel": "Regenera las imágenes del README.",
   mapa: "Regenera este mapa.",
   postinstall: "Aplica los parches al conector de WhatsApp. Se ejecuta al instalar.",
   firma: "Reescribe SHA256SUMS y apunta el arranque a la versión nueva.",

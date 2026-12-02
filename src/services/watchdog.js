@@ -40,9 +40,16 @@ export function createWatchdog(engine, opts = {}) {
   const STRIKE_COOLDOWN_MS = 120000;
 
   function wsReady(sock) {
-    // Baileys: sock.ws.ready (booleano) o readyState (1 = OPEN)
+    // Baileys 7 expone el WebSocketClient como `ws` con getters isOpen /
+    // isClosed; las versiones anteriores (y los dobles de prueba) usan
+    // `ready` o `readyState`. Sin aceptar `isOpen`, el watchdog creía que
+    // nunca había conexión abierta y no reconectaba nunca.
     if (!sock || !sock.ws) return false;
-    return sock.ws.ready === true || sock.ws.readyState === WS_OPEN;
+    return (
+      sock.ws.isOpen === true ||
+      sock.ws.ready === true ||
+      sock.ws.readyState === WS_OPEN
+    );
   }
 
   /** Señal de vida (open / messages.upsert). */
