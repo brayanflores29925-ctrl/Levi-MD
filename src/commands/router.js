@@ -20,6 +20,7 @@ import checkPermissions from "#permissions";
 import { parseButtonResponse } from "#interactive";
 import { mismaPersona } from "#lib/lid";
 import db from "../services/ginko-db.js";
+import { consumirLimite } from "./limite-grupo.js";
 
 export const BOT_PREFIXES = process.env.BOT_PREFIX
   ? (process.env.BOT_PREFIX.includes(",") ? process.env.BOT_PREFIX.split(",").map(p => p.trim()) : [process.env.BOT_PREFIX.trim()])
@@ -233,6 +234,20 @@ export function createRouter(engine, opts) {
       if (denied) {
         await sock.sendMessage(ctx.chatId, { text: denied }, { quoted: msg });
         return;
+      }
+
+      // Límite opcional por miembro, solo para comandos autorizados.
+      if (ctx.isGroup && !isOwnerUser && !ctx.fromMe && ctx.senderId) {
+        const chat = db.getChat(ctx.chatId);
+        const max = Number(chat?.commandLimit || 0);
+        const minutos = Number(chat?.commandLimitMinutes || 60);
+        if (max > 0 && !(await isAdmin(sock, ctx.chatId, ctx.senderId))) {
+          const limite = consumirLimite(ctx.chatId, ctx.senderId, max, minutos);
+          if (!limite.permitido) {
+            await sock.sendMessage(ctx.chatId, { text: `🛡️ Alcanzaste el límite de comandos. Intenta de nuevo en ${limite.espera} segundos.` }, { quoted: msg });
+            return;
+          }
+        }
       }
 
       const sendQueue = engine?.getSendQueue?.();
