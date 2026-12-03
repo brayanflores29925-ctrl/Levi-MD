@@ -7,7 +7,7 @@
 import { botJid } from "#serialize";
 import db from '../../src/services/ginko-db.js';
 export default {
-  command: ['welcome', 'bienvenida', 'goodbye', 'despedida', 'alerts', 'alertas', 'nsfw', 'antilink', 'antienlaces', 'antilinks', 'antistatus', 'antiestados', 'rpg', 'economy', 'economia', 'gacha', 'adminonly', 'onlyadmin'],
+  command: ['welcome', 'bienvenida', 'goodbye', 'despedida', 'alerts', 'alertas', 'nsfw', 'antienlaces', 'antilinks', 'antistatus', 'antiestados', 'rpg', 'economy', 'economia', 'gacha', 'adminonly', 'onlyadmin'],
   category: 'group',
   description: 'Configurar opciones del grupo.',
   groupOnly: true,
@@ -18,7 +18,7 @@ export default {
     const botSettings = db.getSettings(botId) || {};
     const botname = botSettings.botname || global.botname || 'Shin-MD';
     const stateArg = args[0]?.toLowerCase();
-    const validStates = ['on', 'off', 'enable', 'disable'];
+    const validStates = ['on', 'off', 'enable', 'disable', '1', '0'];
     const mapTerms = {
       antilinks: 'antilinks',
       antienlaces: 'antilinks',
@@ -79,9 +79,9 @@ export default {
       return sock.reply(msg.chat, `*✩ ${titulo} (✿❛◡❛)*\n\nꕥ Un administrador puede activar o desactivar ${nombreBonito} utilizando:\n\n● _Habilitar ›_ *${usedPrefix + normalizedKey} enable*\n● _Deshabilitar ›_ *${usedPrefix + normalizedKey} disable*\n\n❒ *Estado actual ›* ${estado}\n${types}`, msg);
     }
     if (!validStates.includes(stateArg)) {
-      return msg.reply(`✎ Estado no válido. Usa *on*, *off*, *enable* o *disable*\n\nEjemplo:\n${usedPrefix}${normalizedKey} enable`);
+      return msg.reply(`✎ Estado no válido. Usa *1*, *0*, *on*, *off*, *enable* o *disable*\n\nEjemplo:\n${usedPrefix}${normalizedKey} enable`);
     }
-    const enabled = ['on', 'enable'].includes(stateArg);
+    const enabled = ['on', 'enable', '1'].includes(stateArg);
     const newValue = enabled ? 1 : 0;
     if ((chatData[normalizedKey] === 1 && enabled) || (chatData[normalizedKey] === 0 && !enabled) || (chatData[normalizedKey] === true && enabled) || (chatData[normalizedKey] === false && !enabled)) {
       return msg.reply(`✎ *${titulo}* ya estaba *${enabled ? 'activado' : 'desactivado'}*.`);

@@ -57,6 +57,9 @@ const EXTRAS = {
     ["sales", "TEXT DEFAULT '{}'"], ["intercambios", "TEXT DEFAULT '[]'"],
     ["regalosPendientes", "TEXT DEFAULT '[]'"], ["timeTrade", "INTEGER DEFAULT 0"],
     ["warnLimit", "INTEGER DEFAULT 3"], ["expulsar", "INTEGER DEFAULT 0"],
+    ["antispam", "INTEGER DEFAULT 0"], ["antipalabrotas", "INTEGER DEFAULT 0"],
+    ["welcome2", "INTEGER DEFAULT 0"], ["reglas", "TEXT DEFAULT ''"],
+    ["mutedUsers", "TEXT DEFAULT '[]'"], ["groupSchedule", "TEXT DEFAULT '[]'"],
     // Último tiro de gacha del chat: permite `.claim` sin citar.
     ["ultimoRoll", "TEXT DEFAULT ''"],
   ],

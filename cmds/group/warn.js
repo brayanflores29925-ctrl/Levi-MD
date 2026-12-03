@@ -8,7 +8,7 @@ import db from '../../src/services/ginko-db.js';
 import { state } from '#lib/theme';
 
 export default {
-  command: ['warn'],
+  command: ['advertir', 'warn'],
   category: 'group',
   description: 'Darle una advertencia a un miembro del grupo.',
   groupOnly: true,

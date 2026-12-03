@@ -5,6 +5,7 @@
  * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
  */
 import log from "#logger";
+import { iniciarHorarios } from './group/grupo.js';
 import { botJid, deleteCachedMeta, getCachedMeta, normalizeJid, resolveJidSync, resolveParticipantJid, setCachedMeta } from "#serialize";
 import { aprenderDeGrupo, mismaPersona } from "#lib/lid";
 import chalk from 'chalk';
@@ -24,6 +25,7 @@ function resolveEventParticipant(p, sock) {
 export default async (sock) => {
   if (!sock?.ev || sock._shinEventsBound) return;
   sock._shinEventsBound = true;
+  iniciarHorarios(sock);
 
   sock.ev.on('group-participants.update', async (anu) => {
     try {
@@ -67,7 +69,9 @@ export default async (sock) => {
           pp = null;
         }
 
-        if (anu.action === 'add' && chat?.welcome && isPrimary) {
+        if (anu.action === 'add' && chat?.welcome2 && isPrimary) {
+          await sock.sendMessage(anu.id, { text: `¡Bienvenido @${phone} a *${metadata?.subject || 'el grupo'}*!`, mentions: [jid] });
+        } else if (anu.action === 'add' && chat?.welcome && isPrimary) {
           if (!metadata) continue;
           let caption;
           if (chat.sWelcome && chat.sWelcome.trim() !== '') {
