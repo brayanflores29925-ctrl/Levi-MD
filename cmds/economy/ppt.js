@@ -31,7 +31,20 @@ export default {
     const options = ['piedra', 'papel', 'tijera'];
     const userChoice = args[0]?.trim().toLowerCase();
     if (!options.includes(userChoice)) {
-      return msg.reply(`《✧》 Usa el comando así:\n› *${usedPrefix + command} piedra*, *papel* o *tijera*`);
+      try {
+        await sock.sendMessage(chatId, {
+          text: `✊✋✌️ *PIEDRA, PAPEL O TIJERA*\n\nElegí tu jugada abajo 👇`,
+          buttons: [
+            { buttonId: `${usedPrefix}ppt piedra`, buttonText: { displayText: '✊ Piedra' }, type: 1 },
+            { buttonId: `${usedPrefix}ppt papel`, buttonText: { displayText: '✋ Papel' }, type: 1 },
+            { buttonId: `${usedPrefix}ppt tijera`, buttonText: { displayText: '✌️ Tijera' }, type: 1 },
+          ],
+          headerType: 1,
+        }, { quoted: msg });
+        return;
+      } catch (e) {
+        return msg.reply(`《✧》 Usa el comando así:\n› *${usedPrefix + command} piedra*, *papel* o *tijera*`);
+      }
     }
     const botChoice = pickRandom(options);
     const result = determineWinner(userChoice, botChoice);
