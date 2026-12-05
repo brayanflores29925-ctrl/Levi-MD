@@ -145,7 +145,7 @@ export default {
           if (esVideo) {
             // Para video seguimos usando el método anterior, pero con archivo temporal para no corromper
             const os = await import('os');
-            const tmpDir = fs.mkdtempSync(path.join("/home/container/downloads", 'shin-vid-'));
+            const tmpDir = fs.mkdtempSync(path.join((await import('os')).tmpdir(), 'shin-vid-'));
             const outTemplate = path.join(tmpDir, 'video.%(ext)s');
             const maxBuf = MAX_MB_VIDEO * MB;
             try {
