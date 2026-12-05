@@ -33,28 +33,24 @@ export default {
     if (!options.includes(userChoice)) {
       try {
         await sock.sendMessage(chatId, {
-          viewOnceMessage: {
-            message: {
-              interactiveMessage: {
-                body: { text: `✊✋✌️ *PIEDRA, PAPEL O TIJERA*
+          interactiveMessage: {
+            body: { text: `✊✋✌️ *PIEDRA, PAPEL O TIJERA*
 
 Elegí tu jugada abajo 👇` },
-                footer: { text: `${botname}` },
-                header: { title: `✊✋✌️ PPT`, subtitle: `Elige tu jugada`, hasMediaAttachment: false },
-                nativeFlowMessage: {
-                  buttons: [
-                    { name: "quick_reply", buttonParamsJson: JSON.stringify({ display_text: "✊ Piedra", id: `${usedPrefix}ppt piedra` }) },
-                    { name: "quick_reply", buttonParamsJson: JSON.stringify({ display_text: "✋ Papel", id: `${usedPrefix}ppt papel` }) },
-                    { name: "quick_reply", buttonParamsJson: JSON.stringify({ display_text: "✌️ Tijera", id: `${usedPrefix}ppt tijera` }) },
-                  ],
-                },
-              },
+            footer: { text: `${botname}` },
+            nativeFlowMessage: {
+              buttons: [
+                { name: "quick_reply", buttonParamsJson: JSON.stringify({ display_text: "✊ Piedra", id: `${usedPrefix}ppt piedra` }) },
+                { name: "quick_reply", buttonParamsJson: JSON.stringify({ display_text: "✋ Papel", id: `${usedPrefix}ppt papel` }) },
+                { name: "quick_reply", buttonParamsJson: JSON.stringify({ display_text: "✌️ Tijera", id: `${usedPrefix}ppt tijera` }) },
+              ],
+              paramsJson: "{}",
             },
           },
         }, { quoted: msg });
         return;
       } catch (e) {
-        console.log("ppt botones fallaron:", e?.message);
+        console.log("ppt botones fallaron:", e?.message, e?.stack);
         return msg.reply(`《✧》 Usa el comando así:
 › *${usedPrefix + command} piedra*, *papel* o *tijera*`);
       }
