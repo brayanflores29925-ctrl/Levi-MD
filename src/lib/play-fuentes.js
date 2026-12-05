@@ -328,7 +328,7 @@ export async function descargarVideoApis(videoUrl) {
     const fs = await import("node:fs");
     const os = await import("node:os");
     const path = await import("node:path");
-    const tmp = path.join(os.tmpdir(), `levi-${Date.now()}.mp4`);
+    const tmp = path.join(process.cwd(), 'tmp', `levi-${Date.now()}.mp4`);
     await ytdlp(videoUrl, {
       format: "mp4[height<=720]/best[ext=mp4]/best",
       output: tmp,
