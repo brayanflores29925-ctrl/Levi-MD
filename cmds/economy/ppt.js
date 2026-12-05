@@ -6,6 +6,7 @@
  */
 import { botJid } from "#serialize";
 import { randomInt, pickRandom } from "#lib/random";
+import { sendNativeQuickReply } from "#lib/native-reply";
 import db from '../../src/services/ginko-db.js';
 import { tiempoLargo as msToTime } from "#lib/tiempo";
 export default {
@@ -32,25 +33,25 @@ export default {
     const userChoice = args[0]?.trim().toLowerCase();
     if (!options.includes(userChoice)) {
       try {
-        await sock.sendMessage(chatId, {
-          interactiveMessage: {
-            body: { text: `✊✋✌️ *PIEDRA, PAPEL O TIJERA*
+        const r = await sendNativeQuickReply({
+          sock,
+          jid: chatId,
+          body: `✊✋✌️ *PIEDRA, PAPEL O TIJERA*
 
-Elegí tu jugada abajo 👇` },
-            footer: { text: `${botname}` },
-            nativeFlowMessage: {
-              buttons: [
-                { name: "quick_reply", buttonParamsJson: JSON.stringify({ display_text: "✊ Piedra", id: `${usedPrefix}ppt piedra` }) },
-                { name: "quick_reply", buttonParamsJson: JSON.stringify({ display_text: "✋ Papel", id: `${usedPrefix}ppt papel` }) },
-                { name: "quick_reply", buttonParamsJson: JSON.stringify({ display_text: "✌️ Tijera", id: `${usedPrefix}ppt tijera` }) },
-              ],
-              paramsJson: "{}",
-            },
-          },
-        }, { quoted: msg });
-        return;
+Elegí tu jugada abajo 👇`,
+          footer: `${botname}`,
+          title: `✊✋✌️ PPT`,
+          quoted: msg,
+          buttons: [
+            { text: '✊ Piedra', id: `${usedPrefix}ppt piedra` },
+            { text: '✋ Papel', id: `${usedPrefix}ppt papel` },
+            { text: '✌️ Tijera', id: `${usedPrefix}ppt tijera` },
+          ],
+        });
+        if (r?.sent) return;
+        throw new Error('native no enviado');
       } catch (e) {
-        console.log("ppt botones fallaron:", e?.message, e?.stack);
+        console.log("ppt botones fallaron:", e?.message);
         return msg.reply(`《✧》 Usa el comando así:
 › *${usedPrefix + command} piedra*, *papel* o *tijera*`);
       }
