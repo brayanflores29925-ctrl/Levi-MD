@@ -33,17 +33,30 @@ export default {
     if (!options.includes(userChoice)) {
       try {
         await sock.sendMessage(chatId, {
-          text: `✊✋✌️ *PIEDRA, PAPEL O TIJERA*\n\nElegí tu jugada abajo 👇`,
-          buttons: [
-            { buttonId: `${usedPrefix}ppt piedra`, buttonText: { displayText: '✊ Piedra' }, type: 1 },
-            { buttonId: `${usedPrefix}ppt papel`, buttonText: { displayText: '✋ Papel' }, type: 1 },
-            { buttonId: `${usedPrefix}ppt tijera`, buttonText: { displayText: '✌️ Tijera' }, type: 1 },
-          ],
-          headerType: 1,
+          viewOnceMessage: {
+            message: {
+              interactiveMessage: {
+                body: { text: `✊✋✌️ *PIEDRA, PAPEL O TIJERA*
+
+Elegí tu jugada abajo 👇` },
+                footer: { text: `${botname}` },
+                header: { title: `✊✋✌️ PPT`, subtitle: `Elige tu jugada`, hasMediaAttachment: false },
+                nativeFlowMessage: {
+                  buttons: [
+                    { name: "quick_reply", buttonParamsJson: JSON.stringify({ display_text: "✊ Piedra", id: `${usedPrefix}ppt piedra` }) },
+                    { name: "quick_reply", buttonParamsJson: JSON.stringify({ display_text: "✋ Papel", id: `${usedPrefix}ppt papel` }) },
+                    { name: "quick_reply", buttonParamsJson: JSON.stringify({ display_text: "✌️ Tijera", id: `${usedPrefix}ppt tijera` }) },
+                  ],
+                },
+              },
+            },
+          },
         }, { quoted: msg });
         return;
       } catch (e) {
-        return msg.reply(`《✧》 Usa el comando así:\n› *${usedPrefix + command} piedra*, *papel* o *tijera*`);
+        console.log("ppt botones fallaron:", e?.message);
+        return msg.reply(`《✧》 Usa el comando así:
+› *${usedPrefix + command} piedra*, *papel* o *tijera*`);
       }
     }
     const botChoice = pickRandom(options);
