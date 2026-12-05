@@ -101,7 +101,7 @@ export default {
         ext = 'mp4'
         etiquetaModo = 'VIDEO 480p'
         argsDesc = [
-          '-f', 'bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best',
+          '-f', 'bv[height<=480]+ba/b',
           '--merge-output-format', 'mp4', ...ARGS_VELOCIDAD
         ]
       } else {
@@ -112,17 +112,17 @@ export default {
           etiquetaModo = 'MP3 320k'
           bitrate = 320
           modoTag = 'mp3'
-          argsDesc = ['-f', 'bestaudio/best', '-x', '--audio-format', 'mp3', '--audio-quality', '0', ...ARGS_VELOCIDAD]
+          argsDesc = ['-f', 'ba/b', '-x', '--audio-format', 'mp3', '--audio-quality', '0', ...ARGS_VELOCIDAD]
         } else if (esFast) {
           etiquetaModo = 'MP3 96k LIGERO ⚡'
           bitrate = 96
           modoTag = 'fast'
-          argsDesc = ['-f', 'bestaudio/best', '-x', '--audio-format', 'mp3', '--audio-quality', '9', ...ARGS_VELOCIDAD]
+          argsDesc = ['-f', 'ba/b', '-x', '--audio-format', 'mp3', '--audio-quality', '9', ...ARGS_VELOCIDAD]
         } else {
           etiquetaModo = 'MP3 128k'
           bitrate = 128
           modoTag = 'normal'
-          argsDesc = ['-f', 'bestaudio/best', '-x', '--audio-format', 'mp3', '--audio-quality', '2', ...ARGS_VELOCIDAD]
+          argsDesc = ['-f', 'ba/b', '-x', '--audio-format', 'mp3', '--audio-quality', '2', ...ARGS_VELOCIDAD]
         }
       }
 
@@ -154,7 +154,7 @@ export default {
                 await exec(YTDLP, argsVid, { timeout: 12 * 60 * 1000, windowsHide: true, cwd: tmpDir });
               } catch (e) {
                 // Fallback video
-                await exec(YTDLP, ['-f', 'best', ...ARGS_VELOCIDAD, '-o', outTemplate, '--', url], { timeout: 12 * 60 * 1000, windowsHide: true });
+                await exec(YTDLP, ['-f', 'bv[height<=480]+ba/b', ...ARGS_VELOCIDAD, '-o', outTemplate, '--', url], { timeout: 12 * 60 * 1000, windowsHide: true });
               }
               const files = fs.readdirSync(tmpDir).filter(f => f.endsWith('.mp4') || f.endsWith('.mkv') || f.endsWith('.webm'));
               if (files.length === 0) throw new Error('No se pudo descargar el video');

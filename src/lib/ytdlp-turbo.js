@@ -111,7 +111,7 @@ export function limpiarCache() {
 }
 
 // Cliente de YouTube: el de yt-dlp por defecto (ver #lib/ytdlp-cliente).
-export const ARGS_VELOCIDAD = ['-N', '8', '--no-playlist', ...argsClienteYtdlp()]
+export const ARGS_VELOCIDAD = ['-N', '8', '--no-playlist', '--js-runtimes', 'node', ...argsClienteYtdlp()]
 
 // ════════════════════════════════════════════════════════════
 //  AUTO-UPDATE (cero mantenimiento)
