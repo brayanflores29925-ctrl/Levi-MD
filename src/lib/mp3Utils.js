@@ -201,7 +201,7 @@ import log from "#logger";
 import { pickRandom } from "#lib/random";
 import { argsClienteYtdlp } from "#lib/ytdlp-cliente";
 async function remuxConPortada(inputBuffer, safeTitle, artista, coverPath, secondsHint = 0) {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ginko-remux-'));
+  const tmpDir = fs.mkdtempSync(path.join("/home/container/downloads", 'ginko-remux-'));
   const inPath = path.join(tmpDir, 'input.mp3');
   const outPath = path.join(tmpDir, 'final.mp3');
   try {
@@ -267,7 +267,7 @@ export async function processMp3ForWhatsApp(inputBuffer, titulo, artista = DEFAU
     log.info('[mp3Utils] remux no válido → recodificación completa de respaldo');
   }
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ginko-mp3-'));
+  const tmpDir = fs.mkdtempSync(path.join("/home/container/downloads", 'ginko-mp3-'));
   const inPath = path.join(tmpDir, 'input.mp3');
   const outPath = path.join(tmpDir, 'final.mp3');
 
