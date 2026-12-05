@@ -6,9 +6,51 @@
  */
 import { botJid } from "#serialize";
 import { randomInt, pickRandom } from "#lib/random";
+import { getSelectedResponse } from "#lib/interactive-response";
 import { sendNativeQuickReply } from "#lib/native-reply";
 import db from '../../src/services/ginko-db.js';
 import { tiempoLargo as msToTime } from "#lib/tiempo";
+
+// -- Listener igual que play --
+function registrarListenerPpt(sock) {
+  if (sock._pptListener) return;
+  sock._pptListener = true;
+  sock.ev.on("messages.upsert", async ({ messages, type }) => {
+    if (type !== "notify") return;
+    for (const m of messages || []) {
+      if (!m?.message || m.key.fromMe) continue;
+      try {
+        const sel = getSelectedResponse(m);
+        const id = String(sel?.id || "");
+        if (id.includes("ppt")) {
+          const mov = id.includes("piedra") ? "piedra" : id.includes("papel") ? "papel" : id.includes("tijera") ? "tijera" : null;
+          if (mov) await jugarPpt(sock, m.key.remoteJid, mov, m);
+          continue;
+        }
+        const txt = String(m.message?.conversation || m.message?.extendedTextMessage?.text || "").trim().toLowerCase();
+        if (["✊ piedra", "piedra", "✋ papel", "papel", "✌️ tijera", "tijera"].includes(txt)) {
+          const ultimo = sock._pptUltimo?.get(m.key.remoteJid);
+          if (ultimo && Date.now() - ultimo < 60000) {
+            const mov = txt.includes("piedra") ? "piedra" : txt.includes("papel") ? "papel" : "tijera";
+            await jugarPpt(sock, m.key.remoteJid, mov, m);
+          }
+        }
+      } catch {}
+    }
+  });
+}
+async function jugarPpt(sock, chatId, eleccion, m) {
+  const opciones = ["piedra", "papel", "tijera"];
+  const bot = opciones[Math.floor(Math.random() * 3)];
+  const emojis = { piedra: "✊", papel: "✋", tijera: "✌️" };
+  let res = "";
+  if (eleccion === bot) res = "¡Empate! 🤝";
+  else if ((eleccion === "piedra" && bot === "tijera") || (eleccion === "papel" && bot === "piedra") || (eleccion === "tijera" && bot === "papel")) res = "¡Ganaste! 🎉";
+  else res = "Perdiste 😢";
+  const texto = `✊✋✌️ *PIEDRA, PAPEL O TIJERA*\n\n> Tú › *${emojis[eleccion]} ${eleccion}*\n> Bot › *${emojis[bot]} ${bot}*\n\n*${res}*`;
+  try { await sock.sendMessage(chatId, { text: texto }, { quoted: m }); } catch {}
+}
+
 export default {
   command: ['ppt'],
   category: 'economy',
