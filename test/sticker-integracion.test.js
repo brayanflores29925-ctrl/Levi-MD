@@ -104,3 +104,16 @@ test("el contexto exterior sobrevive al desenvolverse", () => {
   const leido = proto.Message.decode(proto.Message.encode(mensaje).finish());
   assert.deepEqual(Buffer.from(leido.messageContextInfo.messageSecret), Buffer.alloc(32, 4));
 });
+
+
+test("el envío funciona con el contrato real del comando: msg.chat, sin msg.chatId", async () => {
+  instalar(proto);
+  const c = contexto();
+  c.msg.chat = c.msg.chatId;
+  delete c.msg.chatId;
+  await enviar({ ...c, sticker: { buffer: Buffer.from("WEBP"), animado: true }, preparado: { buffer: Buffer.from("OggS"), segundos: 3 }, sonido: { nombre: "video" } }, {
+    prepararMedio: async (contenido) => contenido.audio ? { audioMessage: { ...audio } } : { stickerMessage: { ...sticker } },
+  });
+  assert.equal(c.relays[0][0], c.msg.chat);
+  assert.ok(esStickerConSonido(proto.Message.encode(c.relays[0][1]).finish()));
+});

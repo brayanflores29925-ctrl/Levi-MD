@@ -189,14 +189,13 @@ test("la marca no se cuela en el protobuf de salida", () => {
 
 // ─── cuando algo va mal, el bot sigue funcionando ───────────────────
 
-test("si la marca trae basura, se manda el sticker normal en vez de romper", () => {
+test("si la marca trae basura, se informa el error en vez de mandar un sticker mudo", () => {
   const proto = fakeProto();
   instalar(proto);
   // Caso realista: alguien llama a prepararEnvio pero el mensaje final no
   // lleva stickerMessage (una edición, un reenvío…).
   const roto = { [MARCA]: { audio: audioFalso() } };
-  const bytes = proto.Message.encode(roto).finish();
-  assert.ok(bytes instanceof Uint8Array, "no debe lanzar");
+  assert.throws(() => proto.Message.encode(roto).finish());
   desinstalar();
 });
 

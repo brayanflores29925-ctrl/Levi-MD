@@ -296,9 +296,8 @@ export function instalar(proto) {
       return w;
     } catch (e) {
       if (process.env.LEVI_DEBUG_STICKER) console.error('[DEBUG encode]', e);
-      // Ante la duda, se manda como sticker normal (sin sonido) antes que
-      // romper el envío entero.
-      return originales.encode.call(this, mensaje, writer);
+      // Nunca enviar silenciosamente un sticker mudo si falla el empaquetado.
+      throw e;
     }
   };
 

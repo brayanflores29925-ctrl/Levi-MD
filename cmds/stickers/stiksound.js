@@ -89,7 +89,7 @@ async function listar({ msg, consulta, prefijo = '.', comando = 'sks' }) {
 
   // Se guarda para que la persona elija con «.sks 2» sin volver a buscar.
   // Caduca sola en 10 minutos (ver sesiones.js): no se acumula.
-  await abrirSesion(bd, msg.senderId, JUEGO, { resultados: lista });
+  await abrirSesion(bd, (msg.senderId || msg.sender), JUEGO, { resultados: lista });
 
   const lineas = lista.map((r, i) => `│ ${i + 1}. ${r.nombre}`).join('\n');
   await msg.react('✅');
@@ -111,12 +111,12 @@ async function ponerSonido({ msg, sock, consulta }) {
   }
 
   await msg.react('🔎');
-  const sonido = await resolverSonido(consulta, msg.senderId);
+  const sonido = await resolverSonido(consulta, msg.senderId || msg.sender);
   return await bajarYEnviar({ msg, sock, sticker, sonido });
 }
 
 async function usarResultado({ msg, sock, indice }) {
-  const sesion = await leerSesion(bd, msg.senderId, JUEGO);
+  const sesion = await leerSesion(bd, (msg.senderId || msg.sender), JUEGO);
   if (!sesion?.resultados?.length) {
     return msg.reply(state('usage', { usage: '.sks buscar <algo>', example: '.sks buscar vine boom' }));
   }
@@ -131,7 +131,7 @@ async function usarResultado({ msg, sock, indice }) {
   const sticker = await conseguirSticker(msg);
   if (!sticker) return msg.reply(state('needQuote', { action: 'convertir en sticker con sonido' }));
 
-  await cerrarSesion(bd, msg.senderId, JUEGO);
+  await cerrarSesion(bd, (msg.senderId || msg.sender), JUEGO);
   return await bajarYEnviar({ msg, sock, sticker, sonido: elegido });
 }
 
@@ -179,6 +179,8 @@ async function bajarYEnviar({ msg, sock, sticker, sonido }) {
 export async function enviar({ msg, sock, sticker, preparado, sonido }, {
   prepararMedio = prepareWAMessageMedia, generarMensaje = generateWAMessageFromContent,
 } = {}) {
+  if (!estaInstalado()) throw new Error('El módulo de stickers con sonido no está activo; reinicia el bot.');
+  if (!(msg.chatId || msg.chat)) throw new Error('No se pudo identificar el chat de destino.');
   // ── 1. Subir el audio ─────────────────────────────────────────────
   // El mensaje no lleva los bytes: lleva la referencia a un medio que ya
   // tiene que estar en los servidores de WhatsApp.
@@ -191,7 +193,7 @@ export async function enviar({ msg, sock, sticker, preparado, sonido }, {
   } catch (e) {
     await msg.react('⚠️');
     // Se manda el sticker mudo antes que dejar a la persona sin nada.
-    await sock.sendMessage(msg.chatId, { sticker: sticker.buffer }, { quoted: msg.full });
+    await sock.sendMessage((msg.chatId || msg.chat), { sticker: sticker.buffer }, { quoted: msg.full });
     return msg.reply(state('error', {
       detail: `no pude subir el audio (${e?.message || e}); te mando el sticker sin sonido`,
     }));
@@ -212,13 +214,13 @@ export async function enviar({ msg, sock, sticker, preparado, sonido }, {
   }
   stickerSubido.stickerMessage.isAnimated = sticker.animado;
   const mensaje = await generarMensaje(
-    msg.chatId,
+    (msg.chatId || msg.chat),
     stickerSubido,
     { userJid: sock.user?.id, quoted: msg.full },
   );
 
   mensaje.message = prepararEnvio(mensaje.message, audioBytes, { emoji: '🔊' });
-  const enviado = await enviarProtocolo(sock, msg.chatId, mensaje.message, { messageId: mensaje.key.id });
+  const enviado = await enviarProtocolo(sock, (msg.chatId || msg.chat), mensaje.message, { messageId: mensaje.key.id });
   if (!enviado) throw new Error('no se pudo enviar el sticker con sonido');
 
   await msg.react('✅');
@@ -271,7 +273,7 @@ export async function sacarSonido({ msg, sock }, { descargarMedio = downloadCont
   }
   if (!bytes) throw new Error('WhatsApp devolvió un audio vacío');
   await sock.sendMessage(
-    msg.chatId,
+    (msg.chatId || msg.chat),
     { audio: Buffer.concat(trozos), mimetype: MIMETYPE_AUDIO, ptt: true },
     { quoted: msg.full },
   );
