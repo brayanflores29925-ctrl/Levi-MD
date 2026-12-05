@@ -92,8 +92,8 @@ export default {
       pie: `${i + 1} de ${videos.length}`,
       imagen: imagenes[i],
       botones: [
-        { texto: '🎬 Video', id: `${usedPrefix}ytdlp ${v.url} video` },
-        { texto: '🎵 Audio', id: `${usedPrefix}ytdlp ${v.url} audio` },
+        { texto: '🎬 Video', id: `${usedPrefix}ytmp4 ${v.url}` },
+        { texto: '🎵 Audio', id: `${usedPrefix}ytmp3 ${v.url}` },
         { texto: '▶️ Ver en YouTube', url: v.url },
       ],
     }))
