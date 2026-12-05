@@ -20,6 +20,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import axios from "axios";
+import ytdlp from "youtube-dl-exec";
 import { getAudioUrl } from "#downloader";
 import { searchYouTube, getVideoInfoById } from "#lib/youtubeSearch";
 import { fastFetch, globalFetchCache, isYtdlpAvailable, resolveYtdlpBinary } from "#lib/fastFetch";
@@ -322,70 +323,18 @@ export function precalentarAudio(job) {
 // ── Video por APIs externas ──────────────────────────────────
 export async function descargarVideoApis(videoUrl) {
   const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
-  // 0. APIs nuevas vivas - prueban varias y agarran cualquier campo de URL
-  const apisNuevas = [
-    `https://api.vreden.my.id/api/ytmp4?url=${encodeURIComponent(videoUrl)}`,
-    `https://api.delirius.xyz/download/ytmp4?url=${encodeURIComponent(videoUrl)}`,
-    `https://api.siputzx.my.id/api/d/ytmp4?url=${encodeURIComponent(videoUrl)}`,
-  ];
-  const sacarUrl = (d) => {
-    if (!d) return null;
-    const c = [d?.result?.download?.url, d?.result?.download_url, d?.result?.url, d?.result?.download, d?.data?.download?.url, d?.data?.url, d?.data?.download, d?.download?.url, d?.download, d?.url, d?.link];
-    for (const u of c) if (typeof u === 'string' && /^https?:\/\//i.test(u)) return u;
-    // buscar recursivo
-    const buscar = (o) => {
-      if (!o) return null;
-      if (typeof o === 'string' && /^https?:\/\/.*\.mp4/i.test(o)) return o;
-      if (typeof o === 'object') for (const v of Object.values(o)) { const r = buscar(v); if (r) return r; }
-      return null;
-    };
-    return buscar(d);
-  };
-  for (const apiUrl of apisNuevas) {
-    try {
-      const res = await axios.get(apiUrl, { timeout: 15000, headers: { "User-Agent": UA } });
-      const dl = sacarUrl(res.data);
-      if (dl) {
-        const vRes = await fastFetch(dl, { timeout: 90000 });
-        if (vRes.ok) {
-          const buffer = Buffer.from(await vRes.arrayBuffer());
-          if (buffer.length > 50 * 1024) return { buffer, calidad: "720p" };
-        }
-      }
-    } catch {}
-  }
-  // 1. Izuka ytmp4
+  // 0. yt-dlp directo por Node - no depende de API de terceros
   try {
-    const res = await axios.get(`https://my.izuka-api.xyz/api/downloader/ytmp4?url=${encodeURIComponent(videoUrl)}`, {
-      timeout: 12000,
-      headers: { "User-Agent": UA },
+    const out = await ytdlp(videoUrl, {
+      format: "mp4[height<=720]/best[ext=mp4]/best",
+      output: "-",
+      quiet: true,
+      noWarnings: true,
+      addHeader: [`User-Agent:${UA}`],
     });
-    const dl = res.data?.result?.download_url || res.data?.result?.url || res.data?.data?.download;
-    if (dl && /^https?:\/\//i.test(dl)) {
-      const vRes = await fastFetch(dl, { timeout: 60000 });
-      if (vRes.ok) {
-        const buffer = Buffer.from(await vRes.arrayBuffer());
-        if (buffer.length > 50 * 1024) return { buffer, calidad: "720p" };
-      }
-    }
-  } catch {}
-
-  // 2. Nexray ytmp4
-  try {
-    const res = await axios.get(`https://api.nexray.eu.cc/downloader/ytmp4?url=${encodeURIComponent(videoUrl)}`, {
-      timeout: 12000,
-      headers: { "User-Agent": UA },
-    });
-    const dl = res.data?.result?.url || res.data?.result?.download_url;
-    if (dl && /^https?:\/\//i.test(dl)) {
-      const vRes = await fastFetch(dl, { timeout: 60000 });
-      if (vRes.ok) {
-        const buffer = Buffer.from(await vRes.arrayBuffer());
-        if (buffer.length > 50 * 1024) return { buffer, calidad: "360p" };
-      }
-    }
-  } catch {}
-
+    const buffer = Buffer.isBuffer(out) ? out : Buffer.from(out);
+    if (buffer.length > 50 * 1024) return { buffer, calidad: "720p" };
+  } catch (e) { console.log("[play] ytdlp-exec fallo:", e?.message); }
   throw new Error("No se pudo obtener el video");
 }
 

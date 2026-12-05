@@ -90,7 +90,8 @@
     "readline-sync": "^1.4.10",
     "sharp": "^0.35.4",
     "syntax-error": "^1.4.0",
-    "ws": "^8.23.1"
+    "ws": "^8.23.1",
+    "youtube-dl-exec": "^3.1.20"
   },
   "overrides": {
     "libsignal": "npm:libsignal@6.0.0",
