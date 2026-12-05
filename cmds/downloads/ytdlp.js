@@ -28,7 +28,7 @@ import log from "#logger";
 //    2) En el VPS: pip install -U --pre "yt-dlp[default]"  ·  apt install ffmpeg
 //
 //  USO:
-//    .ytdlp <enlace>          → video (≤720p)
+//    .ytdlp <enlace>          → video (≤480p)
 //    .ytdlp <enlace> audio    → canción m4a nativo (⚡ sin conversión)
 //    .ytdlp <enlace> mp3      → mp3 320k (usa ffmpeg)
 //    .ytdlp <enlace> fast     → m4a ~96k, máxima velocidad
@@ -60,7 +60,7 @@ export default {
       return msg.reply(
         `《✧》 *yt-dlp turbo* — motor local, sin APIs públicas.\n\n` +
         `Uso:\n` +
-        `*${usedPrefix}ytdlp* <enlace>          → video (≤720p)\n` +
+        `*${usedPrefix}ytdlp* <enlace>          → video (≤480p)\n` +
         `*${usedPrefix}ytdlp* <enlace> audio    → canción MP3 con portada personalizada ⚡\n` +
         `*${usedPrefix}ytdlp* <enlace> mp3      → mp3 320k con portada\n` +
         `*${usedPrefix}ytdlp* <enlace> fast     → mp3 96k ligero, máxima velocidad\n\n` +
@@ -99,9 +99,9 @@ export default {
       if (!esAudio && !esMp3 && !esFast) {
         esVideo = true
         ext = 'mp4'
-        etiquetaModo = 'VIDEO 720p'
+        etiquetaModo = 'VIDEO 480p'
         argsDesc = [
-          '-f', 'bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best',
+          '-f', 'bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best',
           '--merge-output-format', 'mp4', ...ARGS_VELOCIDAD
         ]
       } else {
