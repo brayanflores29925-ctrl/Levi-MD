@@ -20,12 +20,29 @@ export default {
     }
     const query = args.join(' ').trim()
     try {
-      const aptoide = await import('aptoide-scraper')
-      const searchA = await aptoide.search(query)
+      
+      // API directa de Aptoide, sin aptoide-scraper (ese paquete está roto por file_size_url)
+      const searchRes = await fetch(`https://ws75.aptoide.com/api/7/apps/search?query=${encodeURIComponent(query)}&limit=1`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+      const searchJson = await searchRes.json();
+      const app = searchJson?.datalist?.list?.[0];
+      if (!app) return msg.reply('《✧》 No se encontraron resultados.');
+      const searchA = [{ id: app.package }];
+      const apkInfo = {
+        name: app.name,
+        package: app.package,
+        size: app.file?.filesize ? (app.file.filesize / 1024 / 1024).toFixed(1) + ' MB' : 'Desconocido',
+        icon: app.icon,
+        dllink: app.file?.path,
+        lastup: app.updated || app.file?.updated || 'Desconocido',
+      };
+      // Compat: el codigo de abajo espera searchA y apkInfo
+      const _dummy = null;
+
+      // search ya hecho arriba con fetch
       if (!searchA || searchA.length === 0) {
         return msg.reply('《✧》 No se encontraron resultados.')
       }
-      const apkInfo = await aptoide.download(searchA[0].id)
+      // apkInfo ya hecho arriba con fetch
       if (!apkInfo) {
         return msg.reply('《✧》 No se pudo obtener la información de la aplicación.')
       }
