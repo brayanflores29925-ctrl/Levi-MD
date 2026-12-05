@@ -1,5 +1,6 @@
 import yts from '#lib/youtubeSearch'
 import { getBuffer } from '#serialize'
+import { buildTarjeta, prepararImagen, sendCarousel, MAX_TARJETAS } from '#lib/carousel'
 import { state, footer } from '#lib/theme'
 
 export const RESULTADOS = 5
@@ -16,10 +17,16 @@ export function resumirVideo(v = {}) {
   }
 }
 
+export function renderLista(videos = [], prefijo = '.') {
+  const filas = videos.map((v, i) =>
+    `*${i + 1}.* ${v.titulo}\n> ⴵ ${v.duracion} · ✿ ${v.vistas} vistas · ${v.subido}\n> ${v.url}`)
+  return `🔎 *Resultados de YouTube*\n\n${filas.join('\n\n')}\n\n_Descarga con_ \`${prefijo}ytdlp <enlace>\`\n${footer()}`
+}
+
 export default {
   command: ['ytsearch', 'search', 'yts'],
   category: 'downloads',
-  description: 'Buscar vídeos de YouTube con botones Video/Audio.',
+  description: 'Buscar vídeos de YouTube (carrusel de resultados).',
   run: async ({ msg, sock, args, usedPrefix, command, text }) => {
     const consulta = (text || (args || []).join(' ')).trim()
     if (!consulta) {
@@ -34,38 +41,47 @@ export default {
       const res = await yts(consulta)
       videos = (res?.all || [])
         .filter(v => v.type === 'video')
-        .slice(0, RESULTADOS)
+        .slice(0, Math.min(RESULTADOS, MAX_TARJETAS))
         .map(resumirVideo)
     } catch (e) {
       return msg.reply(state('error', { detail: e?.message || 'la búsqueda no respondió' }))
     }
-    if (!videos.length) return msg.reply(state('notfound', { what: consulta }))
-
-    // 1 mensaje de lista para que no se pierda nada
-    const lista = videos.map((v, i) => `*${i + 1}.* ${v.titulo}\n> ⴵ ${v.duracion} · ✿ ${v.vistas} vistas · ${v.subido}\n> ${v.url}`).join('\n\n')
-    await msg.reply(`🔎 *${consulta}*\n\n${lista}\n\n_Apretá Video o Audio en cada tarjeta_ 👇\n${footer()}`)
-
-    // 1 tarjeta por video, con botones DE VERDAD (mismo sistema que .ppt)
-    // No carrusel, porque el carrusel no responde los botones en WhatsApp.
-    for (let i = 0; i < videos.length; i++) {
-      const v = videos[i]
-      const texto = `🔎 *${i + 1}. ${v.titulo}*\n> ⴵ *${v.duracion}* · ✿ ${v.vistas} vistas\n> ❖ ${v.canal} · ${v.subido}`
-      const botones = [
-        { buttonId: `${usedPrefix}ytdlp ${v.url}`, buttonText: { displayText: '🎬 Video' }, type: 1 },
-        { buttonId: `${usedPrefix}ytdlp ${v.url} audio`, buttonText: { displayText: '🎵 Audio' }, type: 1 },
-        { buttonId: `${usedPrefix}play ${v.url}`, buttonText: { displayText: '▶️ Play' }, type: 1 },
-      ]
-      try {
-        let img = null
-        if (v.miniatura) { try { img = await getBuffer(v.miniatura) } catch {} }
-        if (img) {
-          await sock.sendMessage(msg.chat, { image: img, caption: texto, buttons: botones, headerType: 4 }, { quoted: msg.full || msg })
-        } else {
-          await sock.sendMessage(msg.chat, { text: texto, buttons: botones, headerType: 1 }, { quoted: msg.full || msg })
-        }
-      } catch (e) {
-        await msg.reply(texto + `\n\nDescarga: ${usedPrefix}ytdlp ${v.url}`)
-      }
+    if (!videos.length) {
+      return msg.reply(state('notfound', { what: consulta, hint: 'Prueba con otras palabras.' }))
     }
+
+    const respaldo = renderLista(videos, usedPrefix)
+
+    const imagenes = await Promise.all(videos.map(async (v) => {
+      if (!v.miniatura) return null
+      try {
+        const buf = await getBuffer(v.miniatura)
+        return await prepararImagen(sock, buf)
+      } catch { return null }
+    }))
+
+    // MISMO SISTEMA QUE .play / .ytdlp - el que sí funciona
+    // Antes apuntaba a .ytmp4 / .ytmp3 que NO existían, por eso no respondía
+    const tarjetas = videos.map((v, i) => buildTarjeta({
+      titulo: v.titulo,
+      cuerpo: `ⴵ *${v.duracion}*  ·  ✿ ${v.vistas} vistas\n❖ ${v.canal}  ·  ${v.subido}`,
+      pie: `${i + 1} de ${videos.length}`,
+      imagen: imagenes[i],
+      botones: [
+        { texto: '🎬 Video', id: `${usedPrefix}ytdlp ${v.url}` },
+        { texto: '🎵 Audio', id: `${usedPrefix}ytdlp ${v.url} audio` },
+        { texto: '▶️ Ver en YouTube', url: v.url },
+      ],
+    }))
+
+    const r = await sendCarousel(sock, msg.chat, {
+      texto: `🔎 *${consulta}*\n> ${videos.length} resultados · pásalos con el dedo`,
+      pie: footer(),
+      tarjetas,
+      quoted: msg.full || msg,
+      respaldo,
+    })
+
+    if (!r.sent) await msg.reply(respaldo)
   },
 }
