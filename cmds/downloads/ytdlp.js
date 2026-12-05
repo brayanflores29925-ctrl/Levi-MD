@@ -78,7 +78,7 @@ export default {
     const esFast = /^(fast|rapido|ligero|lite)$/.test(modo)
 
     try {
-      await msg.react('🕒')
+      // sin reaccion
 
       // 1) Metadatos (rápido, no descarga nada)
       const rawJson = await runYtdlp(
