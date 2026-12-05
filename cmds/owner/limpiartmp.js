@@ -4,7 +4,7 @@
  */
 import { execSync } from "node:child_process";
 export default {
-  command: ["limpiartmp", "cleantmp", "limpiar"],
+  command: ["limpiartmp", "cleantmp"],
   category: "owner",
   description: "Limpia /tmp del panel y muestra espacio libre.",
   usage: ".limpiartmp",
