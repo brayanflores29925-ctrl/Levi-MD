@@ -1,31 +1,9 @@
-/**
- * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
- * Copyright (C) 2026 riokuroxi-svg
- * SPDX-License-Identifier: AGPL-3.0-only
- * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
- */
-// ═══════════════════════════════════════════════════════════════════
-//  ytsearch.js — Buscar en YouTube, en carrusel
-//
-//  Antes: una sola foto y debajo un ladrillo de texto con TODOS los
-//  resultados pegados, separados por una guirnalda de símbolos. Había
-//  que leerlo entero para elegir, y el enlace se copiaba a mano.
-//
-//  Ahora: cinco tarjetas que se pasan con el dedo, cada una con su
-//  miniatura, su duración y sus botones. El de descargar manda
-//  directamente ".play <url>", así que el resultado elegido entra por
-//  el camino de siempre — el bueno, con su cola anti-ban y todo.
-// ═══════════════════════════════════════════════════════════════════
-
 import yts from '#lib/youtubeSearch'
 import { getBuffer } from '#serialize'
-import { buildTarjeta, prepararImagen, sendCarousel, MAX_TARJETAS } from '#lib/carousel'
 import { state, footer } from '#lib/theme'
 
-/** Cuántos resultados enseñamos. Cinco caben sin cansar el dedo. */
 export const RESULTADOS = 5
 
-/** Un resultado de yts en algo que se pueda dibujar. Pura, para probar. */
 export function resumirVideo(v = {}) {
   return {
     titulo: String(v.title || 'Sin título').slice(0, 60),
@@ -38,23 +16,16 @@ export function resumirVideo(v = {}) {
   }
 }
 
-/** El respaldo en texto, por si el carrusel no se dibuja. */
-export function renderLista(videos = [], prefijo = '.') {
-  const filas = videos.map((v, i) =>
-    `*${i + 1}.* ${v.titulo}\n> ⴵ ${v.duracion} · ✿ ${v.vistas} vistas · ${v.subido}\n> ${v.url}`)
-  return `🔎 *Resultados de YouTube*\n\n${filas.join('\n\n')}\n\n_Descarga con_ \`${prefijo}play <número o enlace>\`\n${footer()}`
-}
-
 export default {
   command: ['ytsearch', 'search', 'yts'],
   category: 'downloads',
-  description: 'Buscar vídeos de YouTube (carrusel de resultados).',
+  description: 'Buscar vídeos de YouTube con botones Video/Audio.',
   run: async ({ msg, sock, args, usedPrefix, command, text }) => {
     const consulta = (text || (args || []).join(' ')).trim()
     if (!consulta) {
       return msg.reply(state('usage', {
         usage: `${usedPrefix}${command} <lo que buscas>`,
-        example: `${usedPrefix}${command} cunumi faraon love shady`,
+        example: `${usedPrefix}${command} feliz cumpleaños`,
       }))
     }
 
@@ -63,49 +34,38 @@ export default {
       const res = await yts(consulta)
       videos = (res?.all || [])
         .filter(v => v.type === 'video')
-        .slice(0, Math.min(RESULTADOS, MAX_TARJETAS))
+        .slice(0, RESULTADOS)
         .map(resumirVideo)
     } catch (e) {
       return msg.reply(state('error', { detail: e?.message || 'la búsqueda no respondió' }))
     }
+    if (!videos.length) return msg.reply(state('notfound', { what: consulta }))
 
-    if (!videos.length) {
-      return msg.reply(state('notfound', { what: consulta, hint: 'Prueba con otras palabras.' }))
-    }
+    // 1 mensaje de lista para que no se pierda nada
+    const lista = videos.map((v, i) => `*${i + 1}.* ${v.titulo}\n> ⴵ ${v.duracion} · ✿ ${v.vistas} vistas · ${v.subido}\n> ${v.url}`).join('\n\n')
+    await msg.reply(`🔎 *${consulta}*\n\n${lista}\n\n_Apretá Video o Audio en cada tarjeta_ 👇\n${footer()}`)
 
-    const respaldo = renderLista(videos, usedPrefix)
-
-    // Las miniaturas se suben en paralelo: cinco descargas de golpe,
-    // no cinco esperas seguidas. Si alguna falla, esa tarjeta va sin
-    // foto y las demás ni se enteran.
-    const imagenes = await Promise.all(videos.map(async (v) => {
-      if (!v.miniatura) return null
+    // 1 tarjeta por video, con botones DE VERDAD (mismo sistema que .ppt)
+    // No carrusel, porque el carrusel no responde los botones en WhatsApp.
+    for (let i = 0; i < videos.length; i++) {
+      const v = videos[i]
+      const texto = `🔎 *${i + 1}. ${v.titulo}*\n> ⴵ *${v.duracion}* · ✿ ${v.vistas} vistas\n> ❖ ${v.canal} · ${v.subido}`
+      const botones = [
+        { buttonId: `${usedPrefix}ytdlp ${v.url}`, buttonText: { displayText: '🎬 Video' }, type: 1 },
+        { buttonId: `${usedPrefix}ytdlp ${v.url} audio`, buttonText: { displayText: '🎵 Audio' }, type: 1 },
+        { buttonId: `${usedPrefix}play ${v.url}`, buttonText: { displayText: '▶️ Play' }, type: 1 },
+      ]
       try {
-        const buf = await getBuffer(v.miniatura)
-        return await prepararImagen(sock, buf)
-      } catch { return null }
-    }))
-
-    const tarjetas = videos.map((v, i) => buildTarjeta({
-      titulo: v.titulo,
-      cuerpo: `ⴵ *${v.duracion}*  ·  ✿ ${v.vistas} vistas\n❖ ${v.canal}  ·  ${v.subido}`,
-      pie: `${i + 1} de ${videos.length}`,
-      imagen: imagenes[i],
-      botones: [
-        { texto: '🎬 Video', id: `${usedPrefix}ytmp4 ${v.url}` },
-        { texto: '🎵 Audio', id: `${usedPrefix}ytmp3 ${v.url}` },
-        { texto: '▶️ Ver en YouTube', url: v.url },
-      ],
-    }))
-
-    const r = await sendCarousel(sock, msg.chat, {
-      texto: `🔎 *${consulta}*\n> ${videos.length} resultados · pásalos con el dedo`,
-      pie: footer(),
-      tarjetas,
-      quoted: msg.full || msg,
-      respaldo,
-    })
-
-    if (!r.sent) await msg.reply(respaldo)
+        let img = null
+        if (v.miniatura) { try { img = await getBuffer(v.miniatura) } catch {} }
+        if (img) {
+          await sock.sendMessage(msg.chat, { image: img, caption: texto, buttons: botones, headerType: 4 }, { quoted: msg.full || msg })
+        } else {
+          await sock.sendMessage(msg.chat, { text: texto, buttons: botones, headerType: 1 }, { quoted: msg.full || msg })
+        }
+      } catch (e) {
+        await msg.reply(texto + `\n\nDescarga: ${usedPrefix}ytdlp ${v.url}`)
+      }
+    }
   },
 }
