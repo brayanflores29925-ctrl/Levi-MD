@@ -39,6 +39,7 @@ function registrarListener(sock) {
           key: m.key,
           full: m,
           reply: async (txt) => sock.sendMessage(m.key.remoteJid, { text: String(txt) }, { quoted: m }),
+          react: async (emoji) => sock.sendMessage(m.key.remoteJid, { react: { text: String(emoji), key: m.key } }),
         }
         await ytdlpCmd.run({
           msg: fakeMsg,
