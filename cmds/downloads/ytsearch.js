@@ -86,14 +86,13 @@ export default {
       } catch { return null }
     }))
 
-    const botNum = String(sock.user?.id || "").split(":")[0].split("@")[0]
     const tarjetas = videos.map((v, i) => buildTarjeta({
       titulo: v.titulo,
       cuerpo: `ⴵ *${v.duracion}*  ·  ✿ ${v.vistas} vistas\n❖ ${v.canal}  ·  ${v.subido}`,
       pie: `${i + 1} de ${videos.length}`,
       imagen: imagenes[i],
       botones: [
-        { texto: '⬇️ Descargar', url: `https://wa.me/${botNum}?text=${encodeURIComponent(`${usedPrefix}ytdlp ${v.url} audio`)}` },
+        { texto: '⬇️ Descargar', id: `${usedPrefix}ytdlp ${v.url} audio` },
         { texto: '▶️ Ver en YouTube', url: v.url },
         { texto: '📋 Copiar enlace', copiar: v.url },
       ],

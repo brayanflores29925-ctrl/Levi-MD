@@ -85,9 +85,12 @@ export function getText(msg) {
   if (type === "listResponseMessage") return content.listResponseMessage?.singleSelectReply?.selectedRowId || "";
   if (type === "interactiveResponseMessage") {
     try {
-      const params = JSON.parse(content.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson || "{}");
-      return params.id || "";
-    } catch { return ""; }
+      const n = content.interactiveResponseMessage || {};
+      const params = JSON.parse(n?.nativeFlowResponseMessage?.paramsJson || "{}");
+      return params.id || params.selected_id || params.selectedRowId || n?.body?.text || "";
+    } catch {
+      return content.interactiveResponseMessage?.body?.text || "";
+    }
   }
   if (type === "reactionMessage") return content.reactionMessage?.text || "";
 
