@@ -323,17 +323,30 @@ export function precalentarAudio(job) {
 // ── Video por APIs externas ──────────────────────────────────
 export async function descargarVideoApis(videoUrl) {
   const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
-  // 0. yt-dlp directo por Node - no depende de API de terceros
+  // yt-dlp a archivo temporal - por stdout corrompe el MP4
   try {
-    const out = await ytdlp(videoUrl, {
+    const fs = await import("node:fs");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    const tmp = path.join(os.tmpdir(), `levi-${Date.now()}.mp4`);
+    await ytdlp(videoUrl, {
       format: "mp4[height<=720]/best[ext=mp4]/best",
-      output: "-",
+      output: tmp,
       quiet: true,
       noWarnings: true,
+      remuxVideo: "mp4",
+      recodeVideo: "mp4",
       addHeader: [`User-Agent:${UA}`],
     });
-    const buffer = Buffer.isBuffer(out) ? out : Buffer.from(out);
-    if (buffer.length > 50 * 1024) return { buffer, calidad: "720p" };
+    if (fs.existsSync(tmp)) {
+      const buffer = fs.readFileSync(tmp);
+      try { fs.unlinkSync(tmp); } catch {}
+      // Validar que sea MP4 real: tiene que tener ftyp/moov
+      if (buffer.length > 50 * 1024 && buffer.includes(Buffer.from("ftyp"))) {
+        return { buffer, calidad: "720p" };
+      }
+      console.log("[play] MP4 invalido, sin ftyp, size:", buffer.length);
+    }
   } catch (e) { console.log("[play] ytdlp-exec fallo:", e?.message); }
   throw new Error("No se pudo obtener el video");
 }
