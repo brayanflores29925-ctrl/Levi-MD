@@ -85,9 +85,9 @@ Elegí tu jugada abajo 👇`,
           title: `✊✋✌️ PPT`,
           quoted: msg,
           buttons: [
-            { text: '✊ Piedra', id: `${usedPrefix}ppt piedra` },
-            { text: '✋ Papel', id: `${usedPrefix}ppt papel` },
-            { text: '✌️ Tijera', id: `${usedPrefix}ppt tijera` },
+            { text: '✊ Piedra', id: 'ppt piedra' },
+            { text: '✋ Papel', id: 'ppt papel' },
+            { text: '✌️ Tijera', id: 'ppt tijera' },
           ],
         });
         if (r?.sent) return;
