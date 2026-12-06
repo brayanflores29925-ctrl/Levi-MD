@@ -4,78 +4,107 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
  */
-import { getBuffer } from "#serialize"
 import { sendFicha, enlace, copiar } from '#lib/ui-kit';
 import { state } from '#lib/theme';
-// aptoide-scraper se importa de forma PESA dentro del handler: al cargarlo
-// crea un setInterval interno que impediría la salida limpia del proceso
-// (tests/shutdown) y tardaría en importar sin usarse nunca.
+
+const MAX_ENVIO = 100 * 1024 * 1024;
 
 export default {
   command: ['apk', 'aptoide', 'apkdl'],
   category: 'downloads',
   description: 'Buscar y descargar aplicaciones de Aptoide.',
-  run: async ({ msg, sock, args, usedPrefix, command }) => {    if (!args || !args.length) {
-      return msg.reply('《✧》 Por favor, ingresa el nombre de la aplicación.')
-    }
-    const query = args.join(' ').trim()
-    try {
-      
-      // API directa de Aptoide, sin aptoide-scraper (ese paquete está roto por file_size_url)
-      const searchRes = await fetch(`https://ws75.aptoide.com/api/7/apps/search?query=${encodeURIComponent(query)}&limit=1`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
-      const searchJson = await searchRes.json();
-      const app = searchJson?.datalist?.list?.[0];
-      if (!app) return msg.reply('《✧》 No se encontraron resultados.');
-      const searchA = [{ id: app.package }];
-      const apkInfo = {
-        name: app.name,
-        package: app.package,
-        size: app.file?.filesize ? (app.file.filesize / 1024 / 1024).toFixed(1) + ' MB' : 'Desconocido',
-        icon: app.icon,
-        dllink: app.file?.path,
-        lastup: app.updated || app.file?.updated || 'Desconocido',
-      };
-      // Compat: el codigo de abajo espera searchA y apkInfo
-      const _dummy = null;
 
-      // search ya hecho arriba con fetch
-      if (!searchA || searchA.length === 0) {
-        return msg.reply('《✧》 No se encontraron resultados.')
+  run: async ({ msg, sock, args }) => {
+    if (!args?.length) {
+      return msg.reply('《✧》 Escribe el nombre de la aplicación.');
+    }
+
+    const query = args.join(' ').trim();
+
+    try {
+      const url = `https://ws75.aptoide.com/api/7/apps/search/query=${encodeURIComponent(query)}/limit=1/mature=false`;
+
+      const response = await fetch(url, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(15000)
+      });
+
+      if (!response.ok) {
+        throw new Error(`Aptoide respondió HTTP ${response.status}`);
       }
-      // apkInfo ya hecho arriba con fetch
-      if (!apkInfo) {
-        return msg.reply('《✧》 No se pudo obtener la información de la aplicación.')
+
+      const data = await response.json();
+
+      if (data?.info?.status === 'FAIL') {
+        throw new Error(data.errors?.[0]?.description || 'Error en Aptoide.');
       }
-      const { name, package: id, size, icon, dllink: downloadUrl, lastup } = apkInfo
-      const caption = `✰ ᩧ　𓈒　ׄ　Aptoide 　ׅ　✿\n\n➩ *Nombre ›* ${name}\n❖ *Paquete ›* ${id}\n✿ *Última actualización ›* ${lastup}\n☆ *Tamaño ›* ${size}`
-      const sizeBytes = parseSize(size)
-      if (sizeBytes > 524288000) {
-        // Antes te dejaba tirado con una url larguísima que había que
-        // seleccionar a mano en el móvil. Ahora se abre o se copia.
+
+      const app = data?.datalist?.list?.[0];
+
+      if (!app) {
+        return msg.reply('《✧》 No se encontraron aplicaciones.');
+      }
+
+      const name = String(app.name || 'Aplicación');
+      const packageName = String(app.package || 'Desconocido');
+      const sizeBytes = Number(app.file?.filesize || app.size || 0);
+      const size = sizeBytes > 0
+        ? `${(sizeBytes / 1024 / 1024).toFixed(1)} MB`
+        : 'Desconocido';
+
+      const downloadUrl = app.file?.path || app.file?.path_alt;
+
+      if (!downloadUrl || !/^https:\/\/pool\.apk\.aptoide\.com\//i.test(downloadUrl)) {
+        return msg.reply('《✧》 Aptoide no proporcionó un enlace de descarga válido.');
+      }
+
+      const caption =
+        `✰ ᩧ　𓈒　ׄ　Aptoide 　ׅ　✿\n\n` +
+        `➩ *Nombre ›* ${name}\n` +
+        `❖ *Paquete ›* ${packageName}\n` +
+        `✿ *Última actualización ›* ${app.updated || 'Desconocido'}\n` +
+        `☆ *Tamaño ›* ${size}`;
+
+      if (sizeBytes > MAX_ENVIO) {
         return sendFicha(sock, msg.chat, {
           titulo: name,
-          filas: [['Peso', size], ['Estado', 'demasiado grande para mandarlo por aquí']],
-          nota: 'WhatsApp no deja adjuntar archivos de este tamaño.',
-          botones: [enlace('⬇️ Descargar del origen', downloadUrl), copiar('📋 Copiar enlace', downloadUrl)],
-          quoted: msg.full || msg,
-        })
+          filas: [
+            ['Paquete', packageName],
+            ['Tamaño', size],
+            ['Estado', 'Demasiado grande para enviarlo como archivo']
+          ],
+          nota: 'Puedes consultar la descarga en el origen.',
+          botones: [
+            enlace('⬇️ Descargar del origen', downloadUrl),
+            copiar('📋 Copiar enlace', downloadUrl)
+          ],
+          quoted: msg.full || msg
+        });
       }
-      await sock.sendMessage(msg.chat, { document: { url: downloadUrl }, mimetype: 'application/vnd.android.package-archive', fileName: `${name}.apk`, caption }, { quoted: msg })
-    } catch (e) {
-      await msg.reply(state('error', { detail: e?.message }))
-    }
-  },
-}
 
-function parseSize(sizeStr) {
-  if (!sizeStr) return 0
-  const parts = sizeStr.trim().toUpperCase().split(' ')
-  const value = parseFloat(parts[0])
-  const unit = parts[1] || 'B'
-  switch (unit) {
-    case 'KB': return value * 1024
-    case 'MB': return value * 1024 * 1024
-    case 'GB': return value * 1024 * 1024 * 1024
-    default: return value
+      await sock.sendMessage(
+        msg.chat,
+        {
+          document: { url: downloadUrl },
+          mimetype: 'application/vnd.android.package-archive',
+          fileName: `${name.replace(/[\\/:*?"<>|]/g, '_')}.apk`,
+          caption
+        },
+        { quoted: msg }
+      );
+
+    } catch (error) {
+      const detail = String(error?.message || error);
+
+      if (/ENOSPC|no space left/i.test(detail)) {
+        return msg.reply('《✧》 El servidor del bot se quedó sin espacio. Hay que liberar almacenamiento en el alojamiento.');
+      }
+
+      if (/timeout|aborted/i.test(detail)) {
+        return msg.reply('《✧》 Aptoide tardó demasiado en responder. Intenta nuevamente.');
+      }
+
+      return msg.reply(state('error', { detail }));
+    }
   }
-}
+};
