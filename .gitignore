@@ -1,0 +1,56 @@
+# Dependencies
+node_modules/
+
+# Environment
+.env
+
+# Sessions
+Sessions/
+session/
+
+# Temp files
+tmp/
+cache/
+backups/
+
+# Database files
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Binaries downloaded at runtime
+bin/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+logs/
+
+# Private config
+config.private.js
+
+# Credenciales / cookies de sesión (NUNCA subir)
+cookies.txt
+*.cookies.txt
+audit/
+.vista-readme-*.html   # copia temporal para revisar el README
+
+# Installer state (one per installation, never committed)
+.shin-install
+.npm-instalar.log
+
+# Python
+__pycache__/
+*.pyc
+
+# Respaldo local de la base de datos
+*.db.json

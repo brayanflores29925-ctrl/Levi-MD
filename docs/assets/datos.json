@@ -1,0 +1,13 @@
+{
+  "comandos": 224,
+  "nombres": 840,
+  "alias": 616,
+  "categorias": 18,
+  "pruebas": 766,
+  "pruebasTotal": 766,
+  "archivos": 82,
+  "version": "3.9.5",
+  "node": "22.5",
+  "baileys": "7.0.0-rc14",
+  "licencia": "AGPL-3.0-only"
+}

@@ -1,0 +1,522 @@
+/**
+ * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
+ * Copyright (C) 2026 riokuroxi-svg
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  toSmallCaps,
+  toMathSansBold,
+  readMore,
+  createBracketBox,
+  getCommandBadges,
+  formatUptime,
+  getTimeGreeting,
+  CATEGORY_EMOJIS,
+} from "../../src/lib/formatter.js";
+import {
+  getWeatherSummary,
+  getChannelContext,
+  getVerifiedQuoted,
+} from "../../src/lib/contextBuilder.js";
+import { resolveChannel } from "../../src/lib/channel.js";
+import log from "#logger";
+import { enviarMenu, enviarCarrusel, mandarNotaDeVoz } from "#menu-kit";
+import {
+  videoDelMenu,
+  portadaPrincipalDelMenu,
+  portadaDeCategoria,
+  portadaLiveDelMenu,
+  miniaturaDelMenu,
+} from "#menu-media";
+import { enviarFotoLive } from "#menu-kit/fotolive";
+import { mandarMenuPrincipal, mandarMenuCategoria } from "#menu-kit/menu-lista";
+import { enviarEvento } from "#menu-kit/evento";
+import db from "../../src/services/ginko-db.js";
+import { pickBanner } from "#lib/theme";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Banner del menú, según la hora (día/noche).
+ *
+ * Ya no hay colección de fotos: los banners los dibuja tools/arte_marca.py
+ * con formas y curvas, y son los mismos para todos. Si el dueño quiere los
+ * suyos, los deja en media/banners/banner-day.* o banner-night.* y mandan
+ * esos (theme.js ya busca primero ahí).
+ */
+function getMenuBanner() {
+  try {
+    const porHora = pickBanner();
+    if (porHora) return fs.readFileSync(porHora);
+  } catch {}
+
+  const marca = path.resolve(__dirname, "../../assets/brand");
+  const modo = new Date().getHours() >= 6 && new Date().getHours() < 19 ? "day" : "night";
+  for (const p of [path.join(marca, `banner-${modo}.png`), path.join(marca, "banner-day.png")]) {
+    try {
+      if (fs.existsSync(p)) return fs.readFileSync(p);
+    } catch {}
+  }
+  return null;
+}
+
+let __localVersion = null;
+function localVersion() {
+  if (__localVersion) return __localVersion;
+  try {
+    const pkgPath = path.join(__dirname, "..", "..", "package.json");
+    __localVersion = JSON.parse(fs.readFileSync(pkgPath, "utf8")).version || "3.0.3";
+  } catch {
+    __localVersion = "3.0.3";
+  }
+  return __localVersion;
+}
+
+const CAT_LABELS = {
+  info: "INFORMACIÓN",
+  main: "PRINCIPAL",
+  utils: "UTILIDADES",
+  utility: "HERRAMIENTAS",
+  downloads: "DESCARGAS",
+  anime: "ANIME",
+  stickers: "STICKERS",
+  economy: "ECONOMÍA",
+  games: "JUEGOS",
+  fun: "DIVERSIÓN",
+  gacha: "GACHA & RPG",
+  group: "GRUPOS & ADMIN",
+  profile: "PERFIL",
+  socket: "SOCKETS & BOTS",
+  nsfw: "NSFW +18",
+  owner: "CREADOR / OWNER",
+  otros: "OTROS",
+};
+
+export default {
+  name: "menu",
+  aliases: ["help", "ayuda", "h", "menupanel"],
+  category: "info",
+  description: "Muestra el menú interactivo principal y estético de Levi-MD",
+  usage: ".menu [categoría]",
+  cooldown: 2,
+  priority: true,
+
+  async handler(sock, ctx, engine, commands) {
+    resolveChannel(sock, db).catch(() => {});
+    const uptimeMs = engine?.getUptime?.() || (process.uptime() * 1000);
+    const uptimeFormatted = formatUptime(uptimeMs);
+    const greeting = getTimeGreeting();
+    const version = localVersion();
+    const attribution = "Basado en Shin-MD por riokuroxi-svg - github.com/riokuroxi-svg/Shin-MD";
+    const prefix = ctx.usedPrefix || ".";
+    const weather = await getWeatherSummary();
+    const channelUrl = globalThis.links?.channel || "https://whatsapp.com/channel/0029VbDBJk4BfxoCBx5ov41y";
+
+    // ── Clasificación de Comandos ──
+    const cats = new Map();
+    const seenNames = new Set();
+    for (const [, cmd] of commands || []) {
+      if (!cmd || seenNames.has(cmd.name) || cmd.name === "menu") continue;
+      seenNames.add(cmd.name);
+      const c = (cmd.category || "otros").toLowerCase();
+      if (!cats.has(c)) cats.set(c, []);
+      cats.get(c).push(cmd);
+    }
+
+    const catOrder = [
+      "info", "main", "downloads", "stickers", "anime", "utils", "utility",
+      "economy", "gacha", "games", "fun", "group", "profile", "socket", "nsfw", "owner", "otros"
+    ];
+
+    const sub = (ctx.arg || "").toLowerCase().trim();
+    const pideFotoLive = ["live", "fotolive", "livephoto"].includes(sub);
+    const pideVideo = ["video", "vídeo", "gif"].includes(sub);
+    const pideViewOnce = ["vo", "viewonce"].includes(sub);
+    const pideAsociado = ["assoc", "asociado"].includes(sub);
+    const pideBotones = ["botones", "buttons", "demo"].includes(sub);
+    const pideCarrusel = ["carrusel", "carousel"].includes(sub);
+    const esModoEspecial = pideFotoLive || pideVideo || pideViewOnce || pideAsociado || pideBotones || pideCarrusel;
+    const ofertaMenu = {
+      texto: process.env.MENU_OFFER_TEXT || greeting,
+      codigo: process.env.MENU_OFFER_CODE || "LEVI-MD",
+      url: channelUrl,
+    };
+
+    const recortarDesc = (texto, max = 48) => {
+      const limpio = String(texto || "").replace(/\s+/g, " ").trim();
+      if (limpio.length <= max) return limpio;
+      const corte = limpio.slice(0, max);
+      const ultEspacio = corte.lastIndexOf(" ");
+      const base = (ultEspacio > 18 ? corte.slice(0, ultEspacio) : corte)
+        .replace(/[\s([,.:;—-]+$/g, "")
+        .trim();
+      return base ? `${base}…` : `${corte.trim()}…`;
+    };
+
+    // ── Submodo de prueba: todos los tipos de botones nativos (.menu botones) ──
+    if (pideBotones) {
+      try {
+        await enviarMenu(sock, ctx.chatId, {
+          cuerpo:
+            `${greeting}\n\n` +
+            `🧪 *CATÁLOGO DE BOTONES NATIVOS*\n` +
+            `Prueba cada botón en tu dispositivo para verificar cuáles renderiza tu cliente:\n\n` +
+            `• \`cta_url\` (↗️ enlace) y \`cta_copy\` (📋 copiar)\n` +
+            `• \`single_select\` con \`icon: "REVIEW"\` (👍) y \`DEFAULT\` (☰)\n` +
+            `• \`quick_reply\` con \`DOCUMENT\` (📄) y \`PROMOTION\` (🏷️)\n` +
+            `• \`cta_reminder\`, \`send_location\` y \`address_message\``,
+          pie: `${attribution} · Levi-MD v${version} · Demo botones`,
+          oferta: ofertaMenu,
+          tituloHoja: "Tipos de botones nativos",
+          botonHoja: "🧪 Probar botones",
+          limiteEnHilo: 1,
+          botones: [
+            { text: "📢 Abrir Canal (cta_url)", url: channelUrl },
+            { text: "📋 Copiar canal (cta_copy)", copy: channelUrl, icon: "PROMOTION" },
+            {
+              text: "👍 Submenú rápido (REVIEW)",
+              icon: "REVIEW",
+              sections: [
+                {
+                  title: "Comandos de prueba",
+                  highlight_label: "Levi-MD",
+                  rows: [
+                    { title: "🏓 .ping", description: "Latencia del bot", id: `${prefix}ping` },
+                    { title: "📊 .status", description: "Estado del sistema", id: `${prefix}status` },
+                    { title: "🎲 .rw", description: "Roll de personaje gacha", id: `${prefix}rw` },
+                  ],
+                },
+              ],
+            },
+            { text: "📄 Todos los comandos (DOCUMENT)", id: `${prefix}allmenu`, icon: "DOCUMENT" },
+            { text: "🔔 Recordatorio (cta_reminder)", reminder: `${prefix}ping`, icon: "DEFAULT" },
+            { text: "📍 Enviar ubicación (send_location)", location: true },
+            { text: "🏠 Dirección (address_message)", address: `${prefix}ping` },
+          ],
+          cita: ctx.full,
+          prefijo: prefix,
+          notaDeVoz: false,
+        });
+      } catch (err) {
+        log.warn("menu: demo botones falló (" + (err.message || err) + ")");
+      }
+      return null;
+    }
+
+    // ── Submodo de prueba: carrusel deslizable (.menu carrusel) ──
+    if (pideCarrusel) {
+      const portadaDefecto = portadaPrincipalDelMenu()?.buffer || getMenuBanner();
+      const destacadas = ["downloads", "anime", "games", "economy"].filter((c) => cats.has(c) && cats.get(c).length > 0);
+      const topCats = destacadas.length >= 2
+        ? destacadas
+        : catOrder.filter((c) => cats.has(c) && cats.get(c).length > 0).slice(0, 4);
+      const enviadoCarrusel = await enviarCarrusel(sock, ctx.chatId, {
+        cuerpo: `${greeting}\n\n🎠 *CARRUSEL LEVI-MD*\nDesliza horizontalmente para explorar categorías destacadas.`,
+        pie: `${attribution} · Levi-MD v${version} · Levi`,
+        cita: ctx.full,
+        tarjetas: topCats.map((catKey) => {
+          const emoji = CATEGORY_EMOJIS[catKey] || "📁";
+          const label = CAT_LABELS[catKey] || catKey.toUpperCase();
+          const lista = cats.get(catKey);
+          const muestra = lista.slice(0, 5).map((c) => `• \`${prefix}${c.name}\``).join("\n");
+          const imgCat = portadaDeCategoria(catKey)?.buffer || portadaDefecto;
+          return {
+            imagen: imgCat,
+            cuerpo: `${emoji} *${label}* (${lista.length} comandos)\n\n${muestra}`,
+            pie: `${attribution} · Levi-MD v${version}`,
+            botones: [
+              { text: `📂 Abrir ${label}`, id: `${prefix}menu ${catKey}`, icon: "REVIEW" },
+              { text: "📢 Canal Oficial", url: channelUrl },
+            ],
+          };
+        }),
+      });
+      if (enviadoCarrusel) return null;
+    }
+
+    // ── Submenú específico si se pasa argumento (.menu descargas) ──
+    if (sub && !esModoEspecial) {
+      const matchedCat = Object.keys(CAT_LABELS).find(c => c === sub || sub.startsWith(c) || c.startsWith(sub)) || sub;
+      const list = cats.get(matchedCat) || [];
+
+      if (list.length === 0) {
+        return `❌ La categoría *${sub}* no existe o está vacía.\n\n💡 *Categorías disponibles:*\n> ${catOrder.filter(c => cats.has(c)).join(", ")}`;
+      }
+
+      // Con MENU_MODO=lista (o MENU_LISTA=on), el submenú sale como
+      // lista desplegable clásica.
+      const modoLista = String(process.env.MENU_MODO || "").toLowerCase() === "lista"
+        || String(process.env.MENU_LISTA || "").toLowerCase() === "on";
+      if (modoLista) {
+        const enviado = await mandarMenuCategoria(sock, ctx.chatId, {
+          categoria: { id: matchedCat, titulo: CAT_LABELS[matchedCat] || matchedCat, emoji: CATEGORY_EMOJIS[matchedCat] || "📁" },
+          comandos: list.map(c => ({ nombre: c.name, descripcion: c.description || "" })),
+          texto: `${greeting}\n\n*${CAT_LABELS[matchedCat] || matchedCat}* · ${list.length} comandos`,
+          pie: `${attribution} · Levi-MD v${version} · Levi`,
+          prefijo: prefix,
+        }, { cita: ctx.full });
+        if (enviado) return null;
+      }
+
+      const emoji = CATEGORY_EMOJIS[matchedCat] || "📁";
+      const catTitle = CAT_LABELS[matchedCat] || matchedCat.toUpperCase();
+      const lines = list.map(c => `\`${prefix}${c.name}\`${getCommandBadges(c)} — ${c.description || "Sin descripción"}`);
+      const text = `${greeting}\n\n` + createBracketBox(catTitle, lines, emoji);
+      const imagenCat = portadaDeCategoria(matchedCat)?.buffer || null;
+
+      // Tarjeta interactiva con portada HD específica de la categoría + etiqueta 🏷️ + botones rápidos de retorno
+      try {
+        const enviadoCat = await enviarMenu(sock, ctx.chatId, {
+          cuerpo: text,
+          pie: `${attribution} · Levi-MD v${version} · Levi`,
+          oferta: ofertaMenu,
+          imagen: imagenCat,
+          fotoLive: false,
+          botones: [
+            { text: "📂 Volver al Menú Principal", id: `${prefix}menu` },
+            { text: "📜 Ver todos los comandos", id: `${prefix}allmenu` },
+          ],
+          cita: ctx.full,
+          prefijo: prefix,
+          notaDeVoz: false,
+        });
+        if (enviadoCat) return null;
+      } catch (err) {
+        log.warn("menu: submenú interactivo falló, usando imagen/texto (" + (err.message || err) + ")");
+      }
+
+      const fallbackText = text + `\n${attribution}` + `\n_Levi-MD v${version} · AGPL-3.0_`;
+      const banner = imagenCat || getMenuBanner();
+      if (banner) {
+        await sock.sendMessage(ctx.chatId, { image: banner, caption: fallbackText }, { quoted: ctx.full });
+        return null;
+      }
+      return fallbackText;
+    }
+
+    // ── Ficha de Usuario y Estado del Bot ──
+    const userRole = ctx.isOwner ? "👑 Creador / Owner" : (ctx.isAdmin ? "🛡️ Administrador" : "👤 Usuario");
+    const pushName = ctx.pushName || "Usuario";
+    const senderNumber = (ctx.senderId || "").split("@")[0].split(":")[0];
+
+    let headerText = `${greeting}\n\n`;
+    headerText += `      *${pushName}*\n\n`;
+    headerText += `╭┈┈⫹⫺ *INFORMACIÓN LEVI-MD* ⫹⫺┈┈╮\n`;
+    headerText += `│ ◈ *Nombre* : *LEVI-MD*\n`;
+    headerText += `│ ◈ *Versión* : *${version}*\n`;
+    headerText += `│ ◈ *Motor* : \`Baileys Multi-Device\`\n`;
+    headerText += `│ ◈ *Uptime* : *${uptimeFormatted}*\n`;
+    headerText += `│ ◈ *Clima* : ${weather}\n`;
+    headerText += `│ ◈ *Comandos* : *${seenNames.size} únicos*\n`;
+    headerText += `╰┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈╯\n\n`;
+
+    headerText += `╭┈┈⫹⫺ *INFORMACIÓN USUARIO* ⫹⫺┈┈╮\n`;
+    headerText += `│ ◈ *Nombre* : *${pushName}*\n`;
+    headerText += `│ ◈ *Rango* : *${userRole}*\n`;
+    headerText += `│ ◈ *Número* : +${senderNumber}\n`;
+    headerText += `│ ◈ *Prefijo* : \`${prefix}\`\n`;
+    headerText += `╰┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈╯\n\n`;
+
+    // ── Construcción de Lista de Categorías (respaldo en texto) ──
+    let fullCategoriesList = "";
+
+    for (const catKey of catOrder) {
+      const list = cats.get(catKey);
+      if (!list || list.length === 0) continue;
+      const emoji = CATEGORY_EMOJIS[catKey] || "📁";
+      const label = CAT_LABELS[catKey] || catKey.toUpperCase();
+      const cmdLines = list.map(c => `\`${prefix}${c.name}\`${getCommandBadges(c)}`);
+      fullCategoriesList += createBracketBox(label, cmdLines, emoji);
+    }
+
+    const channelCtx = getChannelContext({ mentionedJid: [ctx.senderId] });
+
+    // ── Tarjeta de evento (MENU_EVENTO=on) ────────────────────────
+    // Va antes del menú y sale pequeña, cerrada, con la firma dentro:
+    //   Buenas Noches 🌙
+    //   Finaliza hoy a la(s) 2:57 p.m.
+    //   Creado por Roxi-svg
+    // Apagada por defecto: son dos mensajes por cada `.menu`.
+    if (String(process.env.MENU_EVENTO || "").toLowerCase() === "on") {
+      const fin = new Date();
+      fin.setHours(23, 59, 0, 0);
+      await enviarEvento(sock, ctx.chatId, {
+        nombre: `${greeting}`,
+        descripcion: `Finaliza hoy a la(s) ${fin.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit", hour12: true })}`,
+        fin,
+      }, { cita: ctx.full }).catch(() => {});
+    }
+
+    // ── MENÚ FOTO LIVE (Motion Photo nativa de WhatsApp) ──────────
+    // Se activa con `.menu live` / `.menu fotolive` o con MENU_MODO=fotolive.
+    // Envía una portada HD como foto con el vídeo enlazado (LIVE); al
+    // mantenerla pulsada o abrirla se reproduce el vídeo nativamente.
+    const modoFotoLive = pideFotoLive
+      || ["fotolive", "livephoto", "live"].includes(String(process.env.MENU_MODO || "").trim().toLowerCase());
+    if (modoFotoLive) {
+      try {
+        const video = videoDelMenu();
+        const portada = portadaLiveDelMenu();
+        if (video && portada) {
+          const miniatura = miniaturaDelMenu();
+          const resumenCats = catOrder
+            .filter((c) => cats.has(c))
+            .map((c) => `│ ${CATEGORY_EMOJIS[c] || "📁"} \`${prefix}menu ${c}\` (${cats.get(c).length})`)
+            .join("\n");
+          const captionLive =
+            headerText +
+            `╭──〔 📷 *MENÚ FOTO LIVE* 〕──⬣\n` +
+            `${resumenCats}\n` +
+            `╰─────────────────────────⬣\n\n` +
+            `▸ Todos los comandos → \`${prefix}allmenu\`\n` +
+            `▸ Convertir vídeo en Foto Live → \`${prefix}fotolive\`\n` +
+            `📢 *Canal:* ${channelUrl}\n` +
+            `_Levi-MD v${version} • Levi_`;
+
+          await enviarFotoLive(sock, ctx.chatId, {
+            imagen: portada.buffer,
+            video: video.buffer,
+            caption: captionLive,
+            cita: ctx.full,
+            miniatura,
+            datosVideo: video.datos,
+          });
+          if (String(process.env.MENU_AUDIO || "").trim().toLowerCase() === "on") {
+            await mandarNotaDeVoz(sock, ctx.chatId, { quoted: ctx.full });
+          }
+          return null;
+        }
+      } catch (err) {
+        log.warn("menu: modo fotolive falló, pasando al menú estándar (" + (err.message || err) + ")");
+      }
+    }
+
+    // ── MENÚ CON 👍 (menú de toda la vida) ────────────────────────
+    // Con MENU_MODO=lista el menú principal sale como lista desplegable:
+    // una fila por categoría, el 👍 delante y el comando escrito al lado.
+    // Es el formato de las capturas, el que no dispara avisos de
+    // «actualiza WhatsApp» y el que funciona en cualquier cliente.
+    if (String(process.env.MENU_MODO || "").toLowerCase() === "lista"
+      || String(process.env.MENU_LISTA || "").toLowerCase() === "on") {
+      const enviado = await mandarMenuPrincipal(sock, ctx.chatId, {
+        categorias: catOrder
+          .filter((c) => cats.has(c))
+          .map((c) => ({ id: c, titulo: CAT_LABELS[c] || c, comandos: cats.get(c).length, emoji: CATEGORY_EMOJIS[c] || "📁" })),
+        texto: headerText +
+          `╭──〔 📌 *GUÍA RÁPIDA* 〕──⬣\n` +
+          `│ 🅞 Dueño • 🅟 Premium • 🅐 Admin\n` +
+          `│ 🅖 Grupos • 🅛 Límite\n` +
+          `╰─────────────────────────⬣\n\n` +
+          `_Toca el botón y elige una categoría._\n\n` +
+          `📢 *Canal:* ${channelUrl}`,
+        pie: `${attribution} · Levi-MD v${version} • Levi`,
+        prefijo: prefix,
+      }, { cita: ctx.full });
+      if (enviado) return null;
+      // Si el cliente no aceptó la lista, sigue con el menú de botones.
+    }
+
+    // ── MENÚ ÚNICO (menu-kit) ─────────────────────────────────────
+    // Una sola burbuja: portada HD normal (`assets/brand/waguri-main.jpg`,
+    // o vídeo si se pide `.menu video` / `MENU_MEDIA=video`) + etiqueta
+    // `🏷️ limited_time_offer` + hoja inferior nativa (`bottom_sheet`)
+    // con `icon: "REVIEW"` (👍) y 2.ª hoja nativa (`single_select`) por
+    // categoría con todos sus comandos listos para pulsar.
+    // Se puede cambiar con MENU_MODO=clasico o MENU_BOTONES=off.
+    {
+      const botonesHoja = [
+        { text: "📢 Visitar Canal Oficial", url: channelUrl },
+        { text: "📜 Todos los comandos", id: `${prefix}allmenu`, icon: "DOCUMENT" },
+        ...catOrder
+          .filter((catKey) => cats.has(catKey) && cats.get(catKey).length > 0)
+          .map((catKey) => {
+            const emoji = CATEGORY_EMOJIS[catKey] || "📁";
+            const label = CAT_LABELS[catKey] || catKey.toUpperCase();
+            const listaCmds = cats.get(catKey);
+            return {
+              text: `${emoji} ${label} Menú`,
+              icon: "REVIEW",
+              sections: [
+                {
+                  title: `${emoji} ${label} (${listaCmds.length})`,
+                  highlight_label: `Levi-MD v${version}`,
+                  rows: listaCmds.map((c) => {
+                    const nombreLimpio = String(c.name || "").replace(/:/g, "");
+                    return {
+                      title: `${prefix}${nombreLimpio}`,
+                      description: recortarDesc(c.description || `Ejecutar ${prefix}${nombreLimpio}`),
+                      id: `${prefix}${nombreLimpio}`,
+                    };
+                  }),
+                },
+              ],
+            };
+          }),
+        { text: "📋 Copiar canal oficial", copy: channelUrl, icon: "PROMOTION" },
+        { text: "👤 Mi perfil", id: `${prefix}perfil`, icon: "DEFAULT" },
+        { text: "📊 Estado del bot", id: `${prefix}status`, icon: "DEFAULT" },
+        { text: "🏓 Ping", id: `${prefix}ping`, icon: "DEFAULT" },
+      ];
+
+      let enviado = null;
+      try {
+        enviado = await enviarMenu(sock, ctx.chatId, {
+          cuerpo: headerText +
+            `╭──〔 📌 *GUÍA RÁPIDA* 〕──⬣\n` +
+            `│ 🅞 Dueño • 🅟 Premium • 🅐 Admin\n` +
+            `│ 🅖 Grupos • 🅛 Límite\n` +
+            `╰─────────────────────────⬣\n\n` +
+            `_Toca el botón de abajo y elige una categoría._\n\n` +
+            `📢 *Canal:* ${channelUrl}`,
+          pie: `${attribution} · Levi-MD v${version} • Levi`,
+          botones: botonesHoja,
+          tituloHoja: "Por favor selecciona el menú",
+          botonHoja: "☰ Ver categorías",
+          limiteEnHilo: 1,
+          oferta: ofertaMenu,
+          media: pideVideo ? "video" : undefined,
+          fotoLive: false,
+          viewOnce: pideViewOnce ? true : undefined,
+          asociado: pideAsociado,
+          cita: ctx.full,
+          prefijo: prefix,
+          notaDeVoz: String(process.env.MENU_AUDIO || "").trim().toLowerCase() === "on",
+        });
+      } catch (err) {
+        // Antes, un fallo del kit se quedaba en un log y el handler
+        // devolvía null SIN MANDAR NADA: el .menu se quedaba en visto y
+        // el teléfono no recibía ni el menú ni el aviso. Ahora se avisa
+        // en el propio chat y se sigue al texto de abajo.
+        log.warn("menu: la tarjeta no salió (" + (err.message || err) + ")");
+        await sock.sendMessage(ctx.chatId, {
+          text: "⚠️ No pude dibujar la tarjeta del menú, te lo mando en texto.",
+        }, { quoted: ctx.full }).catch(() => {});
+        enviado = null;
+      }
+      if (enviado) return null;
+      // si el kit devolvió null (sin botones), sigue el texto de abajo
+    }
+
+    // La rama de variantes 1/2/3 ya no existe: si el kit no pudo mandar
+    // la tarjeta (MENU_BOTONES=off, sin assets…), sale el texto completo.
+    await sock.sendMessage(
+      ctx.chatId,
+      {
+        text:
+          headerText +
+          readMore +
+          fullCategoriesList +
+          `\n📢 *Canal Oficial:* ${channelUrl}\n_Levi-MD v${version} · Desarrollado por riokuroxi-svg_`,
+        contextInfo: channelCtx,
+      },
+      { quoted: ctx.full },
+    );
+
+    return null;
+  },
+};
