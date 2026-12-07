@@ -54,3 +54,5 @@ __pycache__/
 
 # Respaldo local de la base de datos
 *.db.json
+/.env.respaldo-owner
+/cmds/group/grupo.js.bak
