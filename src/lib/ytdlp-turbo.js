@@ -202,7 +202,9 @@ export async function actualizarPlugin() {
 // hot-reload del bot re-importa este archivo.
 if (!global.__ytdlpUpdater) {
   global.__ytdlpUpdater = true
-  if ((process.env.YTDLP_AUTO_UPDATE || '').toLowerCase() !== 'off') {
+  const autoUp = String(process.env.YTDLP_AUTO_UPDATE || '').trim().toLowerCase()
+  const skipAutoUp = process.env.LITE_MODE === '1' || ['off', '0', 'false', 'no'].includes(autoUp)
+  if (!skipAutoUp) {
     // .unref(): mantenimiento en segundo plano — no debe impedir la salida
     // limpia del proceso (tests, shutdown). En prod, el socket Baileys ya
     // mantiene el proceso vivo.

@@ -7,11 +7,11 @@
 // exif.js — Conversor de imágenes/videos a stickers WebP con metadatos EXIF
 // Usa sharp + node-webpmux (puro Node.js, ultra-rápido, sin depender de binarios ffmpeg).
 
-import sharp from 'sharp';
-import webp from 'node-webpmux';
+import { getSharp, getWebpMux } from './lite-mode.js';
 
 export async function imageToWebp(media) {
   if (!Buffer.isBuffer(media)) media = Buffer.from(media);
+  const sharp = await getSharp();
   return sharp(media)
     .resize(512, 512, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
     .webp({ quality: 80 })
@@ -22,6 +22,7 @@ export async function videoToWebp(media) {
   // Para videos/gifs: convertir frame a webp si no hay ffmpeg
   if (!Buffer.isBuffer(media)) media = Buffer.from(media);
   try {
+    const sharp = await getSharp();
     return await sharp(media, { animated: true })
       .resize(512, 512, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
       .webp({ quality: 65 })
@@ -37,6 +38,7 @@ export async function attachExifToWebp(webpBuffer, metadata = {}) {
   const author = metadata.author ?? global.ownerName ?? 'riokuroxi-svg';
   const categories = Array.isArray(metadata.categories) && metadata.categories.length ? metadata.categories : ['✨'];
 
+  const webp = await getWebpMux();
   const img = new webp.Image();
   await img.load(buf);
 
@@ -66,6 +68,7 @@ export async function writeExifImg(media, metadata = {}) {
   const author = metadata.author || global.ownerName || 'riokuroxi-svg';
   const categories = metadata.categories || ['✨'];
 
+  const webp = await getWebpMux();
   const img = new webp.Image();
   await img.load(wMedia);
 
@@ -96,6 +99,7 @@ export async function writeExifVid(media, metadata = {}) {
   const categories = metadata.categories || ['✨'];
 
   try {
+    const webp = await getWebpMux();
     const img = new webp.Image();
     await img.load(wMedia);
 

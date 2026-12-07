@@ -30,15 +30,28 @@ function getPendingMap(sock) {
   return sock._ginkoMinePending;
 }
 
+const _minePendingRefs = new Set();
+let _mineGcTimer = null;
+
+function ensureMineGc() {
+  if (_mineGcTimer) return;
+  _mineGcTimer = setInterval(() => {
+    const now = Date.now();
+    for (const ref of _minePendingRefs) {
+      const m = ref.deref();
+      if (!m) { _minePendingRefs.delete(ref); continue; }
+      for (const [id, job] of m) if (now - job.ts > PENDING_TTL) m.delete(id);
+    }
+  }, 60000);
+  _mineGcTimer.unref?.();
+}
+
 function registrarListener(sock) {
   if (sock._ginkoMineListener) return;
   sock._ginkoMineListener = true;
-  // Limpieza periódica de jobs viejos
-  setInterval(() => {
-    const now = Date.now();
-    const m = getPendingMap(sock);
-    for (const [id, job] of m) if (now - job.ts > PENDING_TTL) m.delete(id);
-  }, 60000).unref?.();
+  // Un solo timer global con WeakRef: evita retener sockets cerrados en cada reconexión.
+  _minePendingRefs.add(new WeakRef(getPendingMap(sock)));
+  ensureMineGc();
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     if (type !== 'notify') return;

@@ -6,42 +6,103 @@
  */
 // ═══════════════════════════════════════════════════════════════════
 //  router.js — Router de comandos
-//  Pipeline: mensaje → middlewares before → serializar →
-//            detectar prefijo/comando → cooldown → permisos → handler
+//  Pipeline: mensaje → reacciones sorteo → serializar →
+//            middlewares before (incluye media sin caption) →
+//            prefijo dinámico → bloqueos/estado → cooldown →
+//            permisos → handler
 //  Todo envío pasa por la cola anti-ban del engine.
 // ═══════════════════════════════════════════════════════════════════
 
 import log from "#logger";
 import { loadCommands, reloadCommand } from "#commands";
-import { serializeMessage } from "#serialize";
-import { buildCommandContext } from "./context.js";
+import { serializeMessage, botJid as resolveBotJid } from "#serialize";
+import { buildCommandContext, findMediaKey } from "./context.js";
 import createCooldown from "#cooldown";
 import checkPermissions from "#permissions";
 import { parseButtonResponse } from "#interactive";
 import { esRespuestaInteractiva } from "#lib/interactive-response";
 import { mantenerEscribiendo } from "#lib/menu-kit/presencia";
+import { esOwner } from "#lib/owner-check";
+import {
+  isLocallyBlocked,
+  isBotPaused,
+  isCommandDisabled,
+  registrarReaccionSorteo,
+} from "#lib/scheduler";
 import db from "../services/ginko-db.js";
 
 export const BOT_PREFIXES = process.env.BOT_PREFIX
-  ? (process.env.BOT_PREFIX.includes(",") ? process.env.BOT_PREFIX.split(",").map(p => p.trim()) : [process.env.BOT_PREFIX.trim()])
+  ? (process.env.BOT_PREFIX.includes(",")
+      ? process.env.BOT_PREFIX.split(",").map((p) => p.trim()).filter(Boolean)
+      : [process.env.BOT_PREFIX.trim()].filter(Boolean))
   : [".", "/", "#", "!"];
 
 export const BOT_PREFIX = BOT_PREFIXES[0] || ".";
 
-let selfMode = { value: false, ts: 0 };
+const selfMode = { value: false, ts: 0 };
 function isSelfMode(sock) {
   const now = Date.now();
-  if (now - selfMode.ts < 30000) return selfMode.value;
+  if (now - selfMode.ts < 15000) return selfMode.value;
   selfMode.ts = now;
   try {
-    const botJid = sock?.user?.id;
-    if (!botJid) { selfMode.value = false; return false; }
-    const settings = db.getSettings(botJid) || {};
-    selfMode.value = !!settings.self;
+    const id = resolveBotJid(sock);
+    if (!id) { selfMode.value = false; return false; }
+    const settings = db.getSettings(id) || {};
+    selfMode.value = !!Number(settings.self) || settings.self === true;
   } catch {
     selfMode.value = false;
   }
   return selfMode.value;
+}
+
+let prefixCache = { value: null, noPrefix: false, ts: 0, botId: "" };
+export function invalidatePrefixCache() {
+  prefixCache = { value: null, noPrefix: false, ts: 0, botId: "" };
+  selfMode.ts = 0;
+}
+
+/**
+ * Prefijos activos para esta cuenta: si el dueño los cambió con `.setprefix`,
+ * se respetan en tiempo real (incluido `noprefix` = 1). Si no, usa BOT_PREFIXES.
+ */
+function getActivePrefixes(sock) {
+  const id = resolveBotJid(sock);
+  const now = Date.now();
+  if (id && prefixCache.botId === id && now - prefixCache.ts < 5000 && prefixCache.value) {
+    return prefixCache;
+  }
+  let list = BOT_PREFIXES;
+  let noPrefix = false;
+  try {
+    if (id) {
+      const settings = db.getSettings(id) || {};
+      const stored = settings.prefix;
+      if (stored === 1 || stored === "1") {
+        noPrefix = true;
+        list = BOT_PREFIXES;
+      } else if (Array.isArray(stored) && stored.length > 0) {
+        const clean = stored.map((p) => String(p || "").trim()).filter(Boolean);
+        if (clean.length) list = clean;
+      } else if (typeof stored === "string" && stored.trim() && stored.trim() !== "[]") {
+        list = [stored.trim()];
+      }
+    }
+  } catch {}
+  prefixCache = { value: list, noPrefix, ts: now, botId: id };
+  return prefixCache;
+}
+
+const ALWAYS_ALLOWED_WHEN_OFF = new Set(["bot", "activar", "desactivar"]);
+const ALWAYS_ALLOWED_WHEN_DISABLED = new Set(["enable", "disable", "activar", "desactivar"]);
+
+function parseDisabledList(raw) {
+  if (Array.isArray(raw)) return raw;
+  try {
+    const parsed = JSON.parse(raw || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
 }
 
 export function createRouter(engine, opts) {
@@ -57,7 +118,7 @@ export function createRouter(engine, opts) {
   function countUnique() {
     if (!commands) return 0;
     const seen = new Set();
-    for (const [name, cmd] of commands) seen.add(cmd.name);
+    for (const [, cmd] of commands) seen.add(cmd.name);
     return seen.size;
   }
 
@@ -78,20 +139,21 @@ export function createRouter(engine, opts) {
 
   async function reload(name) {
     if (!name) {
-      commands = await loadCommands();
+      commands = await loadCommands({ bustCache: true });
       return true;
     }
     return reloadCommand(name, commands);
   }
 
   /**
-   * Ejecuta hooks before() registrados (antilink, antistatus, afk...)
+   * Ejecuta hooks before() registrados (antilink, antistatus, moderacion, afk...).
+   * Reutiliza el resultado en `ctx._facts` para no recalcular groupMetadata/isAdmin
+   * dos veces en el mismo mensaje.
    */
   async function runBefores(sock, ctx) {
     if (!commands?.befores?.length) return;
-    // Un solo constructor de contexto para hooks y comandos (context.js).
-    const { msg, groupMetadata, participants, isAdmins, isBotAdmins, isOwner } =
-      await buildCommandContext(sock, ctx, engine, { commandName: ctx.commandName });
+    const built = await buildCommandContext(sock, ctx, engine, { commandName: ctx.commandName });
+    const { msg, groupMetadata, participants, isAdmins, isBotAdmins, isOwner } = built;
 
     for (const hook of commands.befores) {
       try {
@@ -107,8 +169,18 @@ export function createRouter(engine, opts) {
    */
   async function handle(sock, msg, lecturaInteractivaHecha = false) {
     try {
+      const chatRaw = msg?.key?.remoteJid || "";
+      if (chatRaw === "status@broadcast") return;
+
+      // Capturar reacciones ✅ / 🎉 para sorteos activos (!sorteio / !giveaway)
+      if (msg?.message?.reactionMessage) {
+        const ctxRx = serializeMessage(msg, sock);
+        try { registrarReaccionSorteo(msg, ctxRx.senderId); } catch {}
+        return;
+      }
+
       const respuestaInteractiva = !lecturaInteractivaHecha && esRespuestaInteractiva(msg);
-      if (respuestaInteractiva && !msg?.key?.fromMe && msg?.key?.id && msg?.key?.remoteJid && process.env.READ_RECEIPTS !== "0" && typeof sock.readMessages === "function") {
+      if (respuestaInteractiva && !msg?.key?.fromMe && msg?.key?.id && chatRaw && process.env.READ_RECEIPTS !== "0" && typeof sock.readMessages === "function") {
         try { Promise.resolve(sock.readMessages([msg.key])).catch(() => {}); } catch {}
       }
       // Respuesta de botón (clic en un botón interactivo)
@@ -116,9 +188,11 @@ export function createRouter(engine, opts) {
       if (btnId) {
         const [btnCmdRaw, ...btnArgs] = String(btnId).trim().split(":");
         const btnArg = btnArgs.join(" ");
-        const yaTienePrefijo = BOT_PREFIXES.some((p) => p && btnCmdRaw.startsWith(p));
+        const active = getActivePrefixes(sock);
+        const prefList = active.value.length ? active.value : BOT_PREFIXES;
+        const yaTienePrefijo = prefList.some((p) => p && btnCmdRaw.startsWith(p));
         const textoVirtual =
-          (yaTienePrefijo ? btnCmdRaw : BOT_PREFIX + btnCmdRaw) + (btnArg ? " " + btnArg : "");
+          (yaTienePrefijo ? btnCmdRaw : (prefList[0] || BOT_PREFIX) + btnCmdRaw) + (btnArg ? " " + btnArg : "");
         const virtualMsg = {
           ...msg,
           message: { conversation: textoVirtual },
@@ -127,40 +201,63 @@ export function createRouter(engine, opts) {
       }
 
       const ctx = serializeMessage(msg, sock);
-      if (!ctx.text || ctx.chatId === "status@broadcast") return;
+      if (ctx.chatId === "status@broadcast") return;
 
-      // Detectar prefijo
+      const hasMedia = !!findMediaKey(msg?.message);
+      if (!ctx.text && !hasMedia) return;
+
+      // Detectar prefijo (dinámico desde g_settings.prefix o BOT_PREFIXES)
+      const activePref = getActivePrefixes(sock);
       let usedPrefix = "";
-      for (const p of BOT_PREFIXES) {
-        if (ctx.text.startsWith(p)) {
-          usedPrefix = p;
-          break;
+      if (ctx.text) {
+        for (const p of activePref.value) {
+          if (p && ctx.text.startsWith(p)) {
+            usedPrefix = p;
+            break;
+          }
         }
       }
 
       ctx.usedPrefix = usedPrefix;
 
       // Nombre tecleado por el usuario (normalizado). Se calcula aquí
-      // porque los hooks `before` reciben `msg.command`: antilink lo usa
-      // para no expulsar a quien invoca el comando de invitación.
-      const typed = ctx.text.slice(usedPrefix.length).trim().split(/\s+/)[0] || "";
+      // porque los hooks `before` reciben `msg.command`.
+      const typed = ctx.text
+        ? (ctx.text.slice(usedPrefix.length).trim().split(/\s+/)[0] || "")
+        : "";
       ctx.commandName = typed.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
-      // Log visual en terminal para todo mensaje recibido (estilo Ginko-MD)
-      if (typeof opts.onMessage === "function") {
+      // Log visual en terminal para todo mensaje con texto recibido
+      if (ctx.text && typeof opts.onMessage === "function") {
         try { opts.onMessage(ctx, usedPrefix); } catch {}
       }
 
-      // ── Ejecutar middlewares 'before' (anti-link, anti-status, afk...) ──
+      // ── Ejecutar middlewares 'before' (incluye media sin caption para antifoto/antivideo/antimidia/mute) ──
       await runBefores(sock, ctx);
 
-      // Si está en self mode (solo dueño), rechazar a cualquiera que no sea el owner
+      // Si no tiene texto, ya cumplió moderación de multimedia
+      if (!ctx.text) return;
+
+      // Resolver dueño (usando facts si ya se calcularon + esOwner unificado)
       const ownerJid = engine?.getOwnerJid?.();
-      const isOwnerUser = ctx.isOwner ? ctx.isOwner(ownerJid) : false;
+      const isOwnerUser =
+        !!ctx._facts?.isOwner ||
+        (ctx.isOwner ? !!ctx.isOwner(ownerJid) : false) ||
+        esOwner({
+          msg: { key: ctx.key || msg.key || {}, sender: ctx.senderId, senderPn: ctx.senderPn, senderLid: ctx.senderLid },
+          sock,
+          senderId: ctx.senderId,
+          extra: ownerJid ? [ownerJid] : [],
+        });
+
+      // Usuario bloqueado localmente con !block (nunca bloquea al dueño)
+      if (!isOwnerUser && !ctx.fromMe && isLocallyBlocked(ctx.senderId)) return;
+
+      // Si está en self mode (solo dueño), rechazar a cualquiera que no sea el owner
       if (isSelfMode(sock) && !isOwnerUser && !ctx.fromMe) return;
 
-      // Si no tiene prefijo, no procesar como comando
-      if (!usedPrefix) return;
+      // Si no tiene prefijo y no está activo el modo noprefix, no procesar como comando
+      if (!usedPrefix && !activePref.noPrefix) return;
 
       // Evitar responder a mensajes propios enviados por el bot que NO son del owner
       if (ctx.fromMe && !isSelfMode(sock) && !isOwnerUser) return;
@@ -171,9 +268,41 @@ export function createRouter(engine, opts) {
       const cmd = getCommand(ctx.commandName);
       if (!cmd) return;
 
+      // Bot pausado globalmente (/desactivar global): solo el dueño puede reactivarlo
+      if (isBotPaused() && !(isOwnerUser && ALWAYS_ALLOWED_WHEN_OFF.has(cmd.name))) {
+        return;
+      }
+
+      // Comprobaciones por grupo (bot off / adminonly / comandos deshabilitados)
+      if (ctx.isGroup) {
+        let chatData = null;
+        try { chatData = db.getChat(ctx.chatId); } catch {}
+        if (chatData) {
+          const groupOff = chatData.isBanned === 1 || chatData.isBanned === true;
+          if (groupOff && !ALWAYS_ALLOWED_WHEN_OFF.has(cmd.name)) {
+            return;
+          }
+          const isGroupAdmin = !!ctx._facts?.isAdmins;
+          if ((chatData.adminonly === 1 || chatData.adminonly === true) && !isGroupAdmin && !isOwnerUser) {
+            return;
+          }
+          if (!ALWAYS_ALLOWED_WHEN_DISABLED.has(cmd.name) && !isOwnerUser) {
+            const disabledHere = parseDisabledList(chatData.disabledCmds);
+            if (disabledHere.includes(cmd.name) || disabledHere.includes(ctx.commandName)) {
+              return;
+            }
+          }
+        }
+      }
+
+      // Comando deshabilitado globalmente (!disable <cmd>)
+      if (!ALWAYS_ALLOWED_WHEN_DISABLED.has(cmd.name) && !isOwnerUser) {
+        if (isCommandDisabled(cmd.name) || isCommandDisabled(ctx.commandName)) {
+          return;
+        }
+      }
+
       // Doble palomita azul: el usuario ve que el bot leyó su comando.
-      // Solo en comandos reales (no en cada mensaje del grupo) para no
-      // mandar tráfico de más. Nunca frena ni rompe el comando.
       if (!lecturaInteractivaHecha && !respuestaInteractiva && !ctx.fromMe && process.env.READ_RECEIPTS !== "0" && typeof sock.readMessages === "function") {
         try { sock.readMessages([msg.key]).catch(() => {}); } catch {}
       }

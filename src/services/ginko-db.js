@@ -13,14 +13,27 @@
 import { getDatabase } from "#db";
 import { ejecutarSqlOpcional } from "#lib/db-opcional";
 import { clave as claveDeIdentidad } from "#lib/lid";
+import { liteLimits } from "#lib/lite-mode";
+
+const COL_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+function assertCol(field) {
+  if (typeof field !== "string" || !COL_RE.test(field)) {
+    throw new Error("Columna inválida: " + String(field));
+  }
+  return field;
+}
 
 let _d = null;
 function db() {
   if (!_d) {
     const d = getDatabase();
     _d = d.db;
+    const { sqliteCacheKB } = liteLimits();
     _d.exec("PRAGMA journal_mode = WAL");
     _d.exec("PRAGMA synchronous = NORMAL");
+    _d.exec("PRAGMA busy_timeout = 5000");
+    _d.exec("PRAGMA temp_store = MEMORY");
+    _d.exec(`PRAGMA cache_size = ${sqliteCacheKB}`);
     init(_d);
   }
   return _d;
@@ -84,6 +97,17 @@ function init(d) {
       ["welcome2", "INTEGER DEFAULT 0"], ["reglas", "TEXT DEFAULT ''"],
       ["mutedUsers", "TEXT DEFAULT '[]'"], ["groupSchedule", "TEXT DEFAULT '[]'"],
       ["commandLimit", "INTEGER DEFAULT 0"], ["commandLimitMinutes", "INTEGER DEFAULT 60"],
+      ["antifoto", "INTEGER DEFAULT 0"], ["antivideo", "INTEGER DEFAULT 0"],
+      ["antimidia", "INTEGER DEFAULT 0"], ["antigringo", "INTEGER DEFAULT 0"],
+      ["antigringoPrefixes", "TEXT DEFAULT '[]'"], ["antibot", "INTEGER DEFAULT 0"],
+      ["antiflood", "INTEGER DEFAULT 0"], ["antifloodMax", "INTEGER DEFAULT 5"],
+      ["antifloodSec", "INTEGER DEFAULT 8"], ["antimencion", "INTEGER DEFAULT 0"],
+      ["antimencionMax", "INTEGER DEFAULT 5"], ["antiporno", "INTEGER DEFAULT 0"],
+      ["lang", "TEXT DEFAULT 'es'"], ["timezone", "TEXT DEFAULT ''"],
+      ["disabledCmds", "TEXT DEFAULT '[]'"],
+    ],
+    g_settings: [
+      ["lang", "TEXT DEFAULT 'es'"], ["timezone", "TEXT DEFAULT ''"],
     ],
   };
   for (const [tabla, columnas] of Object.entries(EXTRAS)) {
@@ -113,9 +137,31 @@ function claveUsuario(id) {
 
 const mem = new Map();
 function ck(t, i) { return t + ':' + i; }
-function gC(k) { const e = mem.get(k); if (!e) return undefined; if (Date.now() - e.ts > e.ttl) { mem.delete(k); return undefined; } return e.d; }
-function sC(k, d, t) { mem.set(k, {d, ts: Date.now(), ttl: t || 600000}); }
+function gC(k) {
+  const e = mem.get(k);
+  if (!e) return undefined;
+  if (Date.now() - e.ts > e.ttl) { mem.delete(k); return undefined; }
+  // Renovar orden LRU
+  mem.delete(k);
+  mem.set(k, e);
+  return e.d;
+}
+function sC(k, d, t) {
+  const { dbMemMax, dbMemTtlMs } = liteLimits();
+  if (mem.has(k)) mem.delete(k);
+  mem.set(k, { d, ts: Date.now(), ttl: t || dbMemTtlMs });
+  while (mem.size > dbMemMax) {
+    mem.delete(mem.keys().next().value);
+  }
+}
 function dC(k) { mem.delete(k); }
+const _memGc = setInterval(() => {
+  const now = Date.now();
+  for (const [k, e] of mem) {
+    if (now - e.ts > e.ttl) mem.delete(k);
+  }
+}, 180_000);
+_memGc.unref?.();
 function sv(v) { if (v===null||v===undefined) return null; if (typeof v==='object') return JSON.stringify(v); if (typeof v==='boolean') return v?1:0; return v; }
 function pj(v, f) { if (v==null) return f; if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch { return f; } }
 function q(sql, ...p) { return db().prepare(sql).get(...p); }
@@ -138,7 +184,7 @@ const gdb = {
     if (u && u.metadatos2 && typeof u.metadatos2 === 'string') try { u.metadatos2 = JSON.parse(u.metadatos2); } catch {}
     sC(key, u); return u;
   },
-  setUser(id, field, val) { const uid = claveUsuario(id); dC(ck('u', uid)); r('INSERT OR IGNORE INTO g_users (id) VALUES (?)', uid); return r('UPDATE g_users SET ' + field + ' = ? WHERE id = ?', sv(val), uid); },
+  setUser(id, field, val) { assertCol(field); const uid = claveUsuario(id); dC(ck('u', uid)); r('INSERT OR IGNORE INTO g_users (id) VALUES (?)', uid); return r('UPDATE g_users SET ' + field + ' = ? WHERE id = ?', sv(val), uid); },
   getChat(id) {
     if (!id) {
       return db().prepare('SELECT * FROM g_chats').all().map(c => {
@@ -152,7 +198,7 @@ const gdb = {
     if (c && c.rolls && typeof c.rolls === 'string') try { c.rolls = pj(c.rolls, {}); } catch {}
     sC(key, c); return c;
   },
-  setChat(id, field, val) { dC(ck('c', id)); r('INSERT OR IGNORE INTO g_chats (id) VALUES (?)', id); return r('UPDATE g_chats SET ' + field + ' = ? WHERE id = ?', sv(val), id); },
+  setChat(id, field, val) { assertCol(field); dC(ck('c', id)); r('INSERT OR IGNORE INTO g_chats (id) VALUES (?)', id); return r('UPDATE g_chats SET ' + field + ' = ? WHERE id = ?', sv(val), id); },
   getChatUser(chatId, userId) {
     if (!chatId || !userId) return null;
     const uid = claveUsuario(userId);
@@ -163,7 +209,7 @@ const gdb = {
     if (cu && cu.stats && typeof cu.stats === 'string') try { cu.stats = pj(cu.stats, {}); } catch {}
     sC(key, cu); return cu;
   },
-  setChatUser(chatId, userId, field, val) { const uid = claveUsuario(userId); dC(ck('cu', chatId + ':' + uid)); r('INSERT OR IGNORE INTO g_chat_users (chat_id, user_id) VALUES (?, ?)', chatId, uid); return r('UPDATE g_chat_users SET ' + field + ' = ? WHERE chat_id = ? AND user_id = ?', sv(val), chatId, uid); },
+  setChatUser(chatId, userId, field, val) { assertCol(field); const uid = claveUsuario(userId); dC(ck('cu', chatId + ':' + uid)); r('INSERT OR IGNORE INTO g_chat_users (chat_id, user_id) VALUES (?, ?)', chatId, uid); return r('UPDATE g_chat_users SET ' + field + ' = ? WHERE chat_id = ? AND user_id = ?', sv(val), chatId, uid); },
   getSettings(id) {
     if (!id) {
       return db().prepare('SELECT * FROM g_settings').all().map(s => {
@@ -178,9 +224,10 @@ const gdb = {
     sC(key, s, 300000); return s;
   },
   setSettings(id, field, val) {
+    assertCol(field);
     dC(ck('s', id));
     r('INSERT OR IGNORE INTO g_settings (id) VALUES (?)', id);
-    let st = val; if (val === true) st = '1'; else if (Array.isArray(val) || typeof val === 'object') st = JSON.stringify(val);
+    let st = val; if (val === true) st = '1'; else if (val === false) st = '0'; else if (Array.isArray(val) || typeof val === 'object') st = JSON.stringify(val);
     return r('UPDATE g_settings SET ' + field + ' = ? WHERE id = ?', st, id);
   },
   setCreate(tbl, identifier, field, value) {

@@ -24,7 +24,6 @@ import path from "path";
 import { createEngine } from "#engine";
 import { connectSocket } from "#socket";
 import { createWatchdog } from "#watchdog";
-import { createWebServer } from "#server";
 import { getDatabase } from "#db";
 import { crearBackendIdentidades } from "../src/storage/identities.js";
 import { conectarBackend } from "../src/lib/lid.js";
@@ -37,6 +36,8 @@ import { installAntiCrash } from "../src/services/anti-crash.js";
 import { createTempCleaner } from "../src/services/temp-cleaner.js";
 import { createMemoryMonitor } from "../src/services/memory-monitor.js";
 import { startGroupPlanWatcher } from "../src/lib/group-plans.js";
+import { isLiteMode, liteLimits } from "../src/lib/lite-mode.js";
+import { iniciarProgramador, detenerProgramador, getBotTimeZone } from "../src/lib/scheduler.js";
 
 // Consola limpia (sin el ruido de cifrado de libsignal) y que un corte de
 // red suelto no tumbe al bot. Van antes de conectar con WhatsApp.
@@ -102,6 +103,13 @@ printBanner();
       if (process.env.SHIN_VERBOSE === "1") console.log(salida);
     }
   }
+  const __retryPatch = path.resolve(__rootDir, "..", "scripts", "patch-baileys-retry.cjs");
+  if (fs.existsSync(__retryPatch) && fs.existsSync(__baileysSocket)) {
+    const rr = spawnSync(process.execPath, [__retryPatch], { encoding: "utf8" });
+    if (rr.status !== 0 && process.env.SHIN_VERBOSE === "1") {
+      console.log(String(rr.stdout || "") + String(rr.stderr || ""));
+    }
+  }
 }
 
 // ─── Helpers ────────────────────────────────────────────────────
@@ -126,7 +134,9 @@ function __dirname() {
 // resto de la consola: en un grupo activo eso es ilegible. Ahora se lee
 // como un registro y comparte la paleta del resto.
 function logIncomingMessage(ctx, usedPrefix) {
-  const t = moment().tz("America/Mexico_City").format("HH:mm:ss");
+  let tz = "America/Mexico_City";
+  try { tz = getBotTimeZone(); } catch {}
+  const t = moment().tz(tz).format("HH:mm:ss");
   const donde = ctx.isGroup ? (ctx.groupName || ctx.chatId) : "privado";
   log.ui(ui.mensaje({
     hora: t,
@@ -138,7 +148,9 @@ function logIncomingMessage(ctx, usedPrefix) {
 }
 
 function logCommand(ctx, cmdName, ms) {
-  const t = moment().tz("America/Mexico_City").format("HH:mm:ss");
+  let tz = "America/Mexico_City";
+  try { tz = getBotTimeZone(); } catch {}
+  const t = moment().tz(tz).format("HH:mm:ss");
   const donde = ctx.isGroup ? (ctx.groupName || ctx.chatId) : "privado";
   log.ui(ui.mensaje({
     hora: t,
@@ -334,23 +346,41 @@ async function main() {
   }
 
   const engine = createEngine({ throttler: throttlerOpts });
+  const lite = isLiteMode();
+  const limits = liteLimits();
+  if (lite) {
+    log.info("Modo LITE activo: carga diferida, cachés acotadas y menor consumo de RAM (0 funciones eliminadas).");
+  }
   const warmupStats = engine.getThrottler().getStats();
   log.info("Perfil del número: " + numberProfile + " (antigüedad " + ageDays + "d) — delay base " + throttlerOpts.baseDelayMs + "ms, warm-up " + throttlerOpts.warmUpDays + " días, tope de hoy " + (warmupOff ? "SIN TOPE" : warmupStats.dailyLimit + " mensajes"));
-  const watchdog = createWatchdog(engine, { intervalMs: 10000, stuckThresholdMs: 300000 });
+  const watchdog = createWatchdog(engine, {
+    intervalMs: lite ? 20000 : 10000,
+    stuckThresholdMs: lite ? 900000 : 600000,
+  });
   watchdog.start();
-  createWebServer(engine, { port: parseInt(process.env.PORT || "3000", 10) });
+  const webEnabled = !limits.disableWebPanel;
+  if (webEnabled) {
+    const { createWebServer } = await import("#server");
+    createWebServer(engine, { port: parseInt(process.env.PORT || "3000", 10) });
+  } else {
+    log.gray("Panel web desactivado (WEB_PANEL=0)");
+  }
 
   // Mantenimiento 24/7: temporales viejos fuera y aviso si la RAM se dispara.
   createTempCleaner().start();
-  createMemoryMonitor().start();
+  createMemoryMonitor({
+    intervalMs: lite ? 120000 : 60000,
+    warnMb: lite ? 300 : undefined,
+    critMb: lite ? 420 : undefined,
+  }).start();
 
-  // (Antes: si OWNER_NUMBER no existía, `undefined + "@s.whatsapp.net"`
-  //  dejaba owner_jid = "undefined@s.whatsapp.net" — owner fantasma.)
-  const ownerNum = (process.env.OWNER_NUMBER || "").replace(/\D/g, "");
+  // Resolver dueño principal desde .env (OWNER_NUMBER) o el guardado en SQLite
+  // (/admin_set). Así nunca queda "undefined@s.whatsapp.net" ni se pierde al reiniciar.
+  const envOwnerNum = (process.env.OWNER_NUMBER || "").replace(/\D/g, "");
+  const savedOwnerNum = String(db.settings.get("owner_jid") || "").split("@")[0].split(":")[0].replace(/\D/g, "");
+  const ownerNum = envOwnerNum || savedOwnerNum;
   // 🇲🇽 México: WhatsApp conserva en los JID el formato viejo 52+1+número
-  //  (13 dígitos). Si se configura el móvil como 52… (12 dígitos) el bot
-  //  NUNCA reconocería a su dueño: el JID real lleva el 1. Generamos la
-  //  otra forma y la tratamos como alias; todos los candados aceptan ambas.
+  //  (13 dígitos). Generamos la forma alterna para aceptar ambas siempre.
   let ownerAlias = null;
   if (ownerNum.startsWith("52") && !ownerNum.startsWith("521") && ownerNum.length === 12) {
     ownerAlias = "521" + ownerNum.slice(2);
@@ -359,16 +389,17 @@ async function main() {
   }
   if (ownerNum) {
     const ownerJidReal = (ownerAlias || ownerNum) + "@s.whatsapp.net";
-    db.settings.set("owner_jid", ownerJidReal);
+    if (envOwnerNum) db.settings.set("owner_jid", ownerJidReal);
     engine.setOwnerJid(ownerJidReal);
     if (ownerAlias) log.info("Owner móvil MX: acepto «" + ownerNum + "» y su forma en JID «" + ownerAlias + "».");
+  } else {
+    log.warn("OWNER_NUMBER está vacío en .env — configura OWNER_NUMBER=tu_numero en .env o usa /admin_set <número> desde la cuenta del bot.");
   }
 
   // ── Globals legacy de Ginko ─────────────────────────────────────
-  // 21 comandos portados (self, kick, setprefix, setowner...) leen
-  // global.owner y global.mess. Sin definirlos, el primer uso lanza
-  // TypeError en runtime (global.owner.map sobre undefined).
-  globalThis.owner = ownerNum ? Array.from(new Set([ownerNum, ownerAlias].filter(Boolean))) : [];
+  // Se cargan todas las fuentes (.env, CREATORS, OWNERS, data/creadores.json,
+  // owner_jid guardado y alias MX) sin sobrescribirse entre sí.
+  loadExtraOwners(null);
   globalThis.links = {
     channel: process.env.CHANNEL_LINK || "https://whatsapp.com/channel/0029VbDBJk4BfxoCBx5ov41y",
     channelCode: process.env.CHANNEL_CODE || "0029VbDBJk4BfxoCBx5ov41y",
@@ -389,13 +420,11 @@ async function main() {
   };
 
   engine.on("connected", user => {
-    const u = user?.id?.split(":")[0] || "?";
+    const u = String(user?.id || "").split("@")[0].split(":")[0] || "?";
     const jid = u + "@s.whatsapp.net";
     process.env.BOT_JID = jid;
-    // El teléfono vinculado controla su propia sesión; los dueños añadidos
-    // se guardan por cuenta y no se mezclan con los de otros bots.
+    // Reconstruye global.owner combinando dueños extra por cuenta + env + creadores.json.
     loadExtraOwners({ user });
-
   });
 
   // Las APIs de respaldo se configuran ANTES de cargar los comandos: si no,
@@ -417,6 +446,11 @@ async function main() {
     onReady: async s => {
       globalThis.sock = s;
       startGroupPlanWatcher(s);
+      iniciarProgramador(s);
+      try {
+        const grupoMod = await import("../cmds/group/grupo.js");
+        if (typeof grupoMod.iniciarHorarios === "function") grupoMod.iniciarHorarios(s);
+      } catch {}
       try {
         const eventsMod = await import("#events");
         if (typeof eventsMod.default === "function") eventsMod.default(s);
@@ -433,7 +467,7 @@ async function main() {
         nombre: s?.user?.name || s?.user?.id || "?",
         comandos: typeof router.countUnique === "function" ? router.countUnique() : 0,
         prefijo: router.PREFIX || ".",
-        web: `http://127.0.0.1:${process.env.PORT || 3000}`,
+        web: webEnabled ? `http://127.0.0.1:${process.env.PORT || 3000}` : "desactivado (WEB_PANEL=0)",
       }));
       console.log("  " + ui.COLOR.tenue("el registro de lo que pasa va aquí abajo.") + "\n");
     },
@@ -449,6 +483,7 @@ let down = false;
 async function shutdown(engine, db) {
   if (down) return; down = true;
   log.warn("Apagando...");
+  try { detenerProgramador(); } catch {}
   try { await engine.shutdown(); } catch {}
   try { db.close(); } catch {}
   process.exit(0);

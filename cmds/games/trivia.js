@@ -6,7 +6,7 @@
  */
 // Trivia — juego de preguntas con botones interactivos
 
-import sharp from 'sharp';
+import { getSharp } from '../../src/lib/lite-mode.js';
 import { quickReply, sendInteractive } from '#interactive';
 
 const QUESTIONS = [
@@ -57,6 +57,7 @@ async function renderTrivia(question, opts, score, qNum, total) {
   }
 
   svg += `</svg>`;
+  const sharp = await getSharp();
   return sharp(Buffer.from(svg)).png().toBuffer();
 }
 

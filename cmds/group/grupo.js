@@ -128,17 +128,28 @@ export async function procesarHorarios(sock) {
   }
 }
 
-export function iniciarHorarios(sock) {
-  if (sock._leviGroupSchedule) return;
+let _horariosSock = null;
+let _horariosTimer = null;
 
-  const timer = setInterval(() => {
-    procesarHorarios(sock).catch(() => {});
+export function iniciarHorarios(sock) {
+  _horariosSock = sock || _horariosSock;
+  if (_horariosTimer) return;
+
+  _horariosTimer = setInterval(() => {
+    if (_horariosSock) procesarHorarios(_horariosSock).catch(() => {});
   }, 30000);
 
-  timer.unref?.();
-  sock._leviGroupSchedule = timer;
+  _horariosTimer.unref?.();
 
-  procesarHorarios(sock).catch(() => {});
+  if (_horariosSock) procesarHorarios(_horariosSock).catch(() => {});
+}
+
+export function detenerHorarios() {
+  if (_horariosTimer) {
+    clearInterval(_horariosTimer);
+    _horariosTimer = null;
+  }
+  _horariosSock = null;
 }
 
 // ============================================================

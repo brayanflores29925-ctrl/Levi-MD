@@ -9,12 +9,16 @@
 //  Simple, eficiente, sin dependencias externas.
 // ═══════════════════════════════════════════════════════════════════
 
+import { liteLimits } from "../lib/lite-mode.js";
+
 export class TtlCache {
   #map = new Map();
   #defaultTtl;
+  #maxSize;
 
-  constructor(defaultTtlMs = 300_000) {
+  constructor(defaultTtlMs = 300_000, maxSize = 0) {
     this.#defaultTtl = defaultTtlMs;
+    this.#maxSize = maxSize || liteLimits().ttlCacheMax;
   }
 
   #isExpired(entry) {
@@ -32,7 +36,11 @@ export class TtlCache {
   }
 
   set(key, data, ttl) {
+    if (this.#map.has(key)) this.#map.delete(key);
     this.#map.set(key, { data, ts: Date.now(), ttl: ttl || this.#defaultTtl });
+    while (this.#map.size > this.#maxSize) {
+      this.#map.delete(this.#map.keys().next().value);
+    }
   }
 
   delete(key) {

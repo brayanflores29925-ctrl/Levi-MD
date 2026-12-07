@@ -20,8 +20,7 @@
 //    attp3 → texto que cambia de color.
 // ═══════════════════════════════════════════════════════════════════
 
-import sharp from "sharp";
-import webp from "node-webpmux";
+import { getSharp, getWebpMux } from "../lib/lite-mode.js";
 
 export const VARIANTES = ["attp", "attp2", "attp3"];
 export const LADO = 512;
@@ -103,11 +102,12 @@ export function svgFotograma(texto, { variante = "attp", frame = 0, frames = FPS
  */
 export async function generarAttp(texto, {
   variante = "attp",
-  renderizador = (svg) => sharp(svg).webp({ quality: 80 }).toBuffer(),
+  renderizador = async (svg) => (await getSharp())(svg).webp({ quality: 80 }).toBuffer(),
   frames = FPS * DURACION_S,
 } = {}) {
   const cual = VARIANTES.includes(variante) ? variante : "attp";
   const limpio = limpiarTextoAttp(texto);
+  const webp = await getWebpMux();
   const total = Math.max(1, Math.min(Number(frames) || FPS * DURACION_S, 60));
   const fotogramas = [];
   for (let i = 0; i < total; i++) {

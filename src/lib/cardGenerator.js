@@ -9,7 +9,7 @@
 //  Produce tarjetas PNG de alta resolución para .profile, .level y .welcome
 // ═══════════════════════════════════════════════════════════════════
 
-import sharp from "sharp";
+import { getSharp } from "./lite-mode.js";
 import axios from "axios";
 
 /**
@@ -33,6 +33,7 @@ async function getCircularAvatar(avatarUrl, size = 140) {
       </svg>
     `);
 
+    const sharp = await getSharp();
     return await sharp(inputBuffer)
       .resize(size, size, { fit: "cover" })
       .composite([{ input: circleMask, blend: "dest-in" }])
@@ -149,6 +150,7 @@ export async function generateProfileCard({
     });
   }
 
+  const sharp = await getSharp();
   return await sharp(Buffer.from(svg))
     .composite(composites)
     .png()
@@ -209,6 +211,7 @@ export async function generateWelcomeCard({
     composites.push({ input: circularAvatarBuffer, top: 150 - 65, left: 125 - 65 });
   }
 
+  const sharp = await getSharp();
   return await sharp(Buffer.from(svg))
     .composite(composites)
     .png()

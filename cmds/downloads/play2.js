@@ -9,7 +9,6 @@
 // ═══════════════════════════════════════════════════════════════════
 
 import axios from "axios";
-import ytdl from "@distube/ytdl-core";
 import { loadYtCookies } from "#downloader";
 import { searchYouTube, getYouTubeVideoId, getVideoInfoById } from "#lib/youtubeSearch";
 import { descargarVideoApis, esMp4Valido, extraerUrlVideoIzuka } from "#lib/play-fuentes";
@@ -182,6 +181,7 @@ export default {
           ? { headers: { Cookie: cookies, "User-Agent": UA } }
           : undefined;
 
+        const { default: ytdl } = await import("@distube/ytdl-core");
         const infoFull = await ytdl.getInfo(targetVideoUrl, { quality: "lowest", requestOptions });
         const format = ytdl.chooseFormat(infoFull.formats, { quality: "lowest" });
 

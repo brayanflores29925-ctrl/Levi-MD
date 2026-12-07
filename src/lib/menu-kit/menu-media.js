@@ -132,6 +132,9 @@ function esArchivo(p) {
  * @returns {{buffer:Buffer, path:string, datos:object}|null}
  */
 export function videoDelMenu() {
+  if (process.env.LITE_MODE === "1" || /^(0|off|false|no)$/i.test(String(process.env.MENU_VIDEO || "").trim())) {
+    return null;
+  }
   const candidatos = [
     process.env.MENU_VIDEO_PATH,
     // Panorámicos primero: el vídeo 1:1 se recorta en el chat y se ve

@@ -6,7 +6,7 @@
  */
 // Adivina el número — juego con botones interactivos
 
-import sharp from 'sharp';
+import { getSharp } from '../../src/lib/lite-mode.js';
 import { quickReply, sendInteractive } from '#interactive';
 
 const games = new Map();
@@ -27,6 +27,7 @@ async function renderGuess(clue, attempts, max) {
     <rect x="150" y="155" width="${bars * 20}" height="20" rx="10" fill="${color}"/>
     <text x="250" y="220" text-anchor="middle" font-family="monospace" font-size="14" fill="#aaa">Presiona un número del 1 al 100</text>
   </svg>`;
+  const sharp = await getSharp();
   return sharp(Buffer.from(svg)).png().toBuffer();
 }
 

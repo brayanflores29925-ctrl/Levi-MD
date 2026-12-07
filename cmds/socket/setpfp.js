@@ -5,8 +5,14 @@
  * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
  */
 import { botJid } from "#serialize";
-import * as Jimp from 'jimp';
+import { esOwner } from "#lib/owner-check";
 import db from '../../src/services/ginko-db.js';
+
+let _jimpMod = null;
+async function getJimp() {
+  if (!_jimpMod) _jimpMod = await import('jimp');
+  return _jimpMod;
+}
 
 /**
  * Recorta al centro cuadrado y deja dos versiones de la foto.
@@ -21,6 +27,7 @@ import db from '../../src/services/ginko-db.js';
  * depende de qué versión tenga cada quien instalada.
  */
 async function resizeImage(media) {
+  const Jimp = await getJimp();
   const JimpMod = Jimp.Jimp || Jimp.default || Jimp;
   const leer = Jimp.read || JimpMod.read || JimpMod.fromBuffer;
   if (typeof leer !== "function") throw new Error("esta versión de jimp no sabe leer imágenes");
@@ -77,7 +84,7 @@ export default {
   run: async ({ msg, sock, args }) => {
     const idBot = botJid(sock);
     const config = db.getSettings(idBot) || {};
-    const isOwner2 = [idBot, ...(config.owner ? [config.owner] : []), ...global.owner.map(num => num + '@s.whatsapp.net')].includes(msg.sender);
+    const isOwner2 = esOwner({ msg, sock, config });
     if (!isOwner2) return msg.reply(global.mess.socket);
     const q = msg.quoted || msg;
     const mime = (q.msg || q).mimetype || q.mediaType || '';

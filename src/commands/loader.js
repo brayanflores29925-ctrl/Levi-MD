@@ -77,7 +77,8 @@ function wrapGinkoCmd(gk) {
   };
 }
 
-export async function loadCommands() {
+export async function loadCommands(opts = {}) {
+  const bustCache = !!opts.bustCache;
   const commands = new Map();
   const befores = [];
   if (!fs.existsSync(CMDS_DIR)) return commands;
@@ -85,10 +86,11 @@ export async function loadCommands() {
   const files = scanFiles(CMDS_DIR);
   let shinCount = 0, ginkoCount = 0;
   let dupeCount = 0;
+  const stamp = bustCache ? `?t=${Date.now()}` : "";
 
   for (const filePath of files) {
     try {
-      const mod = await import(pathToFileURL(filePath).href + "?t=" + Date.now());
+      const mod = await import(pathToFileURL(filePath).href + stamp);
       const cmd = mod.default || mod;
 
       if (typeof mod.before === "function") {
@@ -142,8 +144,12 @@ export async function reloadCommand(name, commands) {
     if (typeof cmd.handler === "function") shinCmd = { ...cmd };
     else if (cmd.command && typeof cmd.run === "function") shinCmd = wrapGinkoCmd(cmd);
     else return false;
-    commands.set(name, { ...shinCmd, name, file: current.file });
-    log.success("Recargado: " + name);
+    const updated = { ...shinCmd, name: current.name || name, file: current.file };
+    commands.set(updated.name, updated);
+    if (Array.isArray(updated.aliases)) {
+      for (const alias of updated.aliases) commands.set(alias, updated);
+    }
+    log.success("Recargado: " + updated.name);
     return true;
   } catch (err) {
     log.error("Recarga " + name + ": " + (err.message || err));

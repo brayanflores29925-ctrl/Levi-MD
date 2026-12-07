@@ -89,6 +89,7 @@ const DEPENDENCIAS = {
 const SCRIPTS = {
   start: "Arranca el bot con el panel de la consola. Pregunta el número si hace falta.",
   "start:code": "Igual, pidiendo el código de vinculación.",
+  "start:lite": "Arranca en modo LITE (bajo consumo de RAM, carga diferida, sin panel web ni video de menú, 0 funciones eliminadas).",
   "start:keep": "Arranca sin panel (vigía), pensado para un servicio.",
   vigia: "El vigilante: levanta el bot y lo recoge si se cae.",
   panel: "El panel web solo, sin el bot.",

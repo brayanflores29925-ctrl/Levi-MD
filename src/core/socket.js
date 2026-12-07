@@ -30,6 +30,7 @@ import NodeCache from "node-cache";
 import log from "#logger";
 import { instalar as instalarStickerSonido } from "../lib/patchStickerSonido.js";
 import { estilizar } from "#lib/theme";
+import { liteLimits } from "../lib/lite-mode.js";
 
 export { getCachedMeta, setCachedMeta, deleteCachedMeta };
 
@@ -121,23 +122,26 @@ export function connectSocket(engine, opts) {
   let lastRestartAt = 0;
   let patientWarned = false;
   let avisoSinNumero = false;
+  const limits = liteLimits();
   const MAX_RETRIES = 15;
   const msgStore = new Map();
-  // Tope ÚNICO del msgStore: envíos y recibidos comparten el mismo Map.
-  // (Antes: 500 en el lado recibido y 1000 en el enviado — el tamaño
-  // real dependía de qué lado truncara antes.)
-  const SMAX = 1000;
+  // Tope ÚNICO del msgStore: acotado según LITE_MODE para evitar picos de RAM.
+  const SMAX = limits.msgStoreMax;
   const SK = "__sent__:";
-
-  const msgRetryCounterCache = new NodeCache({ stdTTL: 3600, checkperiod: 600, useClones: false });
+  let fetchedGroupsOnce = false;
 
   function remove(s) {
     if (!s) return;
+    try { if (s._saveCredsTimer) { clearTimeout(s._saveCredsTimer); s._saveCredsTimer = null; } } catch {}
     try { s.ev.removeAllListeners(); } catch {}
+    try { s.ws?.removeAllListeners?.(); } catch {}
     try { s.ws?.close(); } catch {}
     try { s.end?.(new Error("replaced")); } catch {}
     try { s.msgRetryCounterCache?.close(); } catch {}
     try { s._signalKeyCache?.close(); } catch {}
+    if (engine.getSock?.() === s) {
+      try { engine.setSock?.(null); } catch {}
+    }
   }
 
   // Nunca borrar credenciales sin autorización explícita.
@@ -160,25 +164,43 @@ export function connectSocket(engine, opts) {
     if (isRestarting) return;
     isRestarting = true;
 
-    engine.transit(engine.LIFECYCLE.CONNECT);
-    log.gray("Conectando con WhatsApp...");
+    try {
+      engine.transit(engine.LIFECYCLE.CONNECT);
+      log.gray("Conectando con WhatsApp...");
 
-    const { state, saveCreds: sc, resetSignalKeys: authResetSignalKeys } = await useSQLiteAuthState(sessionDir);
+      const { state, saveCreds: sc, resetSignalKeys: authResetSignalKeys } = await useSQLiteAuthState(sessionDir);
 
-    let ver;
-    try { const v = await obtenerVersion(); ver = v.version; }
-    // Fallback verificado en vivo (2026-09): 1044802095 conecta y da QR.
-    catch { ver = [2, 3000, 1044802095]; }
+      let ver;
+      try { const v = await obtenerVersion(); ver = v.version; }
+      // Fallback verificado en vivo (2026-09): 1044802095 conecta y da QR.
+      catch { ver = [2, 3000, 1044802095]; }
 
-    let saveTimer;
-    const saveCreds = () => { clearTimeout(saveTimer); saveTimer = setTimeout(sc, 2000); };
+      let saveTimer;
+      const saveCreds = () => {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => { Promise.resolve(sc()).catch(() => {}); }, 2000);
+        if (sock) sock._saveCredsTimer = saveTimer;
+      };
 
-    console.info = () => {};
-    console.debug = () => {};
+      console.info = () => {};
+      console.debug = () => {};
 
-    const signalKeyCache = new NodeCache({ stdTTL: 300, checkperiod: 120, useClones: false });
+      // Cachés frescas y acotadas por conexión: antes msgRetryCounterCache se
+      // cerraba en remove(s) y se reutilizaba sin TTL en todas las reconexiones.
+      const msgRetryCounterCache = new NodeCache({
+        stdTTL: limits.retryCacheTtlSec,
+        checkperiod: 300,
+        maxKeys: limits.retryCacheMax,
+        useClones: false,
+      });
+      const signalKeyCache = new NodeCache({
+        stdTTL: limits.signalCacheTtlSec,
+        checkperiod: 120,
+        maxKeys: limits.signalCacheMax,
+        useClones: false,
+      });
 
-    const s = crearSocket({
+      const s = crearSocket({
       version: ver,
       logger: pino({ level: "silent" }),
       browser: Browsers.macOS("Chrome"),
@@ -207,6 +229,7 @@ export function connectSocket(engine, opts) {
     });
 
     sock = s;
+    try { engine.setSock?.(s); } catch {}
     patchGroupMetadata(s);
     // El conector guarda las parejas LID ↔ teléfono en el auth state: desde
     // aquí la capa LID puede preguntárselas (local, sin red) en vez de
@@ -255,6 +278,12 @@ export function connectSocket(engine, opts) {
       lid.aprender(lidJid, pnJid);
     });
     s.ev.on("groups.update", (updates) => { for (const u of (updates || [])) deleteCachedMeta(u.id); });
+    if (watchdog) {
+      const softTick = () => { try { watchdog.tick(); } catch {} };
+      s.ev.on("messages.update", softTick);
+      s.ev.on("message-receipt.update", softTick);
+      s.ev.on("presence.update", softTick);
+    }
     s.sendText = (j, t, q, o) => s.sendMessage(j, { text: t, ...o }, { quoted: q });
     s.reply = (j, t, q, o) => {
       const content = typeof t === "string" ? { text: t } : (t || {});
@@ -509,17 +538,21 @@ export function connectSocket(engine, opts) {
         // Resolver metadata del canal oficial en background
         resolveChannel(s, db).catch(() => {});
 
-        // B2.2: log estilo Ginko — "Grupos: X" al conectar, y el dato queda
-        // disponible para el panel /health. Con setTimeout para no frenar la
-        // transición READY; si falla no pasa nada (el contador queda en 0).
-        setTimeout(async () => {
-          try {
-            const groups = await s.groupFetchAllParticipating();
-            const n = Object.keys(groups || {}).length;
-            if (typeof engine.setGroupCount === "function") engine.setGroupCount(n);
-            log.info("Grupos: " + n);
-          } catch {}
-        }, 1500);
+        // En LITE_MODE (o tras reconexiones) evitamos pedir TODOS los grupos
+        // de golpe a WhatsApp (picos de RAM y tráfico innecesarios).
+        if (!limits.skipGroupFetch && !fetchedGroupsOnce) {
+          fetchedGroupsOnce = true;
+          const tGroups = setTimeout(async () => {
+            if (sock !== s) return;
+            try {
+              const groups = await s.groupFetchAllParticipating();
+              const n = Object.keys(groups || {}).length;
+              if (typeof engine.setGroupCount === "function") engine.setGroupCount(n);
+              log.info("Grupos: " + n);
+            } catch {}
+          }, 1500);
+          tGroups.unref?.();
+        }
         if (engine.getState() < engine.LIFECYCLE.RUNNING) engine.transit(engine.LIFECYCLE.RUNNING);
         if (watchdog) watchdog.tick();
       }
@@ -706,6 +739,14 @@ export function connectSocket(engine, opts) {
 
     isRestarting = false;
     return s;
+    } catch (err) {
+      isRestarting = false;
+      log.error("Error al iniciar/reconectar socket: " + (err?.message || err));
+      const d = backoffDelay();
+      const tRetry = setTimeout(() => { start().catch(() => {}); }, d);
+      tRetry.unref?.();
+      return null;
+    }
   }
 
   return { start, getSocket: () => sock };

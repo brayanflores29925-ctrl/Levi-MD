@@ -7,7 +7,7 @@
 // Kuro Slash — juego de reacción tipo KURO SLASH con botones y canvas
 // El usuario debe presionar el botón correcto lo más rápido posible
 
-import sharp from 'sharp';
+import { getSharp } from '../../src/lib/lite-mode.js';
 import { quickReply, sendInteractive } from '#interactive';
 
 const COLORS = ['🔴', '🔵', '🟢', '🟡', '🟣', '🟠'];
@@ -57,6 +57,7 @@ async function renderBoard(state) {
   }
 
   svg += `</svg>`;
+  const sharp = await getSharp();
   return sharp(Buffer.from(svg)).png().toBuffer();
 }
 

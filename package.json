@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node scripts/consola.mjs",
     "start:code": "node scripts/consola.mjs --code",
+    "start:lite": "LITE_MODE=1 MENU_VIDEO=0 WEB_PANEL=0 YTDLP_AUTO_UPDATE=0 node --max-old-space-size=384 index.js",
     "vigia": "node scripts/vigia.mjs",
     "panel": "node scripts/panel.mjs",
     "panel:vivir": "node scripts/panel.mjs --vivir",
