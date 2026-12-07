@@ -28,6 +28,7 @@ const captions = {
   tableflip: (from, to) => from === to ? 'volcó la mesa de la frustración.' : 'volcó la mesa por',
   yeet: (from, to) => from === to ? 'se lanzó por los aires.' : 'lanzó por los aires a',
   peck: (from, to) => from === to ? 'se dio un piquito en el espejo.' : 'le dio un piquito a',
+  shoot: (from, to) => from === to ? 'disparó al aire en modo épico.' : 'le disparó (de broma anime) a',
   peek: (from, to) => from === to ? 'está espiando detrás de una puerta por diversión.' : 'está espiando a',
   comfort: (from, to) => from === to ? 'se está consolando a sí mismo.' : 'está consolando a',
   thinkhard: (from, to) => from === to ? 'se quedó pensando muy intensamente.' : 'está pensando profundamente en',
@@ -112,6 +113,7 @@ const alias = {
   tableflip: ['tableflip','mesa'],
   yeet: ['yeet','lanzar'],
   peck: ['peck','piquito'],
+  shoot: ['shoot','disparar'],
   angry: ['angry','enojado','enojada'],
   bleh: ['bleh','meh'],
   bored: ['bored','aburrido','aburrida'],
@@ -185,7 +187,7 @@ export default {
   // Ojo: 'besar', 'pensar' y 'mirar' estaban DOS veces en esta
   // lista. El cargador se queda con el primero y el segundo no
   // se ejecuta jamás; por eso algunas reacciones no respondían.
-  command: ['patear','poke','feed','baka','nod','shrug','thumbsup','handshake','yawn','lurk','facepalm','tableflip','yeet','peck','angry','enojado','enojada','bleh','meh','bored','aburrido','aburrida','clap','aplaudir','coffee','cafe','dramatic','drama','drunk','ebria','ebrio','cold','impregnate','preg','preñar','embarazar','kisscheek','beso','besar','laugh','reír','love','amor','pout','mueca','punch','golpear','run','correr','sad','triste','scared','asustado','asustada','seduce','seducir','shy','timido','timida','sleep','dormir','smoke','fumar','spit','escupir','step','pisar','think','pensar','walk','caminar','hug','abrazar','kill','matar','eat','nom','comer','kiss','muak','wink','guiñar','pat','acariciar','happy','feliz','bully','molestar','bite','morder','blush','sonrojarse','wave','saludar','bath','bañarse','smug','presumir','smile','sonreir','highfive','chocar','handhold','tomar','cringe','avergonzarse','asco','bonk','golpe','cry','llorar','lick','lamer','slap','bofetada','dance','bailar','cuddle','acurrucar','sing','cantar','tickle','cosquillas','scream','gritar','push','empujar','nope','nop','jump','saltar','heat','calor','gaming','jugar','draw','dibujar','call','llamar','snuggle','acurrucarse','blowkiss','besito','trip','tropezar','stare','mirar','sniff','oler','curious','curioso','curiosa','thinkhard','comfort','consolar','peek'],
+  command: ['patear','poke','feed','baka','nod','shrug','thumbsup','handshake','yawn','lurk','facepalm','tableflip','yeet','peck','shoot','disparar','angry','enojado','enojada','bleh','meh','bored','aburrido','aburrida','clap','aplaudir','coffee','cafe','dramatic','drama','drunk','ebria','ebrio','cold','impregnate','preg','preñar','embarazar','kisscheek','beso','besar','laugh','reír','love','amor','pout','mueca','punch','golpear','run','correr','sad','triste','scared','asustado','asustada','seduce','seducir','shy','timido','timida','sleep','dormir','smoke','fumar','spit','escupir','step','pisar','think','pensar','walk','caminar','hug','abrazar','kill','matar','eat','nom','comer','kiss','muak','wink','guiñar','pat','acariciar','happy','feliz','bully','molestar','bite','morder','blush','sonrojarse','wave','saludar','bath','bañarse','smug','presumir','smile','sonreir','highfive','chocar','handhold','tomar','cringe','avergonzarse','asco','bonk','golpe','cry','llorar','lick','lamer','slap','bofetada','dance','bailar','cuddle','acurrucar','sing','cantar','tickle','cosquillas','scream','gritar','push','empujar','nope','nop','jump','saltar','heat','calor','gaming','jugar','draw','dibujar','call','llamar','snuggle','acurrucarse','blowkiss','besito','trip','tropezar','stare','mirar','sniff','oler','curious','curioso','curiosa','thinkhard','comfort','consolar','peek'],
   category: 'anime',
   description: 'Comandos de reacciones de anime.',
   run: async ({ msg, sock, usedPrefix, command }) => {

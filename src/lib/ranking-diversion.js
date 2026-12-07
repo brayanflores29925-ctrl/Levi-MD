@@ -74,7 +74,7 @@ export const RANKINGS = Object.freeze({
   rankgay: { titulo: "Top gays", emoji: "🏳️‍🌈", descripcion: "el medidor arcoíris del grupo" },
   ranklindo: { titulo: "Top lindos", emoji: "✨", descripcion: "las caras más lindas del grupo" },
   rankcornudos: { titulo: "Top cornudos", emoji: "🐮", descripcion: "el ranking más incómodo del grupo" },
-  ranknazis: { titulo: "Top nazis", emoji: "📏", descripcion: "los más intensos con las reglas" },
+  ranknazis: { titulo: "Top malos (estrictos)", emoji: "📏", descripcion: "los más estrictos e intensos con las reglas" },
   rankotaku: { titulo: "Top otakus", emoji: "⛩️", descripcion: "quién no se pierde ni un anime" },
   ranklesbianas: { titulo: "Top lesbianas", emoji: "🏳️‍🌈", descripcion: "el medidor del grupo" },
   rankinfieles: { titulo: "Top infieles", emoji: "💔", descripcion: "ranking de broma, no acusaciones" },
