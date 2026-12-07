@@ -36,6 +36,7 @@ import { installLogFilter } from "../src/services/log-filter.js";
 import { installAntiCrash } from "../src/services/anti-crash.js";
 import { createTempCleaner } from "../src/services/temp-cleaner.js";
 import { createMemoryMonitor } from "../src/services/memory-monitor.js";
+import { startGroupPlanWatcher } from "../src/lib/group-plans.js";
 
 // Consola limpia (sin el ruido de cifrado de libsignal) y que un corte de
 // red suelto no tumbe al bot. Van antes de conectar con WhatsApp.
@@ -415,6 +416,7 @@ async function main() {
     onMessage: (s, m) => router.handle(s, m),
     onReady: async s => {
       globalThis.sock = s;
+      startGroupPlanWatcher(s);
       try {
         const eventsMod = await import("#events");
         if (typeof eventsMod.default === "function") eventsMod.default(s);
