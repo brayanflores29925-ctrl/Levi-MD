@@ -5,17 +5,17 @@
  * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
  */
 import { botJid } from "#serialize";
+import { esOwner } from "#lib/owner-check";
 import db from '../../src/services/ginko-db.js';
 import { state } from '#lib/theme';
 export default {
-  command: ['leave', 'salir'],
+  command: ['leave', 'salir', 'leavegroup'],
   category: 'socket',
   description: 'Salir de un grupo.',
   run: async ({ msg, sock, args, usedPrefix, command }) => {
     const botId = botJid(sock);
     const config = db.getSettings(botId) || {};
-    const isOwner = config.owner;
-    const isSocketOwner = [botId, ...(isOwner ? [isOwner] : []), ...global.owner.map(num => num + '@s.whatsapp.net')].includes(msg.sender);
+    const isSocketOwner = esOwner({ msg, sock, config });
     if (!isSocketOwner) return msg.reply(global.mess.socket);
     const groupId = args[0] || msg.chat;
     try {

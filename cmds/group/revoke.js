@@ -7,9 +7,11 @@
 
 import { state } from '#lib/theme';
 export default {
-  command: ['revoke', 'restablecer'],
+  command: ['revoke', 'restablecer', 'revokeinvite'],
   category: 'group',
   description: 'Restablecer el enlace del grupo.',
+  groupOnly: true,
+  isAdmin: true,
   botAdmin: true,
   run: async ({ msg, sock, usedPrefix, command }) => {
     try {
