@@ -10,6 +10,18 @@ El comando sigue la rama `main`; puede cambiar con el tiempo. Para inspeccionar 
 
 Sigue las instrucciones para instalar las dependencias y vincular WhatsApp. Mantén privados `.env`, las bases de datos y los archivos de sesión. No elimines la sesión si deseas conservar el vínculo.
 
+## Arranque recomendado en Modo Lite
+
+En teléfonos con poca memoria RAM se recomienda iniciar la **Edición Lite** (conserva todos los comandos con menor consumo de memoria y sin abrir el panel web ni enviar video en el menú):
+
+```sh
+cp -n .env.example .env
+# Configura OWNER_NUMBER en .env (solo dígitos con código de país)
+npm run start:lite
+```
+
+Consulta [docs/LITE.md](LITE.md) para ver todas las variables disponibles (`LITE_MODE`, `WEB_PANEL`, `MENU_VIDEO`, `MENU_AUDIO`, `WELCOME_CARD`, `SKIP_GROUP_FETCH`).
+
 ## Laboratorio reproducible
 
 Desde una copia Git limpia con Node 22.5+, npm 10+ y Git:
