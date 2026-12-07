@@ -2,7 +2,7 @@
 
 <img src="docs/assets/levi-anim.svg" alt="Levi-MD — bot de WhatsApp" width="100%">
 
-<img src="assets/levi-card.jpg" alt="Levi, la mascota del bot" width="340">
+<img src="assets/imagenes/levi-menu-1.jpg" alt="Levi, la mascota del bot" width="340">
 
 # Levi-MD
 

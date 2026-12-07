@@ -137,13 +137,7 @@ export function videoDelMenu() {
   }
   const candidatos = [
     process.env.MENU_VIDEO_PATH,
-    // Panorámicos primero: el vídeo 1:1 se recorta en el chat y se ve
-    // como un cuadrado. Si no están los wide, cae a los cuadrados viejos
-    // (y entonces se avisa en el log: assets viejos no rompen el menú).
     path.join(DIR_VIDEO, "menu-1-wide.mp4"),
-    path.join(DIR_VIDEO, "menu-2-wide.mp4"),
-    path.join(DIR_VIDEO, "menu-1.mp4"),
-    path.join(DIR_VIDEO, "menu-2.mp4"),
   ].filter(Boolean);
 
   for (const p of candidatos) {
@@ -186,7 +180,7 @@ export function miniaturaDelMenu() {
 
 /**
  * Portada principal HD normal del `.menu` (sin Foto Live ni badge GIF).
- * Prioriza `MENU_COVER_PATH`, luego la portada oficial `assets/brand/waguri-main.jpg`,
+ * Prioriza `MENU_COVER_PATH`, luego la portada oficial `assets/imagenes/levi-menu-1.jpg`,
  * y cae a `portadaLiveDelMenu()` o a la portada temática si faltara.
  *
  * @returns {{buffer:Buffer, path:string}|null}
@@ -195,7 +189,6 @@ export function portadaPrincipalDelMenu() {
   const candidatos = [
     process.env.MENU_COVER_PATH,
     path.join(RAIZ, "assets/imagenes/levi-menu-1.jpg"),
-    path.join(DIR_MARCA, "waguri-main.jpg"),
   ].filter(Boolean);
 
   for (const p of candidatos) {
@@ -210,25 +203,31 @@ export function portadaPrincipalDelMenu() {
   return portadaLiveDelMenu() || portadaDelMenu();
 }
 
-const ARCHIVO_POR_CATEGORIA = {
-  anime: "waguri-pastel.jpg",
-  gacha: "waguri-pastel.jpg",
-  stickers: "waguri-pastel.jpg",
-  profile: "waguri-pastel.jpg",
-  info: "waguri-pastel.jpg",
-  downloads: "waguri-invierno.jpg",
-  economy: "waguri-invierno.jpg",
-  utils: "waguri-invierno.jpg",
-  utility: "waguri-invierno.jpg",
-  main: "waguri-invierno.jpg",
-  games: "waguri-pop.jpg",
-  fun: "waguri-pop.jpg",
-  group: "waguri-pop.jpg",
-  socket: "waguri-pop.jpg",
-  owner: "waguri-pop.jpg",
-  nsfw: "waguri-pop.jpg",
-  otros: "waguri-pop.jpg",
-};
+const CATEGORIAS_CON_PORTADA = [
+  "anime",
+  "gacha",
+  "stickers",
+  "profile",
+  "info",
+  "downloads",
+  "economy",
+  "utils",
+  "utility",
+  "main",
+  "games",
+  "fun",
+  "group",
+  "socket",
+  "owner",
+  "nsfw",
+  "otros",
+];
+
+const PORTADAS_LEVI = [
+  "assets/imagenes/levi-menu-1.jpg",
+  "assets/imagenes/levi-menu-2.jpg",
+  "assets/imagenes/levi-menu-3.jpg",
+];
 
 /**
  * Portada HD específica para cada categoría de menú (`.menu <cat>`,
@@ -240,10 +239,9 @@ const ARCHIVO_POR_CATEGORIA = {
  */
 export function portadaDeCategoria(categoria = "") {
   const cat = String(categoria || "").trim().toLowerCase();
-  const archivo = ARCHIVO_POR_CATEGORIA[cat];
-  if (archivo) {
-    const levi = ["assets/imagenes/levi-menu-1.jpg", "assets/imagenes/levi-menu-2.jpg", "assets/imagenes/levi-menu-3.jpg"];
-    const p = path.join(RAIZ, levi[Object.keys(ARCHIVO_POR_CATEGORIA).indexOf(cat) % levi.length]);
+  const idx = CATEGORIAS_CON_PORTADA.indexOf(cat);
+  if (idx !== -1) {
+    const p = path.join(RAIZ, PORTADAS_LEVI[idx % PORTADAS_LEVI.length]);
     if (esArchivo(p)) {
       try {
         return { buffer: fs.readFileSync(p), path: p, categoria: cat };
