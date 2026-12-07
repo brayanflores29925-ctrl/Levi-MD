@@ -128,7 +128,10 @@ export function buildEnrichedMessage(sock, ctx, extra = {}) {
   const msg = {
     // ── Identidad ────────────────────────────────────────────────
     chat: ctx.chatId,
+    chatId: ctx.chatId,
     sender: ctx.senderId,
+    senderId: ctx.senderId,
+    full: full,
     // Las dos caras del remitente. `sender` es la llave estable (teléfono
     // cuando se conoce); estas dos permiten mostrar o comparar la otra.
     senderPn: ctx.senderPn || "",
@@ -215,6 +218,9 @@ export function buildEnrichedMessage(sock, ctx, extra = {}) {
       id: ci.stanzaId,
       stanzaId: ci.stanzaId,
       sender: ci.participant || "",
+      senderId: ci.participant || "",
+      chatId: ctx.chatId,
+      full: full,
       text:
         qMsg?.conversation ||
         qMsg?.extendedTextMessage?.text ||
