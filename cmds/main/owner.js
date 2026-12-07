@@ -73,8 +73,9 @@ export default {
     const ownerJid = engine?.getOwnerJid?.() || "";
     const digits = ownerDigits(ownerJid);
     const ownerNum = digits ? "+" + digits : "";
+    const senderIsOwner = typeof ctx?.isOwner === "function" ? !!ctx.isOwner(ownerJid) : !!ctx?.isOwner;
     const ownerName =
-      (ctx?.senderId && ctx?.isOwner && ctx?.full?.pushName) ? ctx.full.pushName
+      (ctx?.senderId && senderIsOwner && ctx?.full?.pushName) ? ctx.full.pushName
         : (engine?.getOwnerName ? engine.getOwnerName() : "El Owner");
 
     const cuerpo = boxMain("Owner", [

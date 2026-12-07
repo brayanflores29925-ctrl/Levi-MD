@@ -5,6 +5,7 @@
  * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
  */
 import { botJid } from "#serialize";
+import { esOwner } from "#lib/owner-check";
 import fetch from 'node-fetch';
 import db from '../../src/services/ginko-db.js';
 
@@ -34,7 +35,7 @@ export default {
   run: async ({ msg, sock, args }) => {
     const idBot = botJid(sock)
     let config = db.getSettings(idBot) || {}
-    const isOwner2 = [idBot, ...(config.owner ? [config.owner] : []), ...global.owner.map(num => num + '@s.whatsapp.net')].includes(msg.sender)
+    const isOwner2 = esOwner({ msg, sock, config });
     if (!isOwner2) return sock.reply(msg.chat, global.mess.socket, msg)
     const value = args.join(' ').trim()
     if (!value && !msg.quoted && !msg.message?.imageMessage && !msg.message?.videoMessage) {

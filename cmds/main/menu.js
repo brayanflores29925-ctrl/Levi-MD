@@ -300,7 +300,9 @@ export default {
     }
 
     // ── Ficha de Usuario y Estado del Bot ──
-    const userRole = ctx.isOwner ? "👑 Creador / Owner" : (ctx.isAdmin ? "🛡️ Administrador" : "👤 Usuario");
+    const isOwnerNow = typeof ctx.isOwner === "function" ? !!ctx.isOwner(engine?.getOwnerJid?.()) : !!ctx.isOwner;
+    const isAdminNow = !!ctx._facts?.isAdmins || (typeof ctx.isAdmin === "boolean" && ctx.isAdmin);
+    const userRole = isOwnerNow ? "👑 Creador / Owner" : (isAdminNow ? "🛡️ Administrador" : "👤 Usuario");
     const pushName = ctx.pushName || "Usuario";
     const senderNumber = (ctx.senderId || "").split("@")[0].split(":")[0];
 

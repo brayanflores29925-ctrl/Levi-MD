@@ -23,12 +23,13 @@
 // ═══════════════════════════════════════════════════════════════════
 
 import { downloadContentFromMessage } from "baileys";
-import { isAdmin, userPart, getCachedMeta } from "#serialize";
+import { isAdmin, getCachedMeta, getRealMessage } from "#serialize";
 import { readMore } from "../lib/formatter.js";
 import { getVerifiedQuoted, getChannelContext } from "../lib/contextBuilder.js";
 import * as lid from "../lib/lid.js";
+import { esOwner } from "../lib/owner-check.js";
 
-const MEDIA_KEY_RE = /imageMessage|videoMessage|stickerMessage|audioMessage|documentMessage/i;
+const MEDIA_KEY_RE = /imageMessage|videoMessage|ptvMessage|stickerMessage|audioMessage|documentMessage/i;
 
 /** Devuelve la clave del mensaje que contiene media, o null. */
 export function findMediaKey(obj) {
@@ -84,22 +85,38 @@ export async function resolveGroupFacts(sock, ctx, engine) {
   let isOwner = false;
   let groupMetadata = null;
 
-  // El dueño se resuelve SIEMPRE, también en privado: antes solo se
-  // calculaba dentro de un grupo y `msg.isOwner` salía falso en el chat
-  // privado, con lo que los comandos que lo consultan decían "solo el
-  // dueño" a quien sí lo era.
-  const ownerJid = engine?.getOwnerJid?.();
-  if (ownerJid) isOwner = !!ctx.isOwner?.(ownerJid) || lid.mismaPersona(ctx.senderId, ownerJid);
-
+  // En grupos cargamos metadatos primero para aprender parejas LID ↔ PN
+  // antes de evaluar isOwner (si no, el primer mensaje @lid del dueño falla).
   if (ctx.isGroup) {
-    isAdmins = await isAdmin(sock, ctx.chatId, ctx.senderId);
-    const botJid = sock?.user?.id;
-    if (botJid) isBotAdmins = await isAdmin(sock, ctx.chatId, botJid);
     groupMetadata =
       getCachedMeta(ctx.chatId) ||
       (await sock?.groupMetadata?.(ctx.chatId).catch(() => null)) ||
       null;
+    if (groupMetadata?.participants) {
+      lid.aprenderDeGrupo(groupMetadata);
+    }
+    isAdmins = await isAdmin(sock, ctx.chatId, ctx.senderId);
+    const botJid = sock?.user?.id;
+    if (botJid) isBotAdmins = await isAdmin(sock, ctx.chatId, botJid);
   }
+
+  // El dueño se resuelve SIEMPRE, incluso si ownerJid es null (ej. fromMe,
+  // .addowner, CREATORS, OWNERS o data/creadores.json) y también en privado.
+  const ownerJid = engine?.getOwnerJid?.() || "";
+  isOwner =
+    !!ctx.isOwner?.(ownerJid) ||
+    (!!ownerJid && lid.mismaPersona(ctx.senderId, ownerJid)) ||
+    esOwner({
+      msg: {
+        key: ctx.key || ctx.full?.key || {},
+        sender: ctx.senderId,
+        senderPn: ctx.senderPn,
+        senderLid: ctx.senderLid,
+      },
+      sock,
+      senderId: ctx.senderId,
+      extra: ownerJid ? [ownerJid] : [],
+    });
 
   return {
     isAdmins,
@@ -118,12 +135,22 @@ export async function resolveGroupFacts(sock, ctx, engine) {
  */
 export function buildEnrichedMessage(sock, ctx, extra = {}) {
   const full = ctx.full || {};
-  const inner = full.message || {};
+  const inner = getRealMessage(full.message) || full.message || {};
 
   ensureReplyShim(sock);
 
   const directMediaKey = findMediaKey(inner);
   const directInner = directMediaKey ? inner[directMediaKey] : null;
+  const ci =
+    inner?.extendedTextMessage?.contextInfo ||
+    inner?.imageMessage?.contextInfo ||
+    inner?.videoMessage?.contextInfo ||
+    inner?.ptvMessage?.contextInfo ||
+    inner?.documentMessage?.contextInfo ||
+    inner?.audioMessage?.contextInfo ||
+    inner?.stickerMessage?.contextInfo ||
+    directInner?.contextInfo ||
+    null;
 
   const msg = {
     // ── Identidad ────────────────────────────────────────────────
@@ -145,13 +172,13 @@ export function buildEnrichedMessage(sock, ctx, extra = {}) {
     // ── Contenido ────────────────────────────────────────────────
     text: ctx.text,
     body: ctx.text,
+    type: ctx.type || directMediaKey || "",
     command: extra.commandName || "",
     usedPrefix: ctx.usedPrefix || ".",
     message: inner,
     msg: directInner || inner,
     mimetype: directInner?.mimetype || "",
-    mentionedJid:
-      inner?.extendedTextMessage?.contextInfo?.mentionedJid || [],
+    mentionedJid: Array.isArray(ci?.mentionedJid) ? ci.mentionedJid : [],
     quoted: null,
 
     // ── Permisos (rellenados por resolveGroupFacts) ──────────────
@@ -162,12 +189,13 @@ export function buildEnrichedMessage(sock, ctx, extra = {}) {
 
     // ── Utilidades de respuesta ──────────────────────────────────
     readMore,
-    download: () => downloadMediaFromObject(full.message),
-    reply: async (content) => {
+    download: () => downloadMediaFromObject(inner),
+    reply: async (content, opts = {}) => {
+      const extraOpts = opts && typeof opts === "object" ? opts : {};
       if (typeof content === "string") {
-        return sock.sendMessage(ctx.chatId, { text: content }, { quoted: full });
+        return sock.sendMessage(ctx.chatId, { text: content, ...extraOpts }, { quoted: full });
       }
-      return sock.sendMessage(ctx.chatId, content, { quoted: full });
+      return sock.sendMessage(ctx.chatId, { ...(content || {}), ...extraOpts }, { quoted: full });
     },
     replyVerified: async (content, opts = {}) => {
       const vQuote = getVerifiedQuoted({
@@ -207,10 +235,9 @@ export function buildEnrichedMessage(sock, ctx, extra = {}) {
   };
 
   // ── Mensaje citado ─────────────────────────────────────────────
-  // Se cubren las dos formas en que Baileys puede traer la cita: texto
-  // extendido (lo normal) e imagen/video con caption.
-  const ci = full.message?.extendedTextMessage?.contextInfo;
-  const qMsg = ci?.quotedMessage;
+  // Reutiliza `ci` (ya cubre texto extendido, imagen, video, audio,
+  // documento y sticker, además de mensajes efímeros desenvueltos).
+  const qMsg = getRealMessage(ci?.quotedMessage) || ci?.quotedMessage;
   if (qMsg) {
     const qMediaKey = findMediaKey(qMsg);
     const qInner = qMediaKey ? qMsg[qMediaKey] : null;
@@ -251,7 +278,8 @@ export function buildEnrichedMessage(sock, ctx, extra = {}) {
  * completo que esperan hooks y handlers. Un solo camino, sin copias.
  */
 export async function buildCommandContext(sock, ctx, engine, extra = {}) {
-  const facts = extra.facts || (await resolveGroupFacts(sock, ctx, engine));
+  const facts = extra.facts || ctx?._facts || (await resolveGroupFacts(sock, ctx, engine));
+  if (ctx && !ctx._facts) ctx._facts = facts;
   const msg = buildEnrichedMessage(sock, ctx, extra);
   msg.isAdmin = facts.isAdmins;
   msg.isBotAdmin = facts.isBotAdmins;

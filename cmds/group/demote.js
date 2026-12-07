@@ -17,8 +17,8 @@ export default {
     if (!who) return msg.reply('《✧》 Menciona al usuario que deseas degradar de administrador.');
     try {
       const ownerGroup = groupMetadata?.owner || msg.chat.split('-')[0] + '@s.whatsapp.net';
-      const ownerList = Array.isArray(global.owner) ? global.owner : (global.owner ? [global.owner] : []);
-      const isOwnerBot = (jid) => ownerList.some(num => jid && jid.split('@')[0] === String(num).replace(/\D/g, ''));
+      const { esOwner } = await import('#lib/owner-check');
+      const isOwnerBot = (jid) => !!jid && esOwner({ senderId: jid, sock });
       const whoBase = who.split('@')[0];
       const participant = participants.find(p => p.id?.split('@')[0] === whoBase || p.lid?.split('@')[0] === whoBase);
       if (!participant?.admin) {

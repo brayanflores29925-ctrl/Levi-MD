@@ -14,8 +14,8 @@ export default {
   botAdmin: true,
   run: async ({ msg, sock, args, usedPrefix, command, groupMetadata, participants }) => {
     const ownerGroup = groupMetadata?.owner || msg.chat.split('-')[0] + '@s.whatsapp.net';
-    const ownerList = Array.isArray(global.owner) ? global.owner : (global.owner ? [global.owner] : []);
-    const isOwnerBot = (jid) => ownerList.some(num => jid && jid.split('@')[0] === String(num).replace(/\D/g, ''));
+    const { esOwner } = await import('#lib/owner-check');
+    const isOwnerBot = (jid) => !!jid && esOwner({ senderId: jid, sock });
     const botId = sock.decodeJid(sock.user.id);
     if (args[0] === 'num' || args[0] === 'listnum') {
       if (!args[1]) return msg.reply(`《✧》 Ingrese algún prefijo de un país\n> ✎ Ejemplo: *${usedPrefix + command} num +54*`);

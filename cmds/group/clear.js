@@ -18,20 +18,14 @@ const getLastActive = (usedTime) => {
 };
 
 
+import { esOwner } from "#lib/owner-check";
 const getDuration = start => { const ms = Date.now() - start; return ms < 1 ? 1 : ms; };
 const normalizeNumber = jid => String(jid).replace(/\D/g, '');
 
 const isPrivileged = (jid, sender) => {
-  const n = normalizeNumber(jid);
-  if (n === normalizeNumber(sender)) return true;
-  for (const list of [global.owner]) {
-    if (!list) continue;
-    for (const o of list) {
-      const id = typeof o === 'string' ? o : Array.isArray(o) ? o[0] : o?.jid;
-      if (normalizeNumber(id) === n) return true;
-    }
-  }
-  return false;
+  if (!jid) return false;
+  if (normalizeNumber(jid) === normalizeNumber(sender)) return true;
+  return esOwner({ senderId: jid });
 };
 
 export default {

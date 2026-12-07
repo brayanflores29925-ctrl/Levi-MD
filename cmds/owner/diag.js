@@ -16,6 +16,7 @@
 //  envío salió bien o falló: así se sabe si el teléfono pinta botones.
 // ═══════════════════════════════════════════════════════════════════
 import { esElOwner, soloDigitos, esLid } from "#lib/owner-check";
+import { botJid } from "#serialize";
 import db from "../../src/services/ginko-db.js";
 import { estadoGuardia, modoSeguro } from "#lib/wa-guard";
 
@@ -32,8 +33,7 @@ export default {
     usage: ".diag  ·  .diag botones  ·  .diag motor",
     async run({ msg, sock, args }) {
         const key = msg.key || {};
-        const idBot = sock?.user?.id || "";
-        const config = db.getSettings(idBot.split(":")[0] + "@s.whatsapp.net") || {};
+        const config = db.getSettings(botJid(sock)) || {};
         const quien = esElOwner({ msg, sock, config });
         const nodoBot = process.env.WA_BOT_NODE === "1";
         const pegadoDiag =

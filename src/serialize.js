@@ -160,24 +160,43 @@ export function serializeMessage(msg, sock) {
     };
   }
 
-  // Dueño: se compara por número (con la regla mexicana 521 = 52) y por la
-  // pareja LID ↔ teléfono. Antes, si el dueño escribía desde un chat LID y
-  // solo se conocía ese identificador, el bot le contestaba «solo el dueño».
+  // Dueño: se compara por número (con la regla mexicana 521 = 52),
+  // pareja LID ↔ teléfono, campos alternos de Baileys (senderPn/Alt)
+  // y las fuentes configuradas (.env, global.owner, data/creadores.json).
   const isOwner = (ownerJid) => {
-    if (key.fromMe && sock?.user?.id) return true;
-    if (sock?.user?.id && lid.mismaPersona(senderId, sock.user.id)) return true;
-    if (sock?.user?.lid && lid.mismaPersona(senderId, sock.user.lid)) return true;
-    const sUser = userPart(senderId);
-    if (!sUser) return false;
-    if (ownerJid && lid.mismaPersona(senderId, ownerJid)) return true;
-    if (Array.isArray(globalThis.owner)) {
-      if (globalThis.owner.some(num => lid.mismaPersona(senderId, String(num)))) return true;
+    if (key.fromMe && (sock?.user?.id || sock?.user?.lid)) return true;
+    const candidatos = [
+      senderId,
+      identidad.pn,
+      identidad.lid,
+      key.senderPn,
+      key.participantPn,
+      key.remoteJidAlt,
+      key.participantAlt,
+    ].filter(Boolean);
+    if (!candidatos.length) return false;
+
+    const coincide = (target) => {
+      if (!target) return false;
+      const t = String(target).trim();
+      if (!t) return false;
+      return candidatos.some((c) => lid.mismaPersona(c, t) || normalizeJid(c) === normalizeJid(t));
+    };
+
+    if (sock?.user?.id && coincide(sock.user.id)) return true;
+    if (sock?.user?.lid && coincide(sock.user.lid)) return true;
+    if (ownerJid && coincide(ownerJid)) return true;
+    if (Array.isArray(globalThis.owner) && globalThis.owner.some((num) => coincide(num))) return true;
+    if (process.env.OWNER_NUMBER && coincide(process.env.OWNER_NUMBER)) return true;
+    for (const envKey of ["OWNERS", "CREATORS"]) {
+      const raw = process.env[envKey];
+      if (!raw) continue;
+      for (const part of String(raw).split(",")) {
+        const digits = part.split(/[:;|]/)[0].replace(/\D/g, "");
+        if (digits.length >= 8 && coincide(digits)) return true;
+      }
     }
-    if (ownerJid && lid.mismaPersona(senderId, ownerJid)) return true;
-    if (Array.isArray(globalThis.owner)) {
-      return globalThis.owner.some(num => lid.mismaPersona(senderId, String(num)));
-    }
-    return normalizeJid(senderId) === normalizeJid(ownerJid);
+    return false;
   };
 
   const rawTs = typeof msg.messageTimestamp === "object" && msg.messageTimestamp !== null
