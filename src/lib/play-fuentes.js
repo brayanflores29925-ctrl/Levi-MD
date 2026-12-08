@@ -394,7 +394,7 @@ export async function descargarVideoYtdlp(videoUrl) {
     ? "bestvideo[height<=720][vcodec^=avc1][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4][acodec!=none][vcodec!=none]/18/best[ext=mp4]"
     : "best[ext=mp4][acodec!=none][vcodec!=none]/18/best[ext=mp4]";
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "shin-playvid-"));
+  const tmpDir = fs.mkdtempSync(path.join(process.cwd(), "bin", ".tmp", "shin-playvid-"));
   const outTemplate = path.join(tmpDir, "video.%(ext)s");
   const argsBase = [
     "-f", formato,
