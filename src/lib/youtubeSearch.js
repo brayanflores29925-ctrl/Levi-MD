@@ -4,6 +4,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
  */
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+const execFileAsync = promisify(execFile);
 import { fastFetch, globalFetchCache } from '#lib/fastFetch';
 
 const YOUTUBE_HEADERS = {
@@ -160,7 +163,16 @@ export async function searchYouTube(query, { limit = 10 } = {}) {
   const jsonText = extractJsonObject(html);
   if (!jsonText) throw new Error('YouTube no devolvió datos de búsqueda parseables');
   const data = JSON.parse(jsonText);
-  const videos = collectVideos(data).slice(0, limit);
+  let videos = collectVideos(data).slice(0, limit);
+  if (!videos.length) {
+    try {
+      const out = await execFileAsync('yt-dlp', ['--get-id', '--get-title', 'ytsearch' + limit + ':' + raw], { timeout: 15000 });
+      const lines = String(out.stdout || '').split('\n').map(s => s.trim()).filter(Boolean);
+      for (let i = 0; i + 1 < lines.length; i += 2) {
+        videos.push({ type: 'video', videoId: lines[i+1], title: lines[i], url: 'https://youtu.be/' + lines[i+1], thumbnail: 'https://i.ytimg.com/vi/' + lines[i+1] + '/hqdefault.jpg', image: 'https://i.ytimg.com/vi/' + lines[i+1] + '/hqdefault.jpg', author: { name: 'Desconocido' }, timestamp: '??', ago: '', views: 0 });
+      }
+    } catch (e) {}
+  }
   const result = { videos, all: videos };
   globalFetchCache.set(cacheKey, result, 5 * 60 * 1000);
   return result;
