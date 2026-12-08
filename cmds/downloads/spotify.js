@@ -8,6 +8,12 @@
 //  spotify.js — Búsqueda y descarga directa desde Spotify en alta calidad
 // ═══════════════════════════════════════════════════════════════════
 
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+const execFileAsync = promisify(execFile);
 import axios from "axios";
 import { getChannelContext } from "../../src/lib/contextBuilder.js";
 
@@ -83,6 +89,15 @@ async function downloadSpotifyTrack(trackUrl) {
     }
   } catch {}
 
+  return null;
+}
+
+async function downloadViaYtdlp(query) {
+  const tmp = path.join(os.tmpdir(), 'sp-' + Date.now() + '.mp3');
+  try {
+    await execFileAsync('yt-dlp', ['-x', '--audio-format', 'mp3', '-o', tmp, 'ytsearch1:' + query], { timeout: 90000 });
+    if (fs.existsSync(tmp)) return { file: tmp, provider: 'yt-dlp' };
+  } catch (e) {}
   return null;
 }
 
