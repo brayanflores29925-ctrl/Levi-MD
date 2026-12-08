@@ -20,6 +20,7 @@ import {
   esLid as isLidJid,
 } from "./lib/jid.js";
 import * as lid from "./lib/lid.js";
+import { esOwner as comprobarOwner } from "./lib/owner-check.js";
 
 // Las utilidades viven en #lib/jid para que la capa LID pueda usarlas sin
 // crear un ciclo de imports. Se re-exportan con los mismos nombres de
@@ -160,44 +161,18 @@ export function serializeMessage(msg, sock) {
     };
   }
 
-  // Dueño: se compara por número (con la regla mexicana 521 = 52),
-  // pareja LID ↔ teléfono, campos alternos de Baileys (senderPn/Alt)
-  // y las fuentes configuradas (.env, global.owner, data/creadores.json).
-  const isOwner = (ownerJid) => {
-    if (key.fromMe && (sock?.user?.id || sock?.user?.lid)) return true;
-    const candidatos = [
+  // Un único verificador central para todos los propietarios.
+  const isOwner = (ownerJid) => comprobarOwner({
+    msg: {
+      key,
+      sender: senderId,
       senderId,
-      identidad.pn,
-      identidad.lid,
-      key.senderPn,
-      key.participantPn,
-      key.remoteJidAlt,
-      key.participantAlt,
-    ].filter(Boolean);
-    if (!candidatos.length) return false;
-
-    const coincide = (target) => {
-      if (!target) return false;
-      const t = String(target).trim();
-      if (!t) return false;
-      return candidatos.some((c) => lid.mismaPersona(c, t) || normalizeJid(c) === normalizeJid(t));
-    };
-
-    if (sock?.user?.id && coincide(sock.user.id)) return true;
-    if (sock?.user?.lid && coincide(sock.user.lid)) return true;
-    if (ownerJid && coincide(ownerJid)) return true;
-    if (Array.isArray(globalThis.owner) && globalThis.owner.some((num) => coincide(num))) return true;
-    if (process.env.OWNER_NUMBER && coincide(process.env.OWNER_NUMBER)) return true;
-    for (const envKey of ["OWNERS", "CREATORS"]) {
-      const raw = process.env[envKey];
-      if (!raw) continue;
-      for (const part of String(raw).split(",")) {
-        const digits = part.split(/[:;|]/)[0].replace(/\D/g, "");
-        if (digits.length >= 8 && coincide(digits)) return true;
-      }
-    }
-    return false;
-  };
+      senderPn: identidad.pn,
+      senderLid: identidad.lid,
+    },
+    sock,
+    extra: ownerJid ? [ownerJid] : [],
+  });
 
   const rawTs = typeof msg.messageTimestamp === "object" && msg.messageTimestamp !== null
     ? (msg.messageTimestamp.low || Number(msg.messageTimestamp))
