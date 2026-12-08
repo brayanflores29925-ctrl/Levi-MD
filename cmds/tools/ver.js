@@ -1,5 +1,5 @@
 /** Levi-MD • SPDX-License-Identifier: AGPL-3.0-only */
-import { downloadContentFromMessage } from '@whiskeysockets/baileys';
+import { downloadContentFromMessage } from 'baileys';
 
 export default {
   command: ['ver', 'revelar'],
