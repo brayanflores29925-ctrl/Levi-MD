@@ -3,7 +3,7 @@ import { downloadContentFromMessage } from '@whiskeysockets/baileys';
 
 export default {
   command: ['ver', 'revelar'],
-  category: 'tools',
+  category: 'utils',
   description: 'Revela foto/video de una sola vez respondiendo al mensaje.',
   groupOnly: false,
 
