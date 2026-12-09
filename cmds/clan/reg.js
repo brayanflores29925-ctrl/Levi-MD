@@ -1,10 +1,10 @@
 import { getClanDB, persistClan, normJid, getTarget, getFFProfile, candado } from '../../src/lib/clanDB.js';
 export default { name:'reg', category:'clan', description:'Registra tu UID.',
-run: async (ctx)=>{
-  const { m, arg, gid } = ctx;
+handler: async (sock, ctx)=>{
+  const m = ctx.full; const arg = ctx.arg || ''; const gid = ctx.chatId;
   if(candado(gid)) return '❌ El sistema de Clan no está activo en este grupo.';
   const db = getClanDB(); if(!db[gid].miembros) db[gid].miembros = {};
-  const sender = normJid(m.key.participant || m.key.remoteJid);
+  const sender = normJid((ctx.sender || m.key.participant || m.key.remoteJid));
   const target = getTarget(m);
   if(target && sender !== normJid(target) && !ctx.isAdmin) return '❌ Solo admins registran a otros.';
   const uid = arg.trim().split(/\s+/)[0];

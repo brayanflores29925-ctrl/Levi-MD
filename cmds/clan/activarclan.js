@@ -1,8 +1,8 @@
 import { getClanDB, persistClan, isOwner } from '../../src/lib/clanDB.js';
 export default { name:'activarclan', category:'clan', description:'Activa el sistema de clan (solo Owner).',
-run: async (ctx)=>{
+handler: async (sock, ctx)=>{
   const { sock, m, arg } = ctx;
-  if(!isOwner(m.key.participant || m.key.remoteJid, m)) return '❌ Solo el *Owner* puede usar este comando.';
+  if(!isOwner((ctx.sender || m.key.participant || m.key.remoteJid), m)) return '❌ Solo el *Owner* puede usar este comando.';
   const args = arg.trim().split(/\s+/);
   if(args.length < 3) return 'Uso: #activarclan <ID_GRUPO> <ID_CLAN> <REGION>\nEj: #activarclan 1203630242@g.us 998877 IND';
   const db = getClanDB();

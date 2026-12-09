@@ -1,8 +1,8 @@
 import { getClanDB, persistClan, isOwner } from '../../src/lib/clanDB.js';
 export default { name:'quitarclan', category:'clan', description:'Desactiva el sistema de clan (solo Owner).',
-run: async (ctx)=>{
+handler: async (sock, ctx)=>{
   const { sock, m, arg } = ctx;
-  if(!isOwner(m.key.participant || m.key.remoteJid, m)) return '❌ Solo el *Owner* puede usar este comando.';
+  if(!isOwner((ctx.sender || m.key.participant || m.key.remoteJid), m)) return '❌ Solo el *Owner* puede usar este comando.';
   const args = arg.trim().split(/\s+/);
   if(!args[0]) return 'Uso: #quitarclan <ID_GRUPO>';
   const db = getClanDB();

@@ -1,7 +1,7 @@
 import { getClanDB, normJid, getTarget, getFFProfile, candado } from '../../src/lib/clanDB.js';
 export default { name:'perfilff', category:'clan', description:'Ver perfil FF.',
-run: async (ctx)=>{
-  const { sock, m, arg, gid } = ctx;
+handler: async (sock, ctx)=>{
+  const m = ctx.full; const arg = ctx.arg || ''; const gid = ctx.chatId;
   if(candado(gid)) return '❌ El sistema de Clan no está activo en este grupo.';
   const db = getClanDB(); const target = getTarget(m);
   let uid = target ? db[gid].miembros?.[normJid(target)]?.uid : arg.trim().split(/\s+/)[0];

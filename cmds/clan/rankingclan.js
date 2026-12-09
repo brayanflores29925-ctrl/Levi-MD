@@ -1,7 +1,7 @@
 import { getClanDB, candado } from '../../src/lib/clanDB.js';
 export default { name:'rankingclan', category:'clan', description:'Ranking clan.',
-run: async (ctx)=>{
-  const { sock, gid } = ctx;
+handler: async (sock, ctx)=>{
+  const gid = ctx.chatId;
   if(candado(gid)) return '❌ El sistema de Clan no está activo en este grupo.';
   const db = getClanDB(); const lista = Object.entries(db[gid].miembros||{}).filter(([,v])=>v.registrado);
   if(!lista.length) return '📭 Sin miembros registrados.';

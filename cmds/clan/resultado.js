@@ -1,7 +1,7 @@
 import { getClanDB, persistClan, normJid, getTarget, candado } from '../../src/lib/clanDB.js';
 export default { name:'resultado', category:'clan', description:'Resultado reto.',
-run: async (ctx)=>{
-  const { sock, m, gid } = ctx;
+handler: async (sock, ctx)=>{
+  const m = ctx.full; const gid = ctx.chatId;
   if(candado(gid)) return '❌ El sistema de Clan no está activo en este grupo.';
   const db = getClanDB(); const target = getTarget(m);
   if(!target) return 'Uso: #resultado @ganador';

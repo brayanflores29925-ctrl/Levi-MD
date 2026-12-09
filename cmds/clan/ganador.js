@@ -1,7 +1,7 @@
 import { candado, normJid, getTarget } from '../../src/lib/clanDB.js';
 export default { name:'ganador', category:'clan', description:'Marca ganador.',
-run: async (ctx)=>{
-  const { sock, m, gid } = ctx;
+handler: async (sock, ctx)=>{
+  const m = ctx.full; const gid = ctx.chatId;
   if(candado(gid)) return '❌ El sistema de Clan no está activo en este grupo.';
   const target = getTarget(m);
   if(!target) return '❌ Menciona al ganador.';

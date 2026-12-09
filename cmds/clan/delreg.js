@@ -1,7 +1,7 @@
 import { getClanDB, persistClan, normJid, getTarget, candado } from '../../src/lib/clanDB.js';
 export default { name:'delreg', category:'clan', description:'Elimina registro.',
-run: async (ctx)=>{
-  const { sock, m, gid } = ctx;
+handler: async (sock, ctx)=>{
+  const m = ctx.full; const gid = ctx.chatId;
   if(candado(gid)) return '❌ El sistema de Clan no está activo en este grupo.';
   const db = getClanDB(); if(!db[gid].miembros) db[gid].miembros = {};
   const target = getTarget(m);

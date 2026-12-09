@@ -1,6 +1,6 @@
 import { candado } from '../../src/lib/clanDB.js';
 export default { name:'sala', category:'clan', description:'Crea sala.',
-run: async (ctx)=>{
+handler: async (sock, ctx)=>{
   const { sock, arg, gid } = ctx;
   if(candado(gid)) return '❌ El sistema de Clan no está activo en este grupo.';
   const args = arg.trim().split(/\s+/);
