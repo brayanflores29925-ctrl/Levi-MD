@@ -19,6 +19,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { searchYouTube, getYouTubeVideoId, getVideoInfoById } from "#lib/youtubeSearch";
 import { argsClienteYtdlp } from "#lib/ytdlp-cliente";
+import { getYtdlpEnv, resolveYtdlpBinary } from "#lib/ytdlp";
 
 const exec = promisify(execFile);
 const FETCH_TIMEOUT = 7000;
@@ -223,20 +224,28 @@ async function resolveSoundCloud(query) {
  * ⚡ Proveedor 4: yt-dlp Local Turbo (-N 8) si está instalado en el VPS
  */
 let ytdlpTested = null;
+let ytdlpBin = null;
+
 async function hasYtdlp() {
   if (ytdlpTested !== null) return ytdlpTested;
   try {
-    await exec(process.env.YTDLP_PATH || "yt-dlp", ["--version"], { timeout: 3000 });
+    ytdlpBin = process.env.YTDLP_PATH || await resolveYtdlpBinary();
+    if (!ytdlpBin) throw new Error("yt-dlp no encontrado");
+    await exec(ytdlpBin, ["--version"], {
+      timeout: 10000,
+      env: getYtdlpEnv(),
+    });
     ytdlpTested = true;
-  } catch {
+  } catch (error) {
     ytdlpTested = false;
+    log.warn("[downloader] yt-dlp no disponible: " + String(error?.message || error).slice(0, 180));
   }
   return ytdlpTested;
 }
 
 async function resolveYtdlpLocal(videoUrl) {
   if (!(await hasYtdlp())) throw new Error("yt-dlp not available");
-  const bin = process.env.YTDLP_PATH || "yt-dlp";
+  const bin = ytdlpBin;
   const args = [
     "-N", "8",
     "-f", "bestaudio[ext=m4a]/bestaudio",
@@ -245,7 +254,10 @@ async function resolveYtdlpLocal(videoUrl) {
     ...argsClienteYtdlp(),
     videoUrl,
   ];
-  const { stdout } = await exec(bin, args, { timeout: 15000 });
+  const { stdout } = await exec(bin, args, {
+    timeout: 15000,
+    env: getYtdlpEnv(),
+  });
   const streamUrl = String(stdout || "").trim().split(/\r?\n/)[0];
   if (streamUrl && /^https?:\/\//i.test(streamUrl)) {
     return {

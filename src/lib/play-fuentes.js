@@ -28,6 +28,7 @@ import { searchYouTube, getVideoInfoById } from "#lib/youtubeSearch";
 import { fastFetch, globalFetchCache, isYtdlpAvailable, resolveYtdlpBinary } from "#lib/fastFetch";
 import { downloadAudioSourceYtdlp, processMp3ForWhatsApp, isMp3Valid } from "#lib/mp3Utils";
 import { argsClienteYtdlp } from "#lib/ytdlp-cliente";
+import { getYtdlpEnv } from "#lib/ytdlp";
 import log from "#logger";
 
 const execFileAsync = promisify(execFile);
@@ -413,12 +414,16 @@ export async function descargarVideoYtdlp(videoUrl) {
 
   try {
     try {
-      await execFileAsync(YTDLP, argsConJs, { timeout: 180000, windowsHide: true, cwd: tmpDir });
+      await execFileAsync(YTDLP, argsConJs, { timeout: 180000, windowsHide: true, cwd: tmpDir,
+      env: getYtdlpEnv(),
+    });
     } catch (err) {
       const msgErr = String(err?.stderr || err?.message || "");
       // Compatibilidad con versiones viejas de yt-dlp que no conocen --js-runtimes
       if (/--js-runtimes|unrecognized|no such option/i.test(msgErr)) {
-        await execFileAsync(YTDLP, argsBase, { timeout: 180000, windowsHide: true, cwd: tmpDir });
+        await execFileAsync(YTDLP, argsBase, { timeout: 180000, windowsHide: true, cwd: tmpDir,
+      env: getYtdlpEnv(),
+    });
       } else {
         throw err;
       }
@@ -439,7 +444,9 @@ export async function descargarVideoYtdlp(videoUrl) {
     // Reintento con android,web: en host datacenter el cliente default lo bloquea YouTube
     try {
       const argsTv = [...argsBase.slice(0, -1), "--extractor-args", "youtube:player_client=android,web", "--", videoUrl];
-      await execFileAsync(YTDLP, argsTv, { timeout: 180000, windowsHide: true, cwd: tmpDir });
+      await execFileAsync(YTDLP, argsTv, { timeout: 180000, windowsHide: true, cwd: tmpDir,
+      env: getYtdlpEnv(),
+    });
       const archivos2 = fs.readdirSync(tmpDir).filter((f) => /\.(mp4|mkv|webm|mov)$/i.test(f) && !f.endsWith(".part"));
       if (archivos2.length) {
         const ruta2 = path.join(tmpDir, archivos2[0]);
