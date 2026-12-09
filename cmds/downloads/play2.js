@@ -5,13 +5,19 @@ import path from 'node:path';
 const execFileAsync = promisify(execFile);
 const YTDLP = (()=>{ const c=[process.cwd()+'/bin/yt-dlp', '/home/container/bin/yt-dlp', 'bin/yt-dlp', 'yt-dlp']; for(const x of c){ try{ if(x!=='yt-dlp' && fs.existsSync(x)) return x; }catch{} } return 'yt-dlp'; })();
 async function buscarVideoId(q) {
-  const instancias = ["https://vid.puffyan.us", "https://inv.nadeko.net", "https://yewtu.be", "https://invidious.privacyredirect.com"];
-  for (const base of instancias) {
+  const urls = [
+    "https://pipedapi.kavin.rocks/search?q=" + encodeURIComponent(q),
+    "https://pipedapi-libre.kavin.rocks/search?q=" + encodeURIComponent(q),
+    "https://vid.puffyan.us/api/v1/search?q=" + encodeURIComponent(q) + "&type=video",
+    "https://inv.nadeko.net/api/v1/search?q=" + encodeURIComponent(q) + "&type=video",
+  ];
+  for (const u of urls) {
     try {
-      const r = await fetch(base + "/api/v1/search?q=" + encodeURIComponent(q) + "&type=video", { signal: AbortSignal.timeout(8000) });
+      const r = await fetch(u, { signal: AbortSignal.timeout(8000), headers: { "User-Agent": "Mozilla/5.0" } });
       const j = await r.json();
-      const v = Array.isArray(j) ? j.find(x => x.videoId) : null;
-      if (v?.videoId) return v.videoId;
+      const items = j?.items || j;
+      const v = Array.isArray(items) ? items.find(x => x.url?.includes("/watch?v=") || x.videoId) : null;
+      if (v) { const m = v.url ? v.url.match(/v=([A-Za-z0-9_-]{11})/) : null; const id = v.videoId || (m && m[1]); if (id) return id; }
     } catch {}
   }
   return null;
@@ -30,7 +36,7 @@ export default {
       await sock.sendMessage(ctx.chatId, { text: `⏳ *Buscando y descargando video...*\n_${q}_` }, { quoted: ctx.full });
       // yt-dlp busca y descarga directo, sin APIs
       const vid = await buscarVideoId(q);
-      const url = vid ? 'https://youtu.be/' + vid : 'ytsearch1:' + q;
+      if (!vid) throw new Error('No se encontro video para: ' + q); const url = 'https://youtu.be/' + vid;
       await execFileAsync(YTDLP, ['--extractor-args', 'youtube:player_client=tv_embedded', '--extractor-args', 'youtube:player_skip=webpage,configs', '-f', 'best[ext=mp4][height<=720]/best[ext=mp4]/best', '--no-playlist', '--no-warnings', '-o', base + '.%(ext)s', url], { timeout: 120000, env: { ...process.env, TMPDIR: dir, TMP: dir, TEMP: dir } });
       const files = fs.readdirSync(dir).filter(f => f.startsWith(path.basename(base)) && /\.(mp4|mkv|webm)$/i.test(f));
       if (!files.length) throw new Error("no se descargó");
