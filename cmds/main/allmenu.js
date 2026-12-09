@@ -87,7 +87,11 @@ export default {
       seenNames.add(cmd.name);
       const c = (cmd.category || "otros").toLowerCase();
       if (!cats.has(c)) cats.set(c, []);
-      cats.get(c).push(cmd);
+      if (Array.isArray(cmd.command) && cmd.command.length > 1) {
+        for (const alias of cmd.command) {
+          if (!seenNames.has(alias)) { seenNames.add(alias); cats.get(c).push({ ...cmd, name: alias, command: [alias] }); }
+        }
+      } else cats.get(c).push(cmd);
     }
 
     const catOrder = [
