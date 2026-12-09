@@ -42,7 +42,7 @@ function textoMenciones(jid) {
 
 export default {
   command: [...COMANDOS_RANKING, ...COMANDOS_MEDIDOR],
-  category: "fun",
+  category: "anime",
   description: "Rankings de broma y medidores para animar el grupo.",
   groupOnly: true,
 

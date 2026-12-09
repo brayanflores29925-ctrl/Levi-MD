@@ -87,7 +87,11 @@ function buildCommandList(commands, prefix) {
     const badges = getCommandBadges(cmd);
     const hasInfo = cmd.description && cmd.description.length > 5;
     const suffix = hasInfo ? " ⓘ" : "";
-    lines.push(`│ >${prefix}${cmd.name}${badges}${suffix}`);
+    const nombres = [];
+    if (Array.isArray(cmd.command) && cmd.command.length) nombres.push(...cmd.command);
+    else if (cmd.name) nombres.push(cmd.name);
+    if (Array.isArray(cmd.aliases)) for (const a of cmd.aliases) if (!nombres.includes(a)) nombres.push(a);
+    for (const n of nombres) lines.push(`│ >${prefix}${n}${badges}${suffix}`);
   }
   return lines;
 }
