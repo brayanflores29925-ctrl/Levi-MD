@@ -67,6 +67,7 @@ const CAT_ICONS = {
   stickers: "🎨",
   economy: "💰",
   games: "🎮",
+  clan: "🛡️",
   fun: "🎉",
   gacha: "🎰",
   group: "👥",
