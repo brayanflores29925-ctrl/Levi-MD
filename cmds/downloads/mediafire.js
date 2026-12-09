@@ -97,7 +97,22 @@ function pickDetails($) {
 async function mediafireDl(url, timeout = 45000) {
   const mediafireUrl = cleanText(url)
   if (!mediafireUrl) throw new Error('URL requerida')
-  const res = await axios.get(mediafireUrl, { timeout, maxRedirects: 5, headers: { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9', Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' }, validateStatus: () => true })
+  const res = await axios.get(mediafireUrl, {
+    timeout,
+    maxRedirects: 5,
+    headers: {
+      'User-Agent': UA,
+      'Accept-Language': 'en-US,en;q=0.9',
+      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      'Referer': 'https://www.mediafire.com/',
+      'Cache-Control': 'no-cache',
+    },
+    validateStatus: () => true,
+  })
+
+  if (res.status === 403) {
+    throw new Error('MediaFire rechazó la solicitud (HTTP 403). Prueba abrir el enlace desde el navegador.')
+  }
   if (res.status < 200 || res.status >= 400) {
     throw new Error(`MediaFire HTTP ${res.status}`)
   }

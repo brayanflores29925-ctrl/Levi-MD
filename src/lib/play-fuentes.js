@@ -455,47 +455,69 @@ export async function descargarVideoYtdlp(videoUrl) {
 }
 
 export async function descargarVideoApis(videoUrl) {
-  // 1. Motor local yt-dlp (misma vía confiable que los audios MP3)
+  const fallos = [];
+
+  // 1. Descarga local con yt-dlp
   try {
     const local = await descargarVideoYtdlp(videoUrl);
     if (local?.buffer?.length > 20 * 1024) return local;
-  } catch {}
+    fallos.push("yt-dlp: no devolvió un video válido");
+  } catch (err) {
+    fallos.push("yt-dlp: " + String(err?.message || err).slice(0, 180));
+  }
 
   const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
 
-  // 2. Izuka ytmp4 (esquema nuevo result.data.medias[] y legado)
+  // 2. Respaldo Izuka
   try {
-    const res = await axios.get(`https://my.izuka-api.xyz/api/downloader/ytmp4?url=${encodeURIComponent(videoUrl)}`, {
-      timeout: 12000,
-      headers: { "User-Agent": UA },
-    });
+    const res = await axios.get(
+      `https://my.izuka-api.xyz/api/downloader/ytmp4?url=${encodeURIComponent(videoUrl)}`,
+      { timeout: 20000, headers: { "User-Agent": UA } }
+    );
     const izuka = extraerUrlVideoIzuka(res.data);
-    if (izuka?.url) {
-      const vRes = await fastFetch(izuka.url, { timeout: 60000 });
-      if (vRes.ok) {
-        const buffer = Buffer.from(await vRes.arrayBuffer());
-        if (buffer.length > 50 * 1024) return { buffer, calidad: izuka.calidad || "360p", origen: "izuka" };
-      }
-    }
-  } catch {}
 
-  // 3. Nexray ytmp4 (respaldo secundario)
+    if (!izuka?.url) throw new Error("La API no devolvió enlace de descarga");
+
+    const vRes = await fastFetch(izuka.url, { timeout: 60000 });
+    if (!vRes.ok) throw new Error(`Descarga HTTP ${vRes.status}`);
+
+    const buffer = Buffer.from(await vRes.arrayBuffer());
+    if (buffer.length <= 50 * 1024) throw new Error("Video vacío o demasiado pequeño");
+
+    return {
+      buffer,
+      calidad: izuka.calidad || "360p",
+      origen: "izuka",
+    };
+  } catch (err) {
+    fallos.push("Izuka: " + String(err?.message || err).slice(0, 180));
+  }
+
+  // 3. Respaldo Nexray
   try {
-    const res = await axios.get(`https://api.nexray.eu.cc/downloader/ytmp4?url=${encodeURIComponent(videoUrl)}`, {
-      timeout: 12000,
-      headers: { "User-Agent": UA },
-    });
+    const res = await axios.get(
+      `https://api.nexray.eu.cc/downloader/ytmp4?url=${encodeURIComponent(videoUrl)}`,
+      { timeout: 20000, headers: { "User-Agent": UA } }
+    );
     const dl = res.data?.result?.url || res.data?.result?.download_url;
-    if (dl && /^https?:\/\//i.test(dl)) {
-      const vRes = await fastFetch(dl, { timeout: 60000 });
-      if (vRes.ok) {
-        const buffer = Buffer.from(await vRes.arrayBuffer());
-        if (buffer.length > 50 * 1024) return { buffer, calidad: "360p", origen: "nexray" };
-      }
-    }
-  } catch {}
 
-  throw new Error("No se pudo obtener el video");
+    if (!dl || !/^https?:\/\//i.test(dl)) {
+      throw new Error("La API no devolvió un enlace válido");
+    }
+
+    const vRes = await fastFetch(dl, { timeout: 60000 });
+    if (!vRes.ok) throw new Error(`Descarga HTTP ${vRes.status}`);
+
+    const buffer = Buffer.from(await vRes.arrayBuffer());
+    if (buffer.length <= 50 * 1024) throw new Error("Video vacío o demasiado pequeño");
+
+    return { buffer, calidad: "360p", origen: "nexray" };
+  } catch (err) {
+    fallos.push("Nexray: " + String(err?.message || err).slice(0, 180));
+  }
+
+  log.warn("[play2] Fallaron todas las fuentes: " + fallos.join(" | "));
+  throw new Error("No se pudo descargar el video. yt-dlp, Izuka y Nexray fallaron. Revisa el registro del servidor.");
 }
 
 // ── Listener de Botones, Citas y Reacciones ─────────────────
