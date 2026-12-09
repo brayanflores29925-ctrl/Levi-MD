@@ -82,16 +82,17 @@ export default {
 
     const cats = new Map();
     const seenNames = new Set();
-    for (const [, cmd] of commands || []) {
-      if (!cmd || seenNames.has(cmd.name) || cmd.name === "menu") continue;
-      seenNames.add(cmd.name);
+    for (const [key, cmd] of commands || []) {
+      if (!cmd || seenNames.has(key) || key === "menu") continue;
+      seenNames.add(key);
       const c = (cmd.category || "otros").toLowerCase();
+      const cmdConNombre = { ...cmd, name: key };
       if (!cats.has(c)) cats.set(c, []);
       if ((Array.isArray(cmd.command) && cmd.command.length > 1) || (Array.isArray(cmd.aliases) && cmd.aliases.length > 0) || (Array.isArray(cmd.alias) && cmd.alias.length > 0)) {
         for (const alias of (cmd.command || cmd.aliases || cmd.alias || [])) {
           if (!seenNames.has(alias)) { seenNames.add(alias); cats.get(c).push({ ...cmd, name: alias, command: [alias] }); }
         }
-      } else cats.get(c).push(cmd);
+      } else cats.get(c).push(cmdConNombre);
     }
 
     const catOrder = [

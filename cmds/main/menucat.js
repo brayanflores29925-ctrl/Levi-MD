@@ -165,16 +165,17 @@ export default {
     let pluginCount = 0;
     let caseCount = 0;
 
-    for (const [, cmd] of commands || []) {
+    for (const [key, cmd] of commands || []) {
       if (!cmd || seenNames.has(cmd.name) || cmd.name === "menu" || cmd.name === "menucat") continue;
       seenNames.add(cmd.name);
       const c = (cmd.category || "otros").toLowerCase();
+      const cmdConNombre = { ...cmd, name: key };
       if (!cats.has(c)) cats.set(c, []);
       if ((Array.isArray(cmd.command) && cmd.command.length > 1) || (Array.isArray(cmd.aliases) && cmd.aliases.length > 0) || (Array.isArray(cmd.alias) && cmd.alias.length > 0)) {
         for (const alias of (cmd.command || cmd.aliases || cmd.alias || [])) {
           if (!seenNames.has(alias)) { seenNames.add(alias); cats.get(c).push({ ...cmd, name: alias, command: [alias] }); }
         }
-      } else cats.get(c).push(cmd);
+      } else cats.get(c).push(cmdConNombre);
       if (typeof cmd.handler === "function") pluginCount++;
       else caseCount++;
     }
