@@ -46,6 +46,7 @@ const CAT_LABELS = {
   stickers: "STICKERS",
   economy: "ECONOMÍA",
   games: "JUEGOS",
+  clan: "CLAN",
   fun: "DIVERSIÓN",
   gacha: "GACHA & RPG",
   group: "GRUPOS & ADMIN",

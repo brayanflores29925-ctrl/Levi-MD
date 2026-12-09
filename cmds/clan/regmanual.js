@@ -1,0 +1,12 @@
+import { getClanDB, persistClan, normJid, getTarget, candado } from '../../src/lib/clanDB.js';
+export default { name:'regmanual', category:'clan', description:'Registro manual.',
+run: async (ctx)=>{
+  const { m, arg, gid } = ctx;
+  if(candado(gid)) return '❌ El sistema de Clan no está activo en este grupo.';
+  const db = getClanDB(); if(!db[gid].miembros) db[gid].miembros = {};
+  const target = getTarget(m); const nick = arg.trim();
+  if(!target || !nick) return 'Uso: #regmanual @usuario <NICK>';
+  const rJid = normJid(target);
+  db[gid].miembros[rJid] = { ...db[gid].miembros[rJid], uid: 'MANUAL', nick, registrado: true, ultimaActividad: Date.now(), joinTime: db[gid].miembros[rJid]?.joinTime || Date.now() };
+  persistClan(); return `✅ *Registro manual*\nJugador: *${nick}*`;
+}};

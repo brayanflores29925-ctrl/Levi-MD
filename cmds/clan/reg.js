@@ -1,0 +1,17 @@
+import { getClanDB, persistClan, normJid, getTarget, getFFProfile, candado } from '../../src/lib/clanDB.js';
+export default { name:'reg', category:'clan', description:'Registra tu UID.',
+run: async (ctx)=>{
+  const { m, arg, gid } = ctx;
+  if(candado(gid)) return '❌ El sistema de Clan no está activo en este grupo.';
+  const db = getClanDB(); if(!db[gid].miembros) db[gid].miembros = {};
+  const sender = normJid(m.key.participant || m.key.remoteJid);
+  const target = getTarget(m);
+  if(target && sender !== normJid(target) && !ctx.isAdmin) return '❌ Solo admins registran a otros.';
+  const uid = arg.trim().split(/\s+/)[0];
+  if(!uid) return 'Uso: #reg <UID>';
+  const p = await getFFProfile(uid, db[gid].region || 'IND');
+  if(!p) return '❌ Cuenta no encontrada en Free Fire.';
+  const rJid = target ? normJid(target) : sender;
+  db[gid].miembros[rJid] = { ...db[gid].miembros[rJid], uid: p.accountid, nick: p.nickname, registrado: true, ultimaActividad: Date.now(), joinTime: db[gid].miembros[rJid]?.joinTime || Date.now() };
+  persistClan(); return `✅ *Registro exitoso*\nJugador: *${p.nickname}*\nNivel: ${p.level}`;
+}};

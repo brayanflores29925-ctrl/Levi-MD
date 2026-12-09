@@ -1,0 +1,10 @@
+import { candado } from '../../src/lib/clanDB.js';
+import { enviarBotonesClan } from '../../src/lib/clanBotones.js';
+export default { name:'asistencia', category:'clan', description:'Asistencia con botones reales.',
+run: async (ctx)=>{
+  const { sock, m, arg, gid } = ctx;
+  if(candado(gid)) return '❌ El sistema de Clan no está activo en este grupo.';
+  const texto = arg.trim() || 'Partida programada';
+  await enviarBotonesClan(sock, gid, `⚔️ *ASISTENCIA*\n\n${texto}\n\n¿Vas a jugar?`, [{ id:'.voy', text:'✅ Voy' }, { id:'.novoy', text:'❌ No voy' }], m);
+  return null;
+}};

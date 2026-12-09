@@ -1,0 +1,2 @@
+export default { name:'clan', category:'clan', description:'Menu clan.',
+run: async ()=> `🛡️ *Sistema de Clan Free Fire*\n\n⚙️ *ADMIN*\n#regmanual @user NICK\n#delreg @user\n#asistencia [texto]\n#sala ID CLAVE [min]\n#mvp\n#ganador @user\n\n👤 *MIEMBROS*\n#reg UID\n#miembrosclan\n#rankingclan\n#fichaclan\n#verificacion\n#reto @user\n#perfilff [UID | @user]\n#voy / #novoy\n#acepto / #rechazo\n#clan` };
