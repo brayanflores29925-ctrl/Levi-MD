@@ -99,7 +99,13 @@ export function opcionesMenuPrincipal(op = {}) {
  */
 export function opcionesMenuCategoria(op = {}) {
   const { categoria = {}, comandos = [], texto = "", pie = "", prefijo = "." } = op;
-  const filas = comandos.slice(0, FILAS_CATEGORIA).map((c) => ({
+  const expandidos = [];
+  for (const c of comandos) {
+    expandidos.push(c);
+    const aliases = c.aliases || c.command || [];
+    if (Array.isArray(aliases)) for (const a of aliases) if (a && a !== c.nombre && a !== c.name) expandidos.push({ nombre: a, descripcion: c.descripcion });
+  }
+  const filas = expandidos.slice(0, FILAS_CATEGORIA).map((c) => ({
     titulo: c.nombre,
     descripcion: c.descripcion,
     comando: `${prefijo}${c.nombre}`,
