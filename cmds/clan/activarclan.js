@@ -1,5 +1,5 @@
 import { getClanDB, persistClan, isOwner, normJid } from '../../src/lib/clanDB.js';
-export default { name:'activarclan', category:'clan', description:'Activa el sistema de clan (solo Owner).',
+export default { name:'activarclan', category:'clan', ownerOnly: true, description:'Activa el sistema de clan (solo Owner).',
 handler: async (sock, ctx)=>{
   const m = ctx.full;
   const gid = ctx.chatId || '';

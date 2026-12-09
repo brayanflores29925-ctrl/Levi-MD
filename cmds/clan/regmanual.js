@@ -1,5 +1,5 @@
 import { getClanDB, persistClan, normJid, getTarget, candado } from '../../src/lib/clanDB.js';
-export default { name:'regmanual', category:'clan', description:'Registro manual.',
+export default { name:'regmanual', category:'clan', adminOnly: true, description:'Registro manual.',
 handler: async (sock, ctx)=>{
   const m = ctx.full; const arg = ctx.arg || ''; const gid = ctx.chatId;
   if(candado(gid)) return '❌ El sistema de Clan no está activo en este grupo.';

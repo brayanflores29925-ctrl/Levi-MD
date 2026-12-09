@@ -1,16 +1,9 @@
 import { getClanDB, persistClan, normJid } from '../../src/lib/clanDB.js';
-export default { name:'verificacion', category:'clan', description:'Activa/desactiva pedir UID al entrar (solo Admin).',
+export default { name:'verificacion', category:'clan', adminOnly: true, description:'Activa/desactiva pedir UID al entrar (solo Admin).',
 handler: async (sock, ctx)=>{
   const m = ctx.full; const gid = ctx.chatId;
   const db = getClanDB();
-  let esAdmin = ctx.isAdmin === true;
-  if(!esAdmin){
-    const meta = await sock.groupMetadata(gid).catch(()=>null);
-    const sender = normJid(ctx.sender || m.key.participant || m.key.remoteJid);
-    esAdmin = !!meta?.participants?.find(p=>normJid(p.id)===sender && p.admin);
-  }
-  if(!esAdmin) return '❌ Solo los administradores pueden usar este comando.';
-  if(db[gid]?.activo !== true) return '❌ El sistema de Clan no está activo.';
+    if(db[gid]?.activo !== true) return '❌ El sistema de Clan no está activo.';
   const opcion = ((ctx.arg || '').trim().split(/\s+/)[0] || '').toLowerCase();
   if(opcion === 'on' || opcion === '1'){
     db[gid].verificacion = true; persistClan();
