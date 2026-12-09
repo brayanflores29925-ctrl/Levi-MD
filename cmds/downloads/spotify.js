@@ -51,7 +51,7 @@ export default {
       await sock.sendMessage(ctx.chatId, { text: `⏳ *Procesando pista...*\n_${q}_` }, { quoted: ctx.full });
       const vid = await buscarVideoId(q);
       if (!vid) throw new Error('No se encontro video para: ' + q); const url = 'https://youtu.be/' + vid;
-      await execFileAsync(YTDLP, ['--extractor-args', 'youtube:player_client=ios', '--extractor-args', 'youtube:player_skip=webpage', '-x', '--audio-format', 'mp3', '--no-playlist', '--no-warnings', '-o', base + '.%(ext)s', url], { timeout: 120000, env: { ...process.env, TMPDIR: dir, TMP: dir, TEMP: dir } });
+      await execFileAsync(YTDLP, ['-x', '--audio-format', 'mp3', '--no-playlist', '--no-warnings', '-o', base + '.%(ext)s', url], { timeout: 120000, env: { ...process.env, TMPDIR: dir, TMP: dir, TEMP: dir } });
       const files = fs.readdirSync(dir).filter(f => f.startsWith(path.basename(base)) && /\.mp3$/i.test(f));
       if (!files.length) throw new Error("no se descargó");
       const file = path.join(dir, files[0]);
