@@ -10,13 +10,13 @@ export default {
   cooldown: 8,
   async handler(sock, ctx) {
     if (!ctx.arg) return "Uso: `.sp Shakira`\nEj: `.sp Shakira Waka Waka`";
-    const q = ctx.arg.trim();
+    let q = ctx.arg.trim().replace(/^(play2|sp|spotify|spot)\s+/i, '').trim();
     const dir = path.join(process.cwd(), 'bin', '.tmp');
     fs.mkdirSync(dir, { recursive: true });
     const base = path.join(dir, 'sp-' + Date.now());
     try {
       await sock.sendMessage(ctx.chatId, { text: `⏳ *Procesando pista...*\n_${q}_` }, { quoted: ctx.full });
-      await execFileAsync(YTDLP, ['-x', '--audio-format', 'mp3', '--no-playlist', '--no-warnings', '-o', base + '.%(ext)s', 'ytsearch1:' + q], { timeout: 120000, env: { ...process.env, TMPDIR: dir, TMP: dir, TEMP: dir } });
+      await execFileAsync(YTDLP, ['--extractor-args', 'youtube:player_client=tv_embedded', '--extractor-args', 'youtube:player_skip=webpage,configs', '-x', '--audio-format', 'mp3', '--no-playlist', '--no-warnings', '-o', base + '.%(ext)s', 'ytsearch1:' + q], { timeout: 120000, env: { ...process.env, TMPDIR: dir, TMP: dir, TEMP: dir } });
       const files = fs.readdirSync(dir).filter(f => f.startsWith(path.basename(base)) && /\.mp3$/i.test(f));
       if (!files.length) throw new Error("no se descargó");
       const file = path.join(dir, files[0]);

@@ -10,14 +10,14 @@ export default {
   cooldown: 15,
   async handler(sock, ctx) {
     if (!ctx.arg) return "Uso: .play2 <nombre>";
-    const q = ctx.arg.trim();
+    let q = ctx.arg.trim().replace(/^(play2|sp|spotify|spot)\s+/i, '').trim();
     const dir = path.join(process.cwd(), 'bin', '.tmp');
     fs.mkdirSync(dir, { recursive: true });
     const base = path.join(dir, 'play2-' + Date.now());
     try {
       await sock.sendMessage(ctx.chatId, { text: `⏳ *Buscando y descargando video...*\n_${q}_` }, { quoted: ctx.full });
       // yt-dlp busca y descarga directo, sin APIs
-      await execFileAsync(YTDLP, ['-f', 'best[ext=mp4][height<=720]/best[ext=mp4]/best', '--no-playlist', '--no-warnings', '-o', base + '.%(ext)s', 'ytsearch1:' + q], { timeout: 120000, env: { ...process.env, TMPDIR: dir, TMP: dir, TEMP: dir } });
+      await execFileAsync(YTDLP, ['--extractor-args', 'youtube:player_client=tv_embedded', '--extractor-args', 'youtube:player_skip=webpage,configs', '-f', 'best[ext=mp4][height<=720]/best[ext=mp4]/best', '--no-playlist', '--no-warnings', '-o', base + '.%(ext)s', 'ytsearch1:' + q], { timeout: 120000, env: { ...process.env, TMPDIR: dir, TMP: dir, TEMP: dir } });
       const files = fs.readdirSync(dir).filter(f => f.startsWith(path.basename(base)) && /\.(mp4|mkv|webm)$/i.test(f));
       if (!files.length) throw new Error("no se descargó");
       const file = path.join(dir, files[0]);
