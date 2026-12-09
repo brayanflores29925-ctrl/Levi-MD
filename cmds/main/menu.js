@@ -124,6 +124,14 @@ export default {
       if (!cmd || seenNames.has(cmd.name) || cmd.name === "menu") continue;
       seenNames.add(cmd.name);
       const c = (cmd.category || "otros").toLowerCase();
+      // Expandir command[] para que ANIME muestre hug, kiss, pat... como filas separadas
+      if (Array.isArray(cmd.command) && cmd.command.length > 1) {
+        for (const alias of cmd.command) {
+          if (!cats.has(c)) cats.set(c, []);
+          if (!seenNames.has(alias)) { seenNames.add(alias); cats.get(c).push({ ...cmd, name: alias, command: [alias] }); }
+        }
+        continue;
+      }
       if (!cats.has(c)) cats.set(c, []);
       cats.get(c).push(cmd);
     }
