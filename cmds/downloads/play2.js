@@ -3,6 +3,7 @@ import { promisify } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 const execFileAsync = promisify(execFile);
+const YTDLP = (()=>{ const c=[process.cwd()+'/bin/yt-dlp', '/home/container/bin/yt-dlp', 'bin/yt-dlp', 'yt-dlp']; for(const x of c){ try{ if(x!=='yt-dlp' && fs.existsSync(x)) return x; }catch{} } return 'yt-dlp'; })();
 export default {
   name: "play2", aliases: ["mp4", "playvideo", "ytvideo", "ytmp4", "video"],
   category: "downloads", description: "Busca y descarga videos de YouTube en MP4 📹", usage: ".play2 <canción>",
@@ -16,7 +17,7 @@ export default {
     try {
       await sock.sendMessage(ctx.chatId, { text: `⏳ *Buscando y descargando video...*\n_${q}_` }, { quoted: ctx.full });
       // yt-dlp busca y descarga directo, sin APIs
-      await execFileAsync('yt-dlp', ['-f', 'best[ext=mp4][height<=720]/best[ext=mp4]/best', '--no-playlist', '--no-warnings', '-o', base + '.%(ext)s', 'ytsearch1:' + q], { timeout: 120000, env: { ...process.env, TMPDIR: dir, TMP: dir, TEMP: dir } });
+      await execFileAsync(YTDLP, ['-f', 'best[ext=mp4][height<=720]/best[ext=mp4]/best', '--no-playlist', '--no-warnings', '-o', base + '.%(ext)s', 'ytsearch1:' + q], { timeout: 120000, env: { ...process.env, TMPDIR: dir, TMP: dir, TEMP: dir } });
       const files = fs.readdirSync(dir).filter(f => f.startsWith(path.basename(base)) && /\.(mp4|mkv|webm)$/i.test(f));
       if (!files.length) throw new Error("no se descargó");
       const file = path.join(dir, files[0]);
