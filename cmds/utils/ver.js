@@ -1,44 +1,27 @@
-/** Levi-MD • SPDX-License-Identifier: AGPL-3.0-only */
 import { downloadContentFromMessage } from 'baileys';
 
 export default {
-  command: ['ver', 'revelar'],
-  category: 'utils',
-  description: 'Revela foto/video de una sola vez respondiendo al mensaje.',
-  groupOnly: false,
-
-  async run({ msg, sock }) {
-    const ctx = msg.message?.extendedTextMessage?.contextInfo;
-    const quoted = ctx?.quotedMessage;
-    if (!quoted) {
-      return msg.reply('❌ Responde a una foto o video de *una sola vez* con `.ver` para revelarlo.');
-    }
-
-    let inner = quoted;
-    if (inner.viewOnceMessage) inner = inner.viewOnceMessage.message;
-    else if (inner.viewOnceMessageV2) inner = inner.viewOnceMessageV2.message;
-    else if (inner.viewOnceMessageV2Extension) inner = inner.viewOnceMessageV2Extension.message;
-
-    let type = null;
-    let mediaMsg = null;
-    if (inner.imageMessage) { type = 'image'; mediaMsg = inner.imageMessage; }
-    else if (inner.videoMessage) { type = 'video'; mediaMsg = inner.videoMessage; }
-    else {
-      return msg.reply('❌ El mensaje respondido no es una imagen o video de una sola vez.');
-    }
-
+  name: "ver",
+  aliases: ["revelar"],
+  category: "utils",
+  description: "Revela fotos/videos de una sola vez sin abrir",
+  usage: ".ver",
+  async handler(sock, ctx) {
+    const ctxInfo = ctx.full?.message?.extendedTextMessage?.contextInfo;
+    const quoted = ctxInfo?.quotedMessage;
+    if (!quoted) return "❌ Responde a una foto/video de una sola vez con *.ver*";
+    const inner = quoted.viewOnceMessage?.message || quoted.viewOnceMessageV2?.message || quoted.viewOnceMessageV2Extension?.message || quoted;
+    const mediaMsg = inner?.imageMessage || inner?.videoMessage;
+    if (!mediaMsg) return "❌ Eso no es una foto/video de una sola vez. No lo abras antes de usar .ver";
     try {
-      const stream = await downloadContentFromMessage(mediaMsg, type);
-      let buffer = Buffer.from([]);
-      for await (const chunk of stream) buffer = Buffer.concat([buffer, chunk]);
-
-      await sock.sendMessage(msg.chat, {
-        [type]: buffer,
-        caption: mediaMsg.caption || '📸 *Archivo revelado*',
-      }, { quoted: msg });
-    } catch (e) {
-      console.error('[ver]', e);
-      return msg.reply('❌ No pude descargar ese archivo. Puede que ya haya expirado.');
+      const stream = await downloadContentFromMessage(mediaMsg, mediaMsg.videoMessage ? 'video' : 'image');
+      let buf = Buffer.alloc(0);
+      for await (const c of stream) buf = Buffer.concat([buf, c]);
+      if (!buf.length) throw new Error("vacío");
+      const isVideo = !!inner.videoMessage;
+      await sock.sendMessage(ctx.chatId, isVideo ? { video: buf, caption: "👁️ Revelado" } : { image: buf, caption: "👁️ Revelado" }, { quoted: ctx.full });
+    } catch(e) {
+      return "❌ No pude descargar ese archivo. Puede que ya haya expirado. No lo abras antes de usar .ver";
     }
-  },
+  }
 };
