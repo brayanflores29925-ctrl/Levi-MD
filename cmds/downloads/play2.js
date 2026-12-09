@@ -20,6 +20,21 @@ async function buscarVideoId(q) {
       if (v) { const m = v.url ? v.url.match(/v=([A-Za-z0-9_-]{11})/) : null; const id = v.videoId || (m && m[1]); if (id) return id; }
     } catch {}
   }
+
+  // Fallback: DuckDuckGo HTML
+  try {
+    const r = await fetch("https://html.duckduckgo.com/html/?q=" + encodeURIComponent("site:youtube.com/watch " + q), { signal: AbortSignal.timeout(8000), headers: { "User-Agent": "Mozilla/5.0" } });
+    const html = await r.text();
+    const m = html.match(/v%3D([A-Za-z0-9_-]{11})/) || html.match(/watch%3Fv%3D([A-Za-z0-9_-]{11})/) || html.match(/\/watch\?v=([A-Za-z0-9_-]{11})/);
+    if (m) return m[1];
+  } catch {}
+  // Fallback: HTML de YouTube directo
+  try {
+    const r = await fetch("https://www.youtube.com/results?search_query=" + encodeURIComponent(q), { signal: AbortSignal.timeout(8000), headers: { "User-Agent": "Mozilla/5.0" } });
+    const html = await r.text();
+    const m = html.match(/\/watch\?v=([A-Za-z0-9_-]{11})/);
+    if (m) return m[1];
+  } catch {}
   return null;
 }
 export default {
