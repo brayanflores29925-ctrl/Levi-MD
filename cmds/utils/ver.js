@@ -2,7 +2,7 @@ import { downloadContentFromMessage } from 'baileys';
 export default {
   name: "ver",
   aliases: ["revelar"],
-  category: "utils",
+  category: "utility",
   description: "Revela fotos/videos de una sola vez",
   usage: ".ver",
   async handler(sock, ctx) {
