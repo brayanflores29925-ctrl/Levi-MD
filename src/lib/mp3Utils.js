@@ -432,7 +432,7 @@ export async function downloadAudioYtdlp(url, modo = 'fast', ytdlpPath = 'yt-dlp
 const DEFAULT_YTDLP_CLIENTS = [
   'default',                  // el de yt-dlp: el que pasa el PO-token desde datacenter (probado 2026-10-02)
   'android,web,web_embedded', // el de antes (ya pulido para Termux)
-  'tv_embedded',              // suele esquivar el bloqueo de datacenters
+  'android,web',              // suele esquivar el bloqueo de datacenters
   'web_safari',
   'ios',
   'android_vr',

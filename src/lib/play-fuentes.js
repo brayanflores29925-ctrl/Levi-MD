@@ -436,9 +436,9 @@ export async function descargarVideoYtdlp(videoUrl) {
     const buffer = fs.readFileSync(ruta);
     return { buffer, calidad: conFfmpeg ? "720p" : "360p", origen: "yt-dlp" };
   } catch (err) {
-    // Reintento con tv_embedded: en host datacenter el cliente default lo bloquea YouTube
+    // Reintento con android,web: en host datacenter el cliente default lo bloquea YouTube
     try {
-      const argsTv = [...argsBase.slice(0, -1), "--extractor-args", "youtube:player_client=tv_embedded", "--", videoUrl];
+      const argsTv = [...argsBase.slice(0, -1), "--extractor-args", "youtube:player_client=android,web", "--", videoUrl];
       await execFileAsync(YTDLP, argsTv, { timeout: 180000, windowsHide: true, cwd: tmpDir });
       const archivos2 = fs.readdirSync(tmpDir).filter((f) => /\.(mp4|mkv|webm|mov)$/i.test(f) && !f.endsWith(".part"));
       if (archivos2.length) {

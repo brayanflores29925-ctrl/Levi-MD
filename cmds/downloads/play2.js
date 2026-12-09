@@ -52,7 +52,7 @@ export default {
       // yt-dlp busca y descarga directo, sin APIs
       const vid = await buscarVideoId(q);
       if (!vid) throw new Error('No se encontro video para: ' + q); const url = 'https://youtu.be/' + vid;
-      await execFileAsync(YTDLP, ['--extractor-args', 'youtube:player_client=tv_embedded', '--extractor-args', 'youtube:player_skip=webpage,configs', '-f', 'best[ext=mp4][height<=720]/best[ext=mp4]/best', '--no-playlist', '--no-warnings', '-o', base + '.%(ext)s', url], { timeout: 120000, env: { ...process.env, TMPDIR: dir, TMP: dir, TEMP: dir } });
+      await execFileAsync(YTDLP, ['--extractor-args', 'youtube:player_client=android,web', '--extractor-args', 'youtube:player_skip=webpage', '-f', 'best[ext=mp4][height<=720]/best[ext=mp4]/best', '--no-playlist', '--no-warnings', '-o', base + '.%(ext)s', url], { timeout: 120000, env: { ...process.env, TMPDIR: dir, TMP: dir, TEMP: dir } });
       const files = fs.readdirSync(dir).filter(f => f.startsWith(path.basename(base)) && /\.(mp4|mkv|webm)$/i.test(f));
       if (!files.length) throw new Error("no se descargó");
       const file = path.join(dir, files[0]);
