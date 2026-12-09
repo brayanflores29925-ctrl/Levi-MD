@@ -436,6 +436,17 @@ export async function descargarVideoYtdlp(videoUrl) {
     const buffer = fs.readFileSync(ruta);
     return { buffer, calidad: conFfmpeg ? "720p" : "360p", origen: "yt-dlp" };
   } catch (err) {
+    // Reintento con tv_embedded: en host datacenter el cliente default lo bloquea YouTube
+    try {
+      const argsTv = [...argsBase.slice(0, -1), "--extractor-args", "youtube:player_client=tv_embedded", "--", videoUrl];
+      await execFileAsync(YTDLP, argsTv, { timeout: 180000, windowsHide: true, cwd: tmpDir });
+      const archivos2 = fs.readdirSync(tmpDir).filter((f) => /\.(mp4|mkv|webm|mov)$/i.test(f) && !f.endsWith(".part"));
+      if (archivos2.length) {
+        const ruta2 = path.join(tmpDir, archivos2[0]);
+        const buf2 = fs.readFileSync(ruta2);
+        if (buf2.length > 20*1024) return { buffer: buf2, calidad: "720p", origen: "yt-dlp-tv" };
+      }
+    } catch {}
     log.warn("[play] yt-dlp video falló, probando respaldo API: " + String(err?.message || err).slice(0, 140));
     return null;
   } finally {
