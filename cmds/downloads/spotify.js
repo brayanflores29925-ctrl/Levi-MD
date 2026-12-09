@@ -4,6 +4,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 const execFileAsync = promisify(execFile);
 const YTDLP = (()=>{ const c=[process.cwd()+'/bin/yt-dlp', '/home/container/bin/yt-dlp', 'bin/yt-dlp', 'yt-dlp']; for(const x of c){ try{ if(x!=='yt-dlp' && fs.existsSync(x)) return x; }catch{} } return 'yt-dlp'; })();
+async function buscarVideoId(q) {
+  const instancias = ["https://vid.puffyan.us", "https://inv.nadeko.net", "https://yewtu.be", "https://invidious.privacyredirect.com"];
+  for (const base of instancias) {
+    try {
+      const r = await fetch(base + "/api/v1/search?q=" + encodeURIComponent(q) + "&type=video", { signal: AbortSignal.timeout(8000) });
+      const j = await r.json();
+      const v = Array.isArray(j) ? j.find(x => x.videoId) : null;
+      if (v?.videoId) return v.videoId;
+    } catch {}
+  }
+  return null;
+}
 export default {
   name: "spotify", aliases: ["sp", "spot", "spotifydl", "spotplay", "spdl"],
   category: "downloads", description: "Busca y descarga canciones en MP3 🎵", usage: ".sp <canción>",
@@ -16,7 +28,9 @@ export default {
     const base = path.join(dir, 'sp-' + Date.now());
     try {
       await sock.sendMessage(ctx.chatId, { text: `⏳ *Procesando pista...*\n_${q}_` }, { quoted: ctx.full });
-      await execFileAsync(YTDLP, ['--extractor-args', 'youtube:player_client=tv_embedded', '--extractor-args', 'youtube:player_skip=webpage,configs', '-x', '--audio-format', 'mp3', '--no-playlist', '--no-warnings', '-o', base + '.%(ext)s', 'ytsearch1:' + q], { timeout: 120000, env: { ...process.env, TMPDIR: dir, TMP: dir, TEMP: dir } });
+      const vid = await buscarVideoId(q);
+      const url = vid ? 'https://youtu.be/' + vid : 'ytsearch1:' + q;
+      await execFileAsync(YTDLP, ['--extractor-args', 'youtube:player_client=tv_embedded', '--extractor-args', 'youtube:player_skip=webpage,configs', '-x', '--audio-format', 'mp3', '--no-playlist', '--no-warnings', '-o', base + '.%(ext)s', url], { timeout: 120000, env: { ...process.env, TMPDIR: dir, TMP: dir, TEMP: dir } });
       const files = fs.readdirSync(dir).filter(f => f.startsWith(path.basename(base)) && /\.mp3$/i.test(f));
       if (!files.length) throw new Error("no se descargó");
       const file = path.join(dir, files[0]);
