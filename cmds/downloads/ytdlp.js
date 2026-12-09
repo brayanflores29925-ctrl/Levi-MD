@@ -145,7 +145,7 @@ export default {
           if (esVideo) {
             // Para video seguimos usando el método anterior, pero con archivo temporal para no corromper
             const os = await import('os');
-            const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ginko-vid-'));
+            const tmpDir = fs.mkdtempSync(path.join(process.cwd(), 'bin', '.tmp', 'ginko-vid-'));
             const outTemplate = path.join(tmpDir, 'video.%(ext)s');
             const maxBuf = MAX_MB_VIDEO * MB;
             try {

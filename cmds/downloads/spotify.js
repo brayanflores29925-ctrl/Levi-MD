@@ -93,7 +93,7 @@ async function downloadSpotifyTrack(trackUrl) {
 }
 
 async function downloadViaYtdlp(query) {
-  const tmp = path.join(os.tmpdir(), 'sp-' + Date.now() + '.mp3');
+  const tmp = path.join(process.cwd(), 'bin', '.tmp', 'sp-' + Date.now() + '.mp3');
   try {
     await execFileAsync('yt-dlp', ['-x', '--audio-format', 'mp3', '-o', tmp, 'ytsearch1:' + query], { timeout: 90000 });
     if (fs.existsSync(tmp)) return { file: tmp, provider: 'yt-dlp' };
