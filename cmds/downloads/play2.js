@@ -1,221 +1,29 @@
-/**
- * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
- * Copyright (C) 2026 riokuroxi-svg
- * SPDX-License-Identifier: AGPL-3.0-only
- * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
- */
-// ═══════════════════════════════════════════════════════════════════
-//  play2.js — Descarga y reproducción de video (YouTube MP4 multifuente)
-// ═══════════════════════════════════════════════════════════════════
-
-import axios from "axios";
-import { loadYtCookies } from "#downloader";
-import { searchYouTube, getYouTubeVideoId, getVideoInfoById } from "#lib/youtubeSearch";
-import { descargarVideoApis, esMp4Valido, extraerUrlVideoIzuka } from "#lib/play-fuentes";
-import { getChannelContext } from "../../src/lib/contextBuilder.js";
-
-const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
-
-async function fetchMp4FromApis(videoUrl) {
-  // 1. Probar Izuka ytmp4 (soporta esquema nuevo result.data.medias[] y legado)
-  try {
-    const res = await axios.get(`https://my.izuka-api.xyz/api/downloader/ytmp4?url=${encodeURIComponent(videoUrl)}`, {
-      timeout: 12000,
-      headers: { "User-Agent": UA },
-    });
-    const izuka = extraerUrlVideoIzuka(res.data);
-    if (izuka?.url) {
-      return { url: izuka.url, title: izuka.title, provider: `Izuka ytmp4 (${izuka.calidad})` };
-    }
-  } catch {}
-
-  // 2. Probar Nexray ytmp4
-  try {
-    const res = await axios.get(`https://api.nexray.eu.cc/downloader/ytmp4?url=${encodeURIComponent(videoUrl)}`, {
-      timeout: 12000,
-      headers: { "User-Agent": UA },
-    });
-    const dl = res.data?.result?.url || res.data?.result?.download_url || res.data?.data?.url;
-    const title = res.data?.result?.title || res.data?.title;
-    if (dl && /^https?:\/\//i.test(dl)) {
-      return { url: dl, title, provider: "Nexray ytmp4" };
-    }
-  } catch {}
-
-  // 3. Probar Vreden ytmp4
-  try {
-    const res = await axios.get(`https://api.vreden.my.id/api/ytmp4?url=${encodeURIComponent(videoUrl)}`, {
-      timeout: 10000,
-      headers: { "User-Agent": UA },
-    });
-    const dl = res.data?.result?.download?.url || res.data?.result?.download_url || res.data?.result?.url;
-    const title = res.data?.result?.title || res.data?.title;
-    if (dl && /^https?:\/\//i.test(dl)) {
-      return { url: dl, title, provider: "Vreden ytmp4" };
-    }
-  } catch {}
-
-  // 4. Probar Ryzen ytmp4
-  try {
-    const res = await axios.get(`https://api.ryzendesu.vip/api/downloader/ytmp4?url=${encodeURIComponent(videoUrl)}`, {
-      timeout: 10000,
-      headers: { "User-Agent": UA },
-    });
-    const dl = res.data?.result?.url || res.data?.url || res.data?.data?.url;
-    const title = res.data?.result?.title || res.data?.title;
-    if (dl && /^https?:\/\//i.test(dl)) {
-      return { url: dl, title, provider: "Ryzendesu ytmp4" };
-    }
-  } catch {}
-
-  return null;
-}
-
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import fs from 'node:fs';
+import path from 'node:path';
+const execFileAsync = promisify(execFile);
 export default {
-  name: "play2",
-  aliases: ["mp4", "playvideo", "ytvideo", "ytmp4", "video"],
-  category: "downloads",
-  description: "Busca y descarga videos de YouTube en formato MP4 📹",
-  usage: ".play2 <link o query>",
+  name: "play2", aliases: ["mp4", "playvideo", "ytvideo", "ytmp4", "video"],
+  category: "downloads", description: "Busca y descarga videos de YouTube en MP4 📹", usage: ".play2 <canción>",
   cooldown: 15,
-  ownerOnly: false,
-  groupOnly: false,
-  adminOnly: false,
-
   async handler(sock, ctx) {
-    if (!ctx.arg) {
-      return "📹 *SHIN VIDEO PLAYER*\n\n" +
-        "Uso: `" + (ctx.usedPrefix || ".") + "play2 <link o nombre>`\n" +
-        "Ej: `" + (ctx.usedPrefix || ".") + "play2 bad bunny monaco`\n" +
-        "Ej: `" + (ctx.usedPrefix || ".") + "play2 https://youtu.be/dQw4w9WgXcQ`";
-    }
-
-    const query = ctx.arg.trim();
-    const channelCtx = getChannelContext({ mentionedJid: [ctx.senderId] });
-
-    let targetVideoUrl = query;
-    let videoTitle = "Video Shin-MD";
-    let videoThumb = null;
-
-    const directId = getYouTubeVideoId(query);
-    if (directId) {
-      targetVideoUrl = `https://youtu.be/${directId}`;
-      try {
-        const info = await getVideoInfoById(directId);
-        videoTitle = info?.title || "Video YouTube";
-        videoThumb = info?.thumbnail || info?.image;
-      } catch {}
-    } else if (!/^https?:\/\//i.test(query)) {
-      try {
-        const s = await searchYouTube(query, { limit: 1 });
-        const list = s?.videos || (Array.isArray(s) ? s : []);
-        if (list.length > 0) {
-          targetVideoUrl = list[0].url || `https://youtu.be/${list[0].videoId}`;
-          videoTitle = list[0].title;
-          videoThumb = list[0].thumbnail || list[0].image;
-        }
-      } catch {}
-    }
-
-    const waitMsg = await sock.sendMessage(ctx.chatId, {
-      text: "⏳ *Buscando y descargando video...*\n_" + videoTitle.slice(0, 45) + "_",
-      contextInfo: channelCtx,
-    }, { quoted: ctx.full });
-
-    let key = waitMsg?.key;
-
+    if (!ctx.arg) return "Uso: .play2 <nombre>";
+    const q = ctx.arg.trim();
+    const dir = path.join(process.cwd(), 'bin', '.tmp');
+    fs.mkdirSync(dir, { recursive: true });
+    const base = path.join(dir, 'play2-' + Date.now());
     try {
-      // 1. Motor principal: yt-dlp local + Izuka muxed (misma vía confiable que .play)
-      try {
-        const local = await descargarVideoApis(targetVideoUrl);
-        if (local?.buffer?.length > 20 * 1024) {
-          const safeTitle = videoTitle.replace(/[/\\?*:<>|"]/g, "").slice(0, 75);
-          const comoDoc = !esMp4Valido(local.buffer);
-          let caption = `╭┈┈⫹⫺ *SHIN VIDEO PLAYER* ⫹⫺┈┈╮\n`;
-          caption += `│ ◈ *Título* : *${safeTitle}*\n`;
-          caption += `│ ◈ *Calidad* : \`${local.calidad || "MP4"}\`\n`;
-          caption += `│ ◈ *Servidor* : \`${local.origen || "yt-dlp"}\`\n`;
-          caption += `╰┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈╯`;
-
-          await sock.sendMessage(ctx.chatId, {
-            [comoDoc ? "document" : "video"]: local.buffer,
-            mimetype: "video/mp4",
-            caption,
-            fileName: `${safeTitle}.mp4`,
-            contextInfo: channelCtx,
-          }, { quoted: ctx.full });
-
-          if (key) {
-            try { await sock.sendMessage(ctx.chatId, { text: "✅ *Video entregado con éxito!*", edit: key }, { _priority: true }); } catch {}
-          }
-          return null;
-        }
-      } catch {}
-
-      // 2. Fallback APIs remotas directas
-      const apiResult = await fetchMp4FromApis(targetVideoUrl);
-      if (apiResult?.url) {
-        const safeTitle = (apiResult.title || videoTitle).replace(/[/\\?*:<>|"]/g, "").slice(0, 75);
-        let caption = `╭┈┈⫹⫺ *SHIN VIDEO PLAYER* ⫹⫺┈┈╮\n`;
-        caption += `│ ◈ *Título* : *${safeTitle}*\n`;
-        caption += `│ ◈ *Servidor* : \`${apiResult.provider}\`\n`;
-        caption += `╰┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈╯`;
-
-        await sock.sendMessage(ctx.chatId, {
-          video: { url: apiResult.url },
-          caption,
-          fileName: `${safeTitle}.mp4`,
-          contextInfo: channelCtx,
-        }, { quoted: ctx.full });
-
-        if (key) {
-          try { await sock.sendMessage(ctx.chatId, { text: "✅ *Video entregado con éxito!*", edit: key }, { _priority: true }); } catch {}
-        }
-        return null;
-      }
-
-      // 2. Fallback a ytdl-core si está configurado
-      if (process.env.YTDL_ENABLED === "1" || process.env.YTDL_ENABLED === "true") {
-        const cookies = loadYtCookies();
-        const requestOptions = cookies
-          ? { headers: { Cookie: cookies, "User-Agent": UA } }
-          : undefined;
-
-        const { default: ytdl } = await import("@distube/ytdl-core");
-        const infoFull = await ytdl.getInfo(targetVideoUrl, { quality: "lowest", requestOptions });
-        const format = ytdl.chooseFormat(infoFull.formats, { quality: "lowest" });
-
-        if (format?.url) {
-          const safeTitle = (infoFull.videoDetails?.title || videoTitle).replace(/[/\\?*:<>|"]/g, "").slice(0, 75);
-          let caption = `╭┈┈⫹⫺ *SHIN VIDEO PLAYER* ⫹⫺┈┈╮\n`;
-          caption += `│ ◈ *Título* : *${safeTitle}*\n`;
-          caption += `│ ◈ *Servidor* : \`ytdl-core direct\`\n`;
-          caption += `╰┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈╯`;
-
-          await sock.sendMessage(ctx.chatId, {
-            video: { url: format.url },
-            caption,
-            fileName: `${safeTitle}.mp4`,
-            contextInfo: channelCtx,
-          }, { quoted: ctx.full });
-
-          if (key) {
-            try { await sock.sendMessage(ctx.chatId, { text: "✅ *Video entregado!*", edit: key }, { _priority: true }); } catch {}
-          }
-          return null;
-        }
-      }
-
-      const errMsg = "❌ No se pudo descargar el video en este momento. Intenta con `.play <nombre>` para audio.";
-      if (key) await sock.sendMessage(ctx.chatId, { text: errMsg, edit: key });
-      return null;
-    } catch (err) {
-      const errTxt = "❌ Error al descargar video: " + err.message;
-      if (key) {
-        try { await sock.sendMessage(ctx.chatId, { text: errTxt, edit: key }); } catch {}
-        return null;
-      }
-      return errTxt;
-    }
-  },
+      await sock.sendMessage(ctx.chatId, { text: `⏳ *Buscando y descargando video...*\n_${q}_` }, { quoted: ctx.full });
+      // yt-dlp busca y descarga directo, sin APIs
+      await execFileAsync('yt-dlp', ['-f', 'best[ext=mp4][height<=720]/best[ext=mp4]/best', '--no-playlist', '--no-warnings', '-o', base + '.%(ext)s', 'ytsearch1:' + q], { timeout: 120000, env: { ...process.env, TMPDIR: dir, TMP: dir, TEMP: dir } });
+      const files = fs.readdirSync(dir).filter(f => f.startsWith(path.basename(base)) && /\.(mp4|mkv|webm)$/i.test(f));
+      if (!files.length) throw new Error("no se descargó");
+      const file = path.join(dir, files[0]);
+      const buf = fs.readFileSync(file);
+      try { fs.rmSync(file, { force: true }); } catch {}
+      if (buf.length > 100*1024*1024) return "❌ Video muy grande (>100MB)";
+      await sock.sendMessage(ctx.chatId, { video: buf, mimetype: 'video/mp4', fileName: q.slice(0,60) + '.mp4', caption: `🎬 *${q}*` }, { quoted: ctx.full });
+    } catch(e) { return "❌ Error al descargar video: " + (e?.message || e).slice(0,300); }
+  }
 };
