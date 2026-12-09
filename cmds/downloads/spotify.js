@@ -93,9 +93,9 @@ async function downloadSpotifyTrack(trackUrl) {
 }
 
 async function downloadViaYtdlp(query) {
-  const tmp = path.join(process.cwd(), 'bin', '.tmp', 'sp-' + Date.now() + '.mp3');
+  const fs2 = fs; const dir = path.join(process.cwd(), 'bin', '.tmp'); fs2.mkdirSync(dir, { recursive: true }); const base = path.join(dir, 'sp-' + Date.now()); const tmp = base + '.mp3';
   try {
-    await execFileAsync('yt-dlp', ['-x', '--audio-format', 'mp3', '-o', tmp, 'ytsearch1:' + query], { timeout: 90000 });
+    await execFileAsync('yt-dlp', ['-x', '--audio-format', 'mp3', '--no-playlist', '-o', base + '.%(ext)s', 'ytsearch1:' + query], { timeout: 90000, env: { ...process.env, TMPDIR: dir, TMP: dir, TEMP: dir } });
     if (fs.existsSync(tmp)) return { file: tmp, provider: 'yt-dlp' };
   } catch (e) {}
   return null;
@@ -137,6 +137,11 @@ export default {
       try {
         const results = await searchSpotify(ctx.arg);
         if (!results || results.length === 0) {
+          trackMeta = { title: ctx.arg, artist: 'Spotify', url: ctx.arg };
+          targetUrl = ctx.arg;
+        } else {
+        trackMeta = results[0]; targetUrl = trackMeta.url; }
+        if (false) {
           const errTxt = "❌ No se encontraron pistas en Spotify para: *" + ctx.arg + "*";
           if (key) await sock.sendMessage(ctx.chatId, { text: errTxt, edit: key });
           return null;
@@ -151,8 +156,14 @@ export default {
     }
 
     try {
-      const dl = await downloadSpotifyTrack(targetUrl);
+      let dl = await downloadSpotifyTrack(targetUrl);
+      let ytdlpFile = null;
       if (!dl?.url) {
+        const q = (trackMeta?.artist && trackMeta?.artist !== 'Spotify' ? trackMeta.artist + ' - ' : '') + (trackMeta?.title || ctx.arg);
+        const y = await downloadViaYtdlp(q);
+        if (y?.file) { ytdlpFile = y.file; dl = { url: null, title: trackMeta?.title || ctx.arg, artist: trackMeta?.artist || 'Spotify', cover: trackMeta?.thumb || null, duration: null, provider: 'yt-dlp' }; }
+      }
+      if (!dl?.url && !ytdlpFile) {
         const errTxt = "❌ No se pudo descargar la pista de Spotify. Intenta con `.play <nombre>`.";
         if (key) await sock.sendMessage(ctx.chatId, { text: errTxt, edit: key });
         return null;
@@ -184,7 +195,7 @@ export default {
 
       const safeFileName = `${artist} - ${title}`.replace(/[/\\?*:<>|"]/g, "").slice(0, 75) + ".mp3";
 
-      const audioMsg = await sock.sendMessage(ctx.chatId, {
+      const audioMsg = await sock.sendMessage(ctx.chatId, ytdlpFile ? { audio: fs.readFileSync(ytdlpFile) } : {
         audio: { url: dl.url },
         mimetype: "audio/mpeg",
         fileName: safeFileName,
