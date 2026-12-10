@@ -37,11 +37,21 @@ export default {
             siteUrl
           }
         }`;
-      const res = await fetch('https://graphql.anilist.co', {
+      let res = await fetch('https://graphql.anilist.co', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'User-Agent': 'GinkoBot/1.0', 'Accept': 'application/json' },
         body: JSON.stringify({ query, variables: { s: text } }),
       });
+
+      if (res.status === 404) {
+        await new Promise(resolve => setTimeout(resolve, 1200));
+        res = await fetch('https://graphql.anilist.co', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'User-Agent': 'GinkoBot/1.0', 'Accept': 'application/json' },
+          body: JSON.stringify({ query, variables: { s: text } }),
+        });
+      }
+
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       const m = data?.data?.Media;
