@@ -45,7 +45,7 @@ export default {
 
       if (!buffer?.length) throw new Error("La descarga no devolvió un video válido.");
       if (buffer.length > 100 * 1024 * 1024) {
-        throw new Error("Video muy grande (>100MB).");
+        throw new Error("Video supera el límite de 100 MB.");
       }
 
       const titulo = sanitizeFilename(info.title || q).slice(0, 80) || "video";

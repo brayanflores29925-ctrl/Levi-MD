@@ -392,7 +392,7 @@ export async function descargarVideoYtdlp(videoUrl) {
 
   const conFfmpeg = await tieneFfmpeg();
   const formato = conFfmpeg
-    ? "bestvideo[height<=720][vcodec^=avc1][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4][acodec!=none][vcodec!=none]/18/best[ext=mp4]"
+    ? "bestvideo[height<=360][vcodec^=avc1][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=360][ext=mp4]+bestaudio[ext=m4a]/best[height<=360][ext=mp4][acodec!=none][vcodec!=none]/18/best[ext=mp4]"
     : "best[ext=mp4][acodec!=none][vcodec!=none]/18/best[ext=mp4]";
 
   const tmpDir = fs.mkdtempSync(path.join(process.cwd(), "bin", ".tmp", "shin-playvid-"));
@@ -450,8 +450,12 @@ export async function descargarVideoYtdlp(videoUrl) {
       const archivos2 = fs.readdirSync(tmpDir).filter((f) => /\.(mp4|mkv|webm|mov)$/i.test(f) && !f.endsWith(".part"));
       if (archivos2.length) {
         const ruta2 = path.join(tmpDir, archivos2[0]);
-        const buf2 = fs.readFileSync(ruta2);
-        if (buf2.length > 20*1024) return { buffer: buf2, calidad: "720p", origen: "yt-dlp-tv" };
+        const st2 = fs.statSync(ruta2);
+          if (!st2.size || st2.size > MAX_MB_VIDEO) return null;
+          const buf2 = fs.readFileSync(ruta2);
+        if (buf2.length > 20 * 1024 && buf2.length <= MAX_MB_VIDEO) {
+            return { buffer: buf2, calidad: "360p", origen: "yt-dlp-tv" };
+          }
       }
     } catch {}
     log.warn("[play] yt-dlp video falló, probando respaldo API: " + String(err?.message || err).slice(0, 140));

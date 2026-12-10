@@ -216,7 +216,7 @@ async function ejecutarDescarga(sock, job, modo, m) {
     } else {
       const r = await descargarVideoApis(job.url);
       buffer = r.buffer;
-      if (buffer.length > MAX_MB_VIDEO) throw new Error("Video muy grande (>100MB)");
+      if (buffer.length > MAX_MB_VIDEO) throw new Error("Video supera el límite de 100 MB.");
       if (!esMp4Valido(buffer)) comoDoc = true;
       await sock.sendMessage(chat, {
         [comoDoc ? "document" : "video"]: buffer,
