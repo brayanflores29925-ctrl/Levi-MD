@@ -12,7 +12,7 @@ import crypto from 'crypto';
 const TRUSTED_CLIENT_TOKEN = '6A5AA1D4EAFF4E9FB37E23D68491D6F4';
 const CHROMIUM_VERSION = '143.0.3650.75';
 const SEC_MS_GEC_VERSION = `1-${CHROMIUM_VERSION}`;
-const WSS_URL = `wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=${TRUSTED_CLIENT_TOKEN}`;
+const WSS_URL = `wss://api.msedgeservices.com/tts/cognitiveservices/websocket/v1?Ocp-Apim-Subscription-Key=${TRUSTED_CLIENT_TOKEN}`;
 const OUTPUT_FORMAT = 'audio-24khz-48kbitrate-mono-mp3';
 const MAX_CHUNK = 4500;
 const DEFAULT_VOICE = 'es-MX-DaliaNeural';
