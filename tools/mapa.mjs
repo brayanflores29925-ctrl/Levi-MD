@@ -55,6 +55,7 @@ const CARPETAS = {
 
 // ─────────────────────── para qué está cada dependencia ───────────────────────
 const DEPENDENCIAS = {
+  "@traceryn/pinto": "Cliente de Pinterest: busca portadas y álbumes para los comandos de descarga.",
   baileys: "El conector de WhatsApp Multi-Device (paquete parcheado, ver `postinstall`).",
   chalk: "Color en la terminal, con soporte de 256 colores y NO_COLOR.",
   dotenv: "Lee el `.env` al arrancar.",

@@ -1,3 +1,9 @@
+/**
+ * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
+ * Copyright (C) 2026 riokuroxi-svg
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
+ */
 import { candado, normJid, getTarget } from '../../src/lib/clanDB.js';
 import { enviarBotonesClan } from '../../src/lib/clanBotones.js';
 export default { name:'reto', category:'clan', adminOnly: true, description:'Reta 1vs1 con botones reales.',

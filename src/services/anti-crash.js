@@ -24,11 +24,16 @@ const CODIGOS_DE_RED = new Set([
   "EHOSTUNREACH",
   "ENETUNREACH",
   "EAI_AGAIN",
+  "ECONNABORTED",
+  "ERR_STREAM_PREMATURE_CLOSE",
   "UND_ERR_SOCKET",
   "UND_ERR_CONNECT_TIMEOUT",
+  "UND_ERR_HEADERS_TIMEOUT",
+  "UND_ERR_BODY_TIMEOUT",
+  "WS_ERR_EXPECTED_FIN",
 ]);
 
-const TEXTOS_DE_RED = ["read ECONNRESET", "write EPIPE", "write EOF", "socket hang up"];
+const TEXTOS_DE_RED = ["read ECONNRESET", "write EPIPE", "write EOF", "socket hang up", "terminated", "Stream was destroyed"];
 
 /**
  * ¿Es un corte de red normal (no un fallo del bot)?

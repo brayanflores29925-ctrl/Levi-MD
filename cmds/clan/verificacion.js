@@ -1,3 +1,9 @@
+/**
+ * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
+ * Copyright (C) 2026 riokuroxi-svg
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
+ */
 import { getClanDB, persistClan, normJid } from '../../src/lib/clanDB.js';
 export default { name:'verificacion', category:'clan', adminOnly: true, description:'Activa/desactiva pedir UID al entrar (solo Admin).',
 handler: async (sock, ctx)=>{
