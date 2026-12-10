@@ -439,14 +439,28 @@ export async function descargarVideoYtdlp(videoUrl) {
     if (!st.size || st.size < 20 * 1024 || st.size > MAX_MB_VIDEO) return null;
 
     const buffer = fs.readFileSync(ruta);
-    return { buffer, calidad: conFfmpeg ? "720p" : "360p", origen: "yt-dlp" };
+    return { buffer, calidad: "360p", origen: "yt-dlp" };
   } catch (err) {
     // Reintento con android,web: en host datacenter el cliente default lo bloquea YouTube
     try {
-      const argsTv = [...argsBase.slice(0, -1), "--extractor-args", "youtube:player_client=android,web", "--", videoUrl];
+      const argsTvBase = [];
+      for (let i = 0; i < argsBase.length; i++) {
+        if (argsBase[i] === "--extractor-args") {
+          i++;
+          continue;
+        }
+        argsTvBase.push(argsBase[i]);
+      }
+      argsTvBase.splice(-2);
+      const argsTv = [
+        ...(process.execPath ? ["--js-runtimes", `node:${process.execPath}`] : []),
+        ...argsTvBase,
+        "--extractor-args", "youtube:player_client=android,web",
+        "--", videoUrl,
+      ];
       await execFileAsync(YTDLP, argsTv, { timeout: 180000, windowsHide: true, cwd: tmpDir,
-      env: getYtdlpEnv(),
-    });
+        env: getYtdlpEnv(),
+      });
       const archivos2 = fs.readdirSync(tmpDir).filter((f) => /\.(mp4|mkv|webm|mov)$/i.test(f) && !f.endsWith(".part"));
       if (archivos2.length) {
         const ruta2 = path.join(tmpDir, archivos2[0]);
@@ -458,7 +472,9 @@ export async function descargarVideoYtdlp(videoUrl) {
           }
       }
     } catch {}
-    log.warn("[play] yt-dlp video falló, probando respaldo API: " + String(err?.message || err).slice(0, 140));
+    const detalle = String(err?.stderr || err?.stdout || err?.message || err)
+      .replace(/\s+/g, " ").slice(0, 350);
+    log.warn("[play] yt-dlp video falló, probando respaldo API: " + detalle);
     return null;
   } finally {
     try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
@@ -510,7 +526,13 @@ export async function descargarVideoApis(videoUrl) {
       `https://api.nexray.eu.cc/downloader/ytmp4?url=${encodeURIComponent(videoUrl)}`,
       { timeout: 20000, headers: { "User-Agent": UA } }
     );
-    const dl = res.data?.result?.url || res.data?.result?.download_url;
+    const dl =
+      res.data?.result?.url ||
+      res.data?.result?.download_url ||
+      res.data?.data?.url ||
+      res.data?.data?.download_url ||
+      res.data?.url ||
+      res.data?.download_url;
 
     if (!dl || !/^https?:\/\//i.test(dl)) {
       throw new Error("La API no devolvió un enlace válido");
@@ -528,7 +550,7 @@ export async function descargarVideoApis(videoUrl) {
   }
 
   log.warn("[play2] Fallaron todas las fuentes: " + fallos.join(" | "));
-  throw new Error("No se pudo descargar el video. yt-dlp, Izuka y Nexray fallaron. Revisa el registro del servidor.");
+  throw new Error("Fallaron las fuentes de video: " + fallos.join(" | ").slice(0, 750));
 }
 
 // ── Listener de Botones, Citas y Reacciones ─────────────────
