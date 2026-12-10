@@ -135,7 +135,7 @@ async function getVideoInfoFast(videoId) {
       title: json.title || "Audio",
       thumbnail: json.thumbnail_url || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
       author: { name: json.author_name || "Desconocido" },
-      timestamp: "0:00",
+      timestamp: "",
       ago: "",
       views: 0,
     };
