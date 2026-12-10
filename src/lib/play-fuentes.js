@@ -484,6 +484,7 @@ export async function descargarVideoYtdlp(videoUrl) {
 
 export async function descargarVideoApis(videoUrl) {
   const fallos = [];
+  const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
 
   // 1. Descarga local con yt-dlp
   try {
@@ -494,8 +495,6 @@ export async function descargarVideoApis(videoUrl) {
     fallos.push("yt-dlp: " + String(err?.message || err).slice(0, 180));
   }
 
-  const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
-
   // 2. Respaldo Izuka
   try {
     const res = await axios.get(
@@ -503,7 +502,6 @@ export async function descargarVideoApis(videoUrl) {
       { timeout: 20000, headers: { "User-Agent": UA } }
     );
     const izuka = extraerUrlVideoIzuka(res.data);
-
     if (!izuka?.url) throw new Error("La API no devolvió enlace de descarga");
 
     const vRes = await fastFetch(izuka.url, { timeout: 60000 });
@@ -511,12 +509,9 @@ export async function descargarVideoApis(videoUrl) {
 
     const buffer = Buffer.from(await vRes.arrayBuffer());
     if (buffer.length <= 50 * 1024) throw new Error("Video vacío o demasiado pequeño");
+    if (buffer.length > MAX_MB_VIDEO) throw new Error("Video supera el límite permitido");
 
-    return {
-      buffer,
-      calidad: izuka.calidad || "360p",
-      origen: "izuka",
-    };
+    return { buffer, calidad: izuka.calidad || "360p", origen: "izuka" };
   } catch (err) {
     fallos.push("Izuka: " + String(err?.message || err).slice(0, 180));
   }
@@ -544,25 +539,93 @@ export async function descargarVideoApis(videoUrl) {
 
     const buffer = Buffer.from(await vRes.arrayBuffer());
     if (buffer.length <= 50 * 1024) throw new Error("Video vacío o demasiado pequeño");
+    if (buffer.length > MAX_MB_VIDEO) throw new Error("Video supera el límite permitido");
 
     return { buffer, calidad: "360p", origen: "nexray" };
   } catch (err) {
     fallos.push("Nexray: " + String(err?.message || err).slice(0, 180));
   }
 
+  // 4. Respaldo SaveTube (protocolo usado por PontaLabs)
+  try {
+    const cdnRes = await axios.get(
+      "https://media.savetube.vip/api/random-cdn",
+      { timeout: 15000, headers: { "User-Agent": UA } }
+    );
+
+    const cdn = String(cdnRes.data?.cdn || "").trim();
+    if (!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i.test(cdn) ||
+        cdn.includes("..") || cdn.toLowerCase() === "localhost") {
+      throw new Error("No se recibió un CDN válido");
+    }
+
+    const base = `https://${cdn}`;
+    const infoRes = await axios.post(
+      `${base}/v2/info`,
+      { url: videoUrl },
+      {
+        timeout: 25000,
+        headers: { "User-Agent": UA, "Referer": "https://save-tube.com/" },
+      }
+    );
+
+    const encrypted = infoRes.data?.data;
+    if (typeof encrypted !== "string") {
+      throw new Error("SaveTube no devolvió información válida");
+    }
+
+    const { createDecipheriv } = await import("node:crypto");
+    const encryptedBuffer = Buffer.from(encrypted, "base64");
+    if (encryptedBuffer.length <= 16 || encryptedBuffer.length % 16 !== 0) {
+      throw new Error("Respuesta cifrada inválida");
+    }
+
+    const key = Buffer.from("C5D58EF67A7584E4A29F6C35BBC4EB12", "hex");
+    const iv = encryptedBuffer.subarray(0, 16);
+    const decipher = createDecipheriv("aes-128-cbc", key, iv);
+    const decrypted = Buffer.concat([
+      decipher.update(encryptedBuffer.subarray(16)),
+      decipher.final(),
+    ]);
+
+    const info = JSON.parse(decrypted.toString("utf8"));
+    if (!info?.key) throw new Error("No se obtuvo la clave de descarga");
+
+    const downloadRes = await axios.post(
+      `${base}/download`,
+      { downloadType: "video", quality: "360", key: info.key },
+      {
+        timeout: 25000,
+        headers: {
+          "Content-Type": "application/json",
+          "User-Agent": UA,
+          "Referer": "https://save-tube.com/",
+        },
+      }
+    );
+
+    const dl = downloadRes.data?.data?.downloadUrl;
+    if (!dl || !/^https?:\/\//i.test(dl)) {
+      throw new Error("SaveTube no devolvió un enlace válido");
+    }
+
+    const vRes = await fastFetch(dl, { timeout: 90000 });
+    if (!vRes.ok) throw new Error(`Descarga HTTP ${vRes.status}`);
+
+    const buffer = Buffer.from(await vRes.arrayBuffer());
+    if (buffer.length <= 50 * 1024) throw new Error("Video vacío o demasiado pequeño");
+    if (buffer.length > MAX_MB_VIDEO) throw new Error("Video supera el límite permitido");
+
+    return { buffer, calidad: "360p", origen: "savetube" };
+  } catch (err) {
+    fallos.push("SaveTube: " + String(err?.message || err).slice(0, 180));
+  }
+
   log.warn("[play2] Fallaron todas las fuentes: " + fallos.join(" | "));
   throw new Error("Fallaron las fuentes de video: " + fallos.join(" | ").slice(0, 750));
 }
 
-// ── Listener de Botones, Citas y Reacciones ─────────────────
 
-/**
- * Detecta yt-dlp una sola vez y dice si está disponible.
- * Antes vivía dentro del comando; ahora el módulo es quien lo sabe.
- * Se guarda la promesa (no solo el resultado) para que dos llamadas a la
- * vez compartan la misma detección en lugar de lanzar dos.
- * @returns {Promise<boolean>}
- */
 export function prepararYtdlp() {
   if (!deteccionYtdlp) deteccionYtdlp = detectarYtdlp();
   return deteccionYtdlp;
