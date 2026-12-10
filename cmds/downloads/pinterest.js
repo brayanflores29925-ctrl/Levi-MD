@@ -11,18 +11,31 @@ const pinterest = createPinto()
 function validarUrl(value) {
   try {
     const url = new URL(value)
-    return url.protocol === 'https:' && url.hostname.endsWith('pinimg.com')
+    return url.protocol === 'https:' &&
+      (url.hostname === 'pinimg.com' || url.hostname.endsWith('.pinimg.com'))
   } catch {
     return false
   }
+}
+
+function extraerImagen(pin) {
+  if (typeof pin === 'string') return pin
+  return pin?.image ||
+    pin?.imageUrl ||
+    pin?.image_url ||
+    pin?.images?.[0]?.url ||
+    pin?.images?.[0] ||
+    pin?.url ||
+    ''
 }
 
 export default {
   command: ['pinterest', 'pin'],
   category: 'downloads',
   description: 'Buscar imágenes de Pinterest y enviarlas en álbum.',
+
   run: async ({ msg, sock, args }) => {
-    const query = args.join(' ').trim()
+    const query = (Array.isArray(args) ? args.join(' ') : String(args || '')).trim()
 
     if (!query) {
       return msg.reply('《✧》 Escribe qué imagen deseas buscar.\n\nEjemplo: *.pin streewera*')
@@ -32,20 +45,27 @@ export default {
 
     try {
       const result = await pinterest.searchPins(query, { pageSize: 10 })
+      const lista = Array.isArray(result)
+        ? result
+        : result?.results || result?.pins || result?.data?.results || []
 
-      const pins = (result?.results || [])
-        .filter(pin => validarUrl(pin?.image))
+      const pins = lista
+        .map(pin => ({
+          image: extraerImagen(pin),
+          title: pin?.title || pin?.description || ''
+        }))
+        .filter(pin => validarUrl(pin.image))
         .filter((pin, index, array) =>
           array.findIndex(item => item.image === pin.image) === index
         )
         .slice(0, 10)
 
       if (!pins.length) {
-        return msg.reply('《✧》 No encontré imágenes disponibles para esa búsqueda.')
+        console.error('[PIN] Respuesta sin imágenes válidas:', JSON.stringify(result).slice(0, 1500))
+        return msg.reply('《✧》 Pinterest no devolvió imágenes válidas para esa búsqueda.')
       }
 
       const caption = `📌 *Pinterest*\n🔎 ${query}`
-
       const items = pins.map((pin, index) => ({
         image: pin.image,
         caption: index === 0
@@ -56,6 +76,7 @@ export default {
       if (items.length >= 2) {
         const album = await sendAlbum(sock, msg.chat, items, { quoted: msg })
         if (album?.sent) return
+        console.error('[PIN] Falló el álbum; se enviarán imágenes individuales:', album?.error)
       }
 
       for (const item of items) {
