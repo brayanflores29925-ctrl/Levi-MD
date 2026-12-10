@@ -7,6 +7,39 @@ import {
   esMp4Valido,
 } from "#lib/play-fuentes";
 
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { resolveYtdlpBinary } from "#lib/fastFetch";
+
+const execFileAsync = promisify(execFile);
+
+async function buscarVideoYtdlp(query) {
+  const bin = await resolveYtdlpBinary() || "yt-dlp";
+  const { stdout } = await execFileAsync(bin, [
+    "--no-warnings",
+    "--skip-download",
+    "--no-playlist",
+    "--dump-single-json",
+    `ytsearch1:${query}`
+  ], {
+    timeout: 45000,
+    maxBuffer: 4 * 1024 * 1024,
+    env: process.env
+  });
+
+  const data = JSON.parse(stdout);
+  const video = data.entries?.[0] || data;
+  const id = video.id || getVideoId(video.webpage_url || video.url || "");
+
+  if (!id) return null;
+
+  return {
+    videoId: id,
+    url: `https://youtu.be/${id}`,
+    title: video.title || query
+  };
+}
+
 export default {
   name: "play2",
   aliases: ["mp4", "playvideo", "ytvideo", "ytmp4", "video"],
@@ -31,7 +64,11 @@ export default {
       await prepararYtdlp();
 
       const videoId = getVideoId(q);
-      const info = await getVideoInfo(q, videoId);
+      let info = await getVideoInfo(q, videoId);
+
+      if (!info && !videoId) {
+        info = await buscarVideoYtdlp(q);
+      }
 
       if (!info) {
         throw new Error("No se encontró el video. Prueba con otro nombre.");
