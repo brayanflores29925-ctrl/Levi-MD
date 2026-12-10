@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { esOwner } from './owner-check.js';
 const FILE = path.join(process.cwd(), 'data', 'clan.json');
 fs.mkdirSync(path.dirname(FILE), { recursive: true });
 let db = {};
@@ -18,7 +19,17 @@ export function getTarget(m){
   return ctx?.mentionedJid?.[0] || ctx?.participant || null;
 }
 export const OWNER = ['574227188100@s.whatsapp.net','50494874330@s.whatsapp.net','50495939120@s.whatsapp.net','50493482934@s.whatsapp.net'];
-export function isOwner(sender, m){ return OWNER.includes(normJid(sender)) || m?.key?.fromMe === true; }
+export function isOwner(sender, m){
+  return esOwner({
+    msg: {
+      key: m?.key || {},
+      sender,
+      senderPn: m?.senderPn,
+      senderLid: m?.senderLid,
+    },
+    senderId: sender,
+  });
+}
 export async function enviarBotones(sock, gid, texto, botones, quoted){
   try{
     await sock.sendMessage(gid, { text: texto, footer: 'Clan Free Fire', buttons: botones.map(b=>({ buttonId: b.id, buttonText: { displayText: b.text }, type: 1 })), headerType: 1 }, { quoted });
