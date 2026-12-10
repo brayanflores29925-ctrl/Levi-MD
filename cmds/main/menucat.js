@@ -169,15 +169,27 @@ export default {
 
     for (const [key, cmd] of commands || []) {
       if (!cmd || seenNames.has(cmd.name) || cmd.name === "menu" || cmd.name === "menucat") continue;
-      seenNames.add(cmd.name);
+      // seenNames.add(cmd.name) va DESPUÉS de listar los alias: si se
+      // registra antes, el nombre principal (p. ej. `daily`) queda como
+      // "ya visto" y el bucle lo salta — el comando multi-alias pierde su
+      // nombre principal en el menú.
       const c = (cmd.category || "otros").toLowerCase();
       const cmdConNombre = { ...cmd, name: key };
       if (!cats.has(c)) cats.set(c, []);
       if ((Array.isArray(cmd.command) && cmd.command.length > 1) || (Array.isArray(cmd.aliases) && cmd.aliases.length > 0) || (Array.isArray(cmd.alias) && cmd.alias.length > 0)) {
+        const listaAlias = cmd.aliases || cmd.alias || [];
+        // El nombre principal también se lista: los comandos Ginko llegan
+        // como name=command[0] + aliases=resto, y sin esta línea solo se
+        // listaban los alias (`.daily` no aparecía, solo `.diario`).
+        if (!listaAlias.includes(cmd.name) && !seenNames.has(cmd.name)) {
+          seenNames.add(cmd.name);
+          cats.get(c).push({ ...cmd, name: cmd.name, command: [cmd.name] });
+        }
         for (const alias of (cmd.command || cmd.aliases || cmd.alias || [])) {
           if (!seenNames.has(alias)) { seenNames.add(alias); cats.get(c).push({ ...cmd, name: alias, command: [alias] }); }
         }
       } else cats.get(c).push(cmdConNombre);
+      seenNames.add(cmd.name);
       if (typeof cmd.handler === "function") pluginCount++;
       else caseCount++;
     }
