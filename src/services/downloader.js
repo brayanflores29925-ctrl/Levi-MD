@@ -169,9 +169,32 @@ export async function getAudioUrl(query) {
     }
   }
 
+  // Si recibimos un nombre, buscar primero el video en YouTube.
+  // Así recuperamos la descarga original cuando los CDNs externos fallan.
+  if (!videoUrl) {
+    try {
+      const search = await searchYouTube(query, { limit: 1 });
+      const video = search?.videos?.[0] || search?.all?.[0];
+
+      if (video?.videoId) {
+        videoUrl = `https://youtu.be/${video.videoId}`;
+        ytMetadata = {
+          title: video.title || query,
+          author: video.author?.name || "YouTube",
+          duration: video.timestamp || null,
+          seconds: parseDurationSeconds(video.timestamp, 0),
+          thumbnail: video.thumbnail || video.image || null,
+          views: video.views || null,
+        };
+      }
+    } catch (error) {
+      log.warn("[downloader] Búsqueda YouTube alternativa: " + String(error?.message || error).slice(0, 150));
+    }
+  }
+
   const cleanQuery = ytMetadata?.title || query.replace(/https?:\/\/[^\s]+/gi, "").trim() || query;
 
-  // 2. Si yt-dlp local está disponible en el servidor, probarlo primero
+  // 2. Intentar yt-dlp con el enlace original o el resultado de YouTube.
   if (videoUrl) {
     try {
       const localRes = await resolveYtdlpLocal(videoUrl);
