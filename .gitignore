@@ -56,3 +56,5 @@ __pycache__/
 *.db.json
 /.env.respaldo-owner
 /cmds/group/grupo.js.bak
+*.bak*
+*.bak-video
