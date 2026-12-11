@@ -400,7 +400,7 @@ export async function descargarVideoYtdlp(videoUrl) {
     "-f", formato,
     ...(conFfmpeg ? ["--merge-output-format", "mp4"] : []),
     "-N", "4",
-    "--no-playlist", "--cookies", "cookies.txt",
+    "--no-playlist", "--cookies", path.join(process.cwd(), "cookies.txt"),
     "--no-warnings",
     "--max-filesize", "100M",
     ...argsClienteYtdlp(),
