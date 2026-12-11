@@ -68,6 +68,11 @@ function registrarListener(sock) {
   if (sock._shinPlayListener) return;
   sock._shinPlayListener = true;
   sock.ev.on("messages.upsert", async ({ messages, type }) => {
+    console.log(`[play-debug] upsert type=${type} count=${messages?.length || 0}`);
+    for (const m of messages || []) {
+      const response = getSelectedResponse(m);
+      if (response) console.log(`[play-debug] respuesta id=${response.id} stanza=${response.stanzaId}`);
+    }
     if (type !== "notify") return;
     for (const m of messages || []) {
       if (!m?.message || !m?.key?.id) continue;
