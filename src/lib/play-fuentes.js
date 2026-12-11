@@ -400,7 +400,7 @@ export async function descargarVideoYtdlp(videoUrl) {
     "-f", formato,
     ...(conFfmpeg ? ["--merge-output-format", "mp4"] : []),
     "-N", "4",
-    "--no-playlist",
+    "--no-playlist", "--cookies", "cookies.txt",
     "--no-warnings",
     "--max-filesize", "100M",
     ...argsClienteYtdlp(),
@@ -408,7 +408,7 @@ export async function descargarVideoYtdlp(videoUrl) {
     "--", videoUrl,
   ];
   const argsConJs = process.execPath
-    ? ["--js-runtimes", `node:${process.execPath}`, ...argsBase]
+    ? ["--js-runtimes", "node", ...argsBase]
     : argsBase;
 
   try {
@@ -452,7 +452,7 @@ export async function descargarVideoYtdlp(videoUrl) {
       }
       argsTvBase.splice(-2);
       const argsTv = [
-        ...(process.execPath ? ["--js-runtimes", `node:${process.execPath}`] : []),
+        ...["--js-runtimes", "node"],
         ...argsTvBase,
         "--extractor-args", "youtube:player_client=android,web",
         "--", videoUrl,
