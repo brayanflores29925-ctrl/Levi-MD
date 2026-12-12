@@ -22,7 +22,7 @@ const execFileAsync = promisify(execFile);
 async function buscarVideoYtdlp(query) {
   const bin = await resolveYtdlpBinary() || "yt-dlp";
   const { stdout } = await execFileAsync(bin, [
-    "--no-warnings",
+    "--no-warnings", "--cookies", "cookies.txt", "--js-runtimes", "node",
     "--skip-download",
     "--no-playlist",
     "--dump-single-json",
