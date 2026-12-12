@@ -35,6 +35,7 @@ import { installLogFilter } from "../src/services/log-filter.js";
 import { installAntiCrash } from "../src/services/anti-crash.js";
 import { createTempCleaner } from "../src/services/temp-cleaner.js";
 import { createMemoryMonitor } from "../src/services/memory-monitor.js";
+import { createDiskGuard } from "../src/services/disk-guard.js";
 import { startGroupPlanWatcher } from "../src/lib/group-plans.js";
 import { isLiteMode, liteLimits } from "../src/lib/lite-mode.js";
 import { iniciarProgramador, detenerProgramador, getBotTimeZone } from "../src/lib/scheduler.js";
@@ -373,6 +374,12 @@ async function main() {
     warnMb: lite ? 300 : undefined,
     critMb: lite ? 420 : undefined,
   }).start();
+  // Presupuesto de disco en modo shadow: mide y registra, no borra nada.
+  // LEVI_DISK_GUARD=0 sólo lo apaga para diagnosticar; la denylist vive en
+  // el código y no se puede desactivar desde la configuración.
+  if (process.env.LEVI_DISK_GUARD !== "0") {
+    createDiskGuard().start();
+  }
 
   // Resolver dueño principal desde .env (OWNER_NUMBER) o el guardado en SQLite
   // (/admin_set). Así nunca queda "undefined@s.whatsapp.net" ni se pierde al reiniciar.

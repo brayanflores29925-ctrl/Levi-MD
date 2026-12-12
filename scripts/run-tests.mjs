@@ -63,7 +63,17 @@ const rotos = [];
 for (const archivo of archivos) {
   const rel = path.relative(process.cwd(), archivo);
   // Fijar TAP: Node 26 cambia el formato predeterminado fuera de --test.
-  const childEnv = { ...process.env, NODE_ENV: process.env.NODE_ENV || "test" };
+  // Los fixtures crean repos y tags de prueba. Sin firma: el runner debe
+  // funcionar aunque el usuario tenga commit.gpgsign/tag.gpgsign en global.
+  const childEnv = {
+    ...process.env,
+    NODE_ENV: process.env.NODE_ENV || "test",
+    GIT_CONFIG_COUNT: "2",
+    GIT_CONFIG_KEY_0: "commit.gpgsign",
+    GIT_CONFIG_VALUE_0: "false",
+    GIT_CONFIG_KEY_1: "tag.gpgsign",
+    GIT_CONFIG_VALUE_1: "false",
+  };
   delete childEnv.NODE_TEST_CONTEXT;
   const r = spawnSync(process.execPath, ["--test-reporter=tap", archivo], {
     encoding: "utf8",
