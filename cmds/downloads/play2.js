@@ -15,14 +15,20 @@ import {
 
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import fs from "node:fs";
+import path from "node:path";
 import { resolveYtdlpBinary } from "#lib/fastFetch";
 
 const execFileAsync = promisify(execFile);
 
 async function buscarVideoYtdlp(query) {
   const bin = await resolveYtdlpBinary() || "yt-dlp";
+  const cookiesPath = path.join(process.cwd(), "cookies.txt");
+  const cookiesArgs = fs.existsSync(cookiesPath)
+    ? ["--cookies", cookiesPath, "--js-runtimes", "node"]
+    : [];
   const { stdout } = await execFileAsync(bin, [
-    "--no-warnings", "--cookies", "cookies.txt", "--js-runtimes", "node",
+    "--no-warnings", ...cookiesArgs,
     "--skip-download",
     "--no-playlist",
     "--dump-single-json",
