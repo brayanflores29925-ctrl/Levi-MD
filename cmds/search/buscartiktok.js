@@ -1,66 +1,37 @@
-import { spawn } from 'child_process';
+import { execFile } from 'child_process';
 import fs from 'fs';
 import path from 'path';
-
+import { promisify } from 'util';
+const execFileAsync = promisify(execFile);
 const COOKIE_FILE = path.join(process.cwd(), 'cookies', 'tiktok_cookies.txt');
-const COOKIE_FILE_ALT = path.join(process.cwd(), 'cookies.txt');
-
-function getCookieFile() {
-  if (fs.existsSync(COOKIE_FILE)) return COOKIE_FILE;
-  if (fs.existsSync(COOKIE_FILE_ALT)) return COOKIE_FILE_ALT;
-  return null;
-}
-
-function runYtDlp(args) {
-  return new Promise((res) => {
-    const p = spawn('yt-dlp', args, { stdio: ['ignore', 'pipe', 'pipe'] });
-    let out = '', err = '';
-    p.stdout.on('data', d => out += d);
-    p.stderr.on('data', d => err += d);
-    p.on('close', code => res({ code, out, err }));
-    p.on('error', e => res({ code: 1, out: '', err: String(e) }));
-  });
-}
-
 export default {
-  command: ['buscartiktok', 'ttsearch', 'buscartt'],
+  command: ['buscartiktok'],
   category: 'search',
-  description: 'Busca videos en TikTok por nombre y los envia. Usa cookies como YouTube.',
+  description: 'Busca videos en TikTok usando cookies.',
   run: async ({ msg, sock, args, usedPrefix }) => {
-    if (!args[0]) {
-      return msg.reply(`🎵 *Buscar videos en TikTok*\n\nEscribe: *${usedPrefix}buscartiktok <busqueda>*\n\nEjemplo: *${usedPrefix}buscartiktok Edit Clan Aburame*`);
-    }
-    const cookieFile = getCookieFile();
-    if (!cookieFile) {
-      return msg.reply(`❌ *Faltan las cookies de TikTok*\n\nHacé los mismos pasos que con YouTube:\n1. Entrá a TikTok en Chrome\n2. Exportá las cookies con la extensión\n3. Guardalo como *cookies/tiktok_cookies.txt*\n4. Volvé a probar *${usedPrefix}buscartiktok ${args.join(' ')}*`);
-    }
+    if (!args[0]) return msg.reply(`Escribí: *${usedPrefix}buscartiktok <busqueda>*`);
+    if (!fs.existsSync(COOKIE_FILE)) return msg.reply('❌ No hay cookies/tiktok_cookies.txt');
+    const size = fs.statSync(COOKIE_FILE).size;
+    if (size < 500) return msg.reply(`❌ Las cookies están mal, pesan ${size} bytes.`);
     const query = args.join(' ').trim();
     await msg.react('🔍');
     try {
-      // 1. Buscar 3 videos con yt-dlp, igual que YouTube, usando la cookie
-      const search = await runYtDlp(['--cookies', cookieFile, '--get-id', '--no-warnings', `tiktoksearch3:${query}`]);
-      const ids = search.out.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 3);
-      if (!ids.length) {
-        await msg.react('❌');
-        return msg.reply(`❌ No encontré videos para *${query}*. Puede ser que la cookie esté vencida, exportala de nuevo.`);
-      }
-      await msg.react('🎵');
-      // 2. Descargar y mandar cada uno
+      const urlSearch = `https://www.tiktok.com/search?q=${encodeURIComponent(query)}`;
+      const { stdout } = await execFileAsync('curl', ['-s', '-L', '-A', 'Mozilla/5.0 (Linux; Android 10)', '-b', COOKIE_FILE, urlSearch], { maxBuffer: 10 * 1024 * 1024 });
+      const ids = [...new Set([...stdout.matchAll(/\/video\/(\d+)/g)].map(m => m[1]))].slice(0, 3);
+      if (!ids.length) return msg.reply(`❌ No encontré videos para *${query}*. Exportá las cookies de nuevo.`);
       for (const id of ids) {
         const url = `https://www.tiktok.com/@x/video/${id}`;
         const tmp = path.join(process.cwd(), 'bin', '.tmp', `tt_${id}.mp4`);
-        const dl = await runYtDlp(['--cookies', cookieFile, '-f', 'mp4', '-o', tmp, '--no-warnings', url]);
+        try { await execFileAsync('yt-dlp', ['--cookies', COOKIE_FILE, '-f', 'mp4', '-o', tmp, '--no-warnings', url], { maxBuffer: 10 * 1024 * 1024 }); } catch {}
         if (fs.existsSync(tmp) && fs.statSync(tmp).size > 1024) {
           const buf = fs.readFileSync(tmp);
-          await sock.sendMessage(msg.chat, { video: buf, mimetype: 'video/mp4', caption: `🎵 TikTok\n🔍 Búsqueda: ${query}\n🔗 ${url}` }, { quoted: msg });
+          await sock.sendMessage(msg.chat, { video: buf, mimetype: 'video/mp4', caption: `🎵 TikTok\n🔍 ${query}\n🔗 ${url}` }, { quoted: msg });
           try { fs.unlinkSync(tmp); } catch {}
         } else {
           await msg.reply(`🎵 *${query}*\n🔗 ${url}`);
         }
       }
-    } catch (e) {
-      await msg.react('❌');
-      await msg.reply(`❌ No pude buscar: ${e.message || e}`);
-    }
+    } catch (e) { return msg.reply(`❌ Error: ${e.message || e}`); }
   }
 };
