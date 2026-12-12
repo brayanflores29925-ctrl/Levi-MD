@@ -9,18 +9,13 @@ export default {
     if (!query) return msg.reply('《✧》 Escribe qué imagen deseas buscar.\n\nEjemplo: *.pinterest Shakira*')
     await msg.reply(`《✧》 Buscando en *Pinterest*...\n> ${query}`)
     try {
-      const url = `https://www.bing.com/images/search?q=${encodeURIComponent(query + ' pinterest')}&form=HDRSC2`
-      const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' } })
-      const html = await res.text()
-      const seen = new Set()
-      const imgs = []
-      for (const m of html.matchAll(/"murl":"(https:[^"]+\.(?:jpg|jpeg|png|webp)[^"]*)"/gi)) {
-        let u = m[1].replace(/\\u0026/g, '&')
-        if (seen.has(u)) continue
-        seen.add(u)
-        imgs.push(u)
-        if (imgs.length >= 10) break
-      }
+      const tokenRes = await fetch(`https://duckduckgo.com/?q=${encodeURIComponent(query)}&iax=images&ia=images`, { headers: { 'User-Agent': 'Mozilla/5.0' } })
+      const tokenHtml = await tokenRes.text()
+      const vqd = tokenHtml.match(/vqd=["']([^"']+)["']/)?.[1] || tokenHtml.match(/vqd=([\d-]+)/)?.[1]
+      if (!vqd) throw new Error('sin vqd')
+      const api = `https://duckduckgo.com/i.js?l=wt-wt&o=json&q=${encodeURIComponent(query)}&vqd=${vqd}&f=,,,,,6`
+      const j = await (await fetch(api, { headers: { 'User-Agent': 'Mozilla/5.0', Referer: 'https://duckduckgo.com/' } })).json()
+      const imgs = [...new Set((j.results || []).map(r => r.image).filter(Boolean))].slice(0, 10)
       if (!imgs.length) return msg.reply('《✧》 No encontré imágenes para esa búsqueda.')
       const caption = `📌 *Pinterest*\n🔎 ${query}`
       const items = imgs.map((image, i) => ({ image, caption: i === 0 ? caption : '' }))
