@@ -373,7 +373,7 @@ export async function downloadAudioYtdlp(url, modo = 'fast', ytdlpPath = 'yt-dlp
       '-x',
       '--audio-format', 'mp3',
       '--audio-quality', audioQuality,
-      '--no-playlist',
+      '--no-playlist', '--cookies', path.join(process.cwd(), 'cookies.txt'), '--js-runtimes', 'node',
       '--no-warnings',
       ...argsClienteYtdlp(),       // cliente por defecto de yt-dlp (ver #lib/ytdlp-cliente)
       '--no-embed-metadata',       // NO embeber metadatos de YouTube (ffmpeg los pondrá limpios)
@@ -443,7 +443,7 @@ async function _descargarFuenteUnCliente(url, bin, playerClient) {
   const outTemplate = path.join(tmpDir, 'audio.%(ext)s');
   const args = [
     '-f', 'bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio/best',
-    '--no-playlist',
+    '--no-playlist', '--cookies', path.join(process.cwd(), 'cookies.txt'), '--js-runtimes', 'node',
     '--no-warnings',
     '--no-embed-metadata',
     '--no-embed-chapters',
