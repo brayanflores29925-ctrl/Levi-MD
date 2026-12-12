@@ -95,7 +95,7 @@ function init(d) {
       ["warnLimit", "INTEGER DEFAULT 3"], ["expulsar", "INTEGER DEFAULT 0"],
       ["antispam", "INTEGER DEFAULT 0"], ["antipalabrotas", "INTEGER DEFAULT 0"],
       ["welcome2", "INTEGER DEFAULT 0"], ["reglas", "TEXT DEFAULT ''"],
-      ["mutedUsers", "TEXT DEFAULT '[]'"], ["groupSchedule", "TEXT DEFAULT '[]'"],
+      ["mutedUsers", "TEXT DEFAULT '[]'"], ["groupSchedule", "TEXT DEFAULT '[]'"], ["slowmode", "INTEGER DEFAULT 0"],
       ["commandLimit", "INTEGER DEFAULT 0"], ["commandLimitMinutes", "INTEGER DEFAULT 60"],
       ["antifoto", "INTEGER DEFAULT 0"], ["antivideo", "INTEGER DEFAULT 0"],
       ["antimidia", "INTEGER DEFAULT 0"], ["antigringo", "INTEGER DEFAULT 0"],

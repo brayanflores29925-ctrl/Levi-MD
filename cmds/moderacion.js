@@ -7,6 +7,7 @@ import { esOwner, soloDigitos, esLid } from '#lib/owner-check';
 const activity = new Map();
 const floodActivity = new Map();
 const warnCooldown = new Map();
+const ultimoLento = new Map();
 
 const insultos = /\b(?:puta|puto|mierda|imbecil|idiota|pendejo|pendeja|malparido|hijoputa|cabron)\b/i;
 const ADULT_CONTENT_RE = /(?:https?:\/\/)?(?:www\.)?(?:pornhub|xvideos|xnxx|xhamster|redtube|youporn|brazzers|onlyfans|chaturbate|stripchat|rule34|nhentai|hanime|hentaihaven|spankbang|eporner|tube8)\.[a-z]{2,}|(?:\b(?:porno|pornografia|pornografía|pack\s+hot|packs\s+xxx|xxx\s+video|cp\s+link|hentai\s+sin\s+censura)\b)/i;
@@ -57,9 +58,11 @@ export async function before({ msg, sock, groupMetadata, isAdmins, isBotAdmins, 
   let muted;
   try { muted = JSON.parse(chat.mutedUsers || '[]'); } catch { muted = []; }
   const isMuted = Array.isArray(muted) && muted.some(id => mismaPersona(id, msg.sender));
+  const lento = Math.max(0, Number(chat.slowmode) || 0);
 
   const anyRule =
     isMuted ||
+    lento > 0 ||
     chat.antispam ||
     chat.antipalabrotas ||
     chat.antifoto ||
@@ -88,6 +91,19 @@ export async function before({ msg, sock, groupMetadata, isAdmins, isBotAdmins, 
   if (isMuted) {
     shouldDelete = true;
     reason = 'mute';
+  }
+
+  // Modo lento: mínimo de segundos entre mensajes por usuario.
+  if (!shouldDelete && lento > 0 && !msg.isBot) {
+    const claveLenta = `${msg.chat}:${msg.sender}`;
+    const ahora = Date.now();
+    const anterior = Number(ultimoLento.get(claveLenta) || 0);
+    if (anterior && ahora - anterior < lento * 1000) {
+      shouldDelete = true;
+      reason = 'slowmode';
+    } else {
+      ultimoLento.set(claveLenta, ahora);
+    }
   }
 
   // 1. Antibot (antes de ignorar msg.isBot)
@@ -212,6 +228,7 @@ export async function before({ msg, sock, groupMetadata, isAdmins, isBotAdmins, 
     antiflood: `🌊 @${userNum}, baja el ritmo (antiflood activo).`,
     antibot: `🤖 @${userNum} fue detectado como cuenta automatizada y retirado.`,
     antigringo: `🛡️ @${userNum} fue retirado porque su prefijo internacional está restringido en este grupo.`,
+    slowmode: `🐢 @${userNum}, el modo lento está activo en este grupo.`,
   };
 
   if (avisos[reason] && canWarn(msg.chat, msg.sender, reason)) {

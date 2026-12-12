@@ -189,7 +189,16 @@ export default {
   // se ejecuta jamás; por eso algunas reacciones no respondían.
   command: ['patear','poke','feed','baka','nod','shrug','thumbsup','handshake','yawn','lurk','facepalm','tableflip','yeet','peck','shoot','disparar','angry','enojado','enojada','bleh','meh','bored','aburrido','aburrida','clap','aplaudir','coffee','cafe','dramatic','drama','drunk','ebria','ebrio','cold','impregnate','preg','preñar','embarazar','kisscheek','beso','besar','laugh','reír','love','amor','pout','mueca','punch','golpear','run','correr','sad','triste','scared','asustado','asustada','seduce','seducir','shy','timido','timida','sleep','dormir','smoke','fumar','spit','escupir','step','pisar','think','pensar','walk','caminar','hug','abrazar','kill','matar','eat','nom','comer','kiss','muak','wink','guiñar','pat','acariciar','happy','feliz','bully','molestar','bite','morder','blush','sonrojarse','wave','saludar','bath','bañarse','smug','presumir','smile','sonreir','highfive','chocar','handhold','tomar','cringe','avergonzarse','asco','bonk','golpe','cry','llorar','lick','lamer','slap','bofetada','dance','bailar','cuddle','acurrucar','sing','cantar','tickle','cosquillas','scream','gritar','push','empujar','nope','nop','jump','saltar','heat','calor','gaming','jugar','draw','dibujar','call','llamar','snuggle','acurrucarse','blowkiss','besito','trip','tropezar','stare','mirar','sniff','oler','curious','curioso','curiosa','thinkhard','comfort','consolar','peek'],
   category: 'anime',
-  description: 'Comandos de reacciones de anime.',
+  description: 'Reacciones anime: abrazos, besos, caricias y golpes con GIF.',
+  // Nombres que deben verse en el menú aunque compartan este mismo handler.
+  menuNames: [
+    'hug', 'kiss', 'pat', 'slap', 'punch', 'patear', 'poke', 'tickle', 'cuddle',
+    'bite', 'feed', 'nom', 'smile', 'wink', 'blush', 'smug', 'happy', 'angry',
+    'bored', 'cry', 'laugh', 'pout', 'baka', 'bonk', 'wave', 'nod', 'shrug',
+    'nope', 'thumbsup', 'handshake', 'handhold', 'highfive', 'dance', 'run',
+    'sleep', 'yawn', 'lurk', 'stare', 'think', 'facepalm', 'tableflip', 'shoot',
+    'yeet', 'peck',
+  ],
   run: async ({ msg, sock, usedPrefix, command }) => {
     const currentCommand = Object.keys(alias).find(key => alias[key].includes(command)) || command;
     if (!captions[currentCommand]) return;

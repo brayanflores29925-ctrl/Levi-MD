@@ -6,6 +6,7 @@
  */
 import db from '../../src/services/ginko-db.js';
 import { state } from '#lib/theme';
+import { intentarBorrarDe } from './limpieza.js';
 export default {
   command: ['kick', 'ban', 'bang'],
   category: 'group',
@@ -101,8 +102,20 @@ export default {
     if (realJid === ownerGroup) return msg.reply('《✧》 No puedo eliminar al *propietario* del grupo');
     if (isOwnerBot(realJid))    return msg.reply('《✧》 No puedo eliminar al *propietario* del bot');
     try {
+      await intentarBorrarDe(msg.chat, realJid, sock);
       await sock.groupParticipantsUpdate(msg.chat, [realJid], 'remove');
-      sock.reply(msg.chat, `✎ @${userBase} *eliminado* correctamente`, msg, { mentions: [targetRaw] });
+      const tarjeta =
+        '╭━━〔 🚫 USUARIO EXPULSADO 〕━━╮\n\n' +
+        `│ 👤 Usuario: @${userBase}\n` +
+        '│ ⚙️ Acción: BAN\n' +
+        '│ 🧹 Limpieza: mensajes disponibles\n' +
+        `│ 👮 Administrador: @${msg.sender.split('@')[0]}\n` +
+        '│\n' +
+        '│ ✅ El usuario fue expulsado.\n' +
+        '│ ✅ Se intentó eliminar sus mensajes disponibles.\n\n' +
+        '╰━━━━━━━━━━━━━━━━━━━━━━╯\n\n' +
+        'Levi-MD • Administración';
+      sock.reply(msg.chat, tarjeta, msg, { mentions: [targetRaw, msg.sender] });
     } catch (e) {
       return msg.reply(state('error', { detail: e.message }));
     }
