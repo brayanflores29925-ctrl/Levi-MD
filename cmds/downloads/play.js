@@ -73,11 +73,14 @@ function registrarListener(sock) {
       const response = getSelectedResponse(m);
       if (response) console.log(`[play-debug] respuesta id=${response.id} stanza=${response.stanzaId}`);
     }
-    if (type !== "notify") return;
     for (const m of messages || []) {
       if (!m?.message || !m?.key?.id) continue;
       if (m.key.fromMe) continue;
-      try { await procesarRespuesta(sock, m); } catch {}
+      try {
+        await procesarRespuesta(sock, m);
+      } catch (error) {
+        console.error("[play-debug] error procesando respuesta:", error?.stack || error);
+      }
     }
   });
 }
