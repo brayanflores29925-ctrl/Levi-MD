@@ -87,12 +87,12 @@ export default {
       const buffer = resultado?.buffer;
 
       if (!buffer?.length) throw new Error("La descarga no devolvió un video válido.");
-      if (buffer.length > 100 * 1024 * 1024) {
-        throw new Error("Video supera el límite de 100 MB.");
+      if (buffer.length > 400 * 1024 * 1024) {
+        throw new Error("Video supera el límite de 400 MB.");
       }
 
       const titulo = sanitizeFilename(info.title || q).slice(0, 80) || "video";
-      const comoDocumento = !esMp4Valido(buffer);
+      const comoDocumento = !esMp4Valido(buffer) || buffer.length > 16 * 1024 * 1024;
 
       await sock.sendMessage(
         ctx.chatId,

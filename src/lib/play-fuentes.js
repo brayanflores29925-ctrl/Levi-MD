@@ -32,7 +32,7 @@ import { getYtdlpEnv } from "#lib/ytdlp";
 import log from "#logger";
 
 const execFileAsync = promisify(execFile);
-const MAX_MB_VIDEO = 100 * 1024 * 1024;
+const MAX_MB_VIDEO = 400 * 1024 * 1024;
 let _ffmpegCheck = null;
 
 function tieneFfmpeg() {
@@ -402,7 +402,7 @@ export async function descargarVideoYtdlp(videoUrl) {
     "-N", "4",
     "--no-playlist", "--cookies", path.join(process.cwd(), "cookies.txt"),
     "--no-warnings",
-    "--max-filesize", "100M",
+    "--max-filesize", "400M",
     ...argsClienteYtdlp(),
     "-o", outTemplate,
     "--", videoUrl,
