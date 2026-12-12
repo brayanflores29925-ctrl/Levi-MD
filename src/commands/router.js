@@ -39,20 +39,24 @@ export const BOT_PREFIXES = process.env.BOT_PREFIX
 
 export const BOT_PREFIX = BOT_PREFIXES[0] || ".";
 
-const selfMode = { value: false, ts: 0 };
+const selfModeCache = new Map();
 function isSelfMode(sock) {
   const now = Date.now();
-  if (now - selfMode.ts < 15000) return selfMode.value;
-  selfMode.ts = now;
+  const id = resolveBotJid(sock) || 'main';
+  const cached = selfModeCache.get(id);
+  if (cached && now - cached.ts < 15000) return cached.value;
+  let value = false;
   try {
-    const id = resolveBotJid(sock);
-    if (!id) { selfMode.value = false; return false; }
-    const settings = db.getSettings(id) || {};
-    selfMode.value = !!Number(settings.self) || settings.self === true;
-  } catch {
-    selfMode.value = false;
-  }
-  return selfMode.value;
+    if (id && id !== 'main') {
+      const settings = db.getSettings(id) || {};
+      value = !!Number(settings.self) || settings.self === true;
+    } else if (id) {
+      const settings = db.getSettings(id) || {};
+      value = !!Number(settings.self) || settings.self === true;
+    }
+  } catch {}
+  selfModeCache.set(id, { value, ts: now });
+  return value;
 }
 
 let prefixCache = { value: null, noPrefix: false, ts: 0, botId: "" };
@@ -259,8 +263,7 @@ export function createRouter(engine, opts) {
       // Si no tiene prefijo y no está activo el modo noprefix, no procesar como comando
       if (!usedPrefix && !activePref.noPrefix) return;
 
-      // Evitar responder a mensajes propios enviados por el bot que NO son del owner
-      if (ctx.fromMe && !isSelfMode(sock) && !isOwnerUser) return;
+      // fromMe = mensaje del dueno de esta cuenta, se permite. El bucle se evita porque el bot no se responde a si mismo con prefijo.
 
       const raw = ctx.text.slice(usedPrefix.length).trim();
       if (!raw) return;
