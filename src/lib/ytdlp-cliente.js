@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 /**
  * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
  * Copyright (C) 2026 riokuroxi-svg
@@ -22,8 +24,14 @@
  */
 export function argsClienteYtdlp(cliente) {
   const elegido = String(cliente ?? process.env.YTDLP_PLAYER_CLIENTS ?? "").trim();
-  if (!elegido || elegido === "default") return [];
-  return ["--extractor-args", `youtube:player_client=${elegido}`];
+  const base = [];
+  // Cookies centrales: si existe cookies.txt, todos los descargadores lo usan
+  try {
+    const cookiesPath = path.join(process.cwd(), "cookies.txt");
+    if (fs.existsSync(cookiesPath)) base.push("--cookies", cookiesPath, "--js-runtimes", "node");
+  } catch {}
+  if (!elegido || elegido === "default") return base;
+  return [...base, "--extractor-args", `youtube:player_client=${elegido}`];
 }
 
 export default { argsClienteYtdlp };
