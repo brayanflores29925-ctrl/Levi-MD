@@ -155,11 +155,24 @@ export async function getVideoInfo(input, video_id) {
       if (info) return { ...info, url: `https://youtu.be/${video_id}`, thumbnail: info.thumbnail || info.image };
     } catch {}
   }
-  try {
-    const s = await searchYouTube(input, { limit: 1 });
-    const list = s?.videos || (Array.isArray(s) ? s : []);
-    if (list.length > 0) return list[0];
-  } catch {}
+  const palabras = String(input || '').toLowerCase().split(/\s+/).filter(w => w.length > 1);
+  const queries = [...new Set([input, `${input} official audio`, `${input} song`, [...palabras].reverse().join(' ')])];
+  for (const q of queries) {
+    try {
+      const s = await searchYouTube(q, { limit: 5 });
+      const list = s?.videos || (Array.isArray(s) ? s : []);
+      if (!list.length) continue;
+      // Elegir el que mas palabras comparta con lo que pidio el usuario
+      const scored = list.map(v => {
+        const txt = ((v.title || '') + ' ' + (v.author?.name || '')).toLowerCase();
+        const score = palabras.filter(w => txt.includes(w)).length;
+        return { v, score };
+      }).sort((a, b) => b.score - a.score);
+      if (scored[0].score > 0) return scored[0].v;
+      // Si ninguno coincide, igual devolver el primero del intento original
+      if (q === input) return list[0];
+    } catch {}
+  }
   return null;
 }
 
