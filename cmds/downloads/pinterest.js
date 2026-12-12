@@ -44,7 +44,7 @@ export default {
     await msg.reply(`《✧》 Buscando en *Pinterest*...\n> ${query}`)
 
     try {
-      const result = await pinterest.searchPins(query, { pageSize: 10 })
+      const result = await pinterest.searchPins(query, { pageSize: 30 })
       const lista = Array.isArray(result)
         ? result
         : result?.results || result?.pins || result?.data?.results || []
