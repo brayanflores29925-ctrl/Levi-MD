@@ -19,7 +19,7 @@ import { sendNativeQuickReply } from '#lib/native-reply';
 import { tiempoLargo as msToTime } from "#lib/tiempo";
 import db from '../../src/services/ginko-db.js';
 
-if (!global.conns) global.conns = [];
+if (!global.conns) global.conns = new Map();
 const reintentos = {};
 const commandFlags = {};
 const cleanJid = (jid = '') => jid.replace(/:\d+/, '').split('@')[0];
@@ -33,7 +33,17 @@ function ensureDir(dir) {
 function getClient(client) {
   const userId = client?.user?.id?.split(':')[0];
   if (!userId) return client;
-  return global.conns?.find((c) => c?.user?.id?.split(':')[0] === userId) || client;
+  const conns = global.conns;
+  if (conns instanceof Map) {
+    for (const c of conns.values()) if (c?.user?.id?.split(':')[0] === userId) return c;
+    return client;
+  }
+  if (Array.isArray(conns)) return conns.find((c) => c?.user?.id?.split(':')[0] === userId) || client;
+  if (conns && typeof conns === 'object') {
+    const found = Object.values(conns).find((c) => c?.user?.id?.split(':')[0] === userId);
+    return found || client;
+  }
+  return client;
 }
 
 export function remove(sock) {
@@ -168,8 +178,11 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
       const settings = db.getSettings(botDir);
       settings.type = 'Sub';
       db.setSettings(botDir, 'type', settings.type);
-      const conss = global.conns.findIndex((c) => c.userId === socks.userId);
-      if (conss !== -1) { global.conns[conss] = socks; } else { global.conns.push(socks); }
+      if (global.conns instanceof Map) { global.conns.set(socks.userId, socks); }
+      else if (Array.isArray(global.conns)) {
+        const conss = global.conns.findIndex((c) => c.userId === socks.userId);
+        if (conss !== -1) { global.conns[conss] = socks; } else { global.conns.push(socks); }
+      }
       delete reintentos[socks.userId || id];
       log.ui(chalk.gray(`[ ✿  ]  SUB-BOT conectado: ${socks.userId}`));
 
