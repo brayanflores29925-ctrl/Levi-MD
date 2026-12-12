@@ -11,9 +11,10 @@ import { synthesize } from '#lib/edgeTTS';
 // trae waveform. Aquí se firma la onda a partir del propio texto, así
 // que cada nota de voz sale con un dibujo distinto y reconocible.
 import { sendVoiceArt } from '#lib/voice-art';
+import { spawn } from 'child_process';
 import fs from 'fs';
-import path from 'path';
 import os from 'os';
+import path from 'path';
 
 export default {
   command: ['tts', 'voz', 'decirvoz', 'speak'],
@@ -33,26 +34,37 @@ export default {
       const mp3Buf = await synthesize(raw);
       if (!mp3Buf || mp3Buf.length < 500) throw new Error('Audio vacío');
 
-      const tmp = path.join(os.tmpdir(), `ginko_tts_${Date.now()}.mp3`);
-      fs.writeFileSync(tmp, mp3Buf);
-
-      const arte = await sendVoiceArt(sock, msg.chat, {
-        audio: { url: tmp },
-        mimetype: 'audio/mpeg',
-        patron: 'firma',
-        semilla: raw,
-        quoted: msg.full || msg,
+      // Convertir mp3 -> ogg/opus que es lo que WhatsApp espera para nota de voz.
+      // Si no hay ffmpeg, se manda el mp3 como audio normal (no ptt) para que no salga corrupto.
+      const toOgg = (buf) => new Promise((res) => {
+        try {
+          const ff = spawn('ffmpeg', ['-y', '-i', 'pipe:0', '-vn', '-c:a', 'libopus', '-f', 'ogg', 'pipe:1'], { stdio: ['pipe', 'pipe', 'ignore'] });
+          const out = [];
+          ff.stdout.on('data', d => out.push(d));
+          ff.on('error', () => res(null));
+          ff.on('close', (code) => res(code === 0 && out.length ? Buffer.concat(out) : null));
+          ff.stdin.on('error', () => {});
+          ff.stdin.end(buf);
+        } catch { res(null); }
       });
-      if (!arte.sent) {
-        // Si la onda no sale, la nota de voz se manda igual.
-        await sock.sendMessage(msg.chat, {
-          audio: { url: tmp },
-          mimetype: 'audio/mpeg',
-          ptt: true
-        }, { quoted: msg });
+      const oggBuf = await toOgg(mp3Buf);
+
+      if (oggBuf) {
+        const arte = await sendVoiceArt(sock, msg.chat, {
+          audio: oggBuf,
+          mimetype: 'audio/ogg; codecs=opus',
+          patron: 'firma',
+          semilla: raw,
+          quoted: msg.full || msg,
+        });
+        if (!arte.sent) {
+          await sock.sendMessage(msg.chat, { audio: oggBuf, mimetype: 'audio/ogg; codecs=opus', ptt: true }, { quoted: msg });
+        }
+      } else {
+        // Sin ffmpeg: audio normal, NO ptt, para que WhatsApp lo reproduzca
+        await sock.sendMessage(msg.chat, { audio: mp3Buf, mimetype: 'audio/mpeg' }, { quoted: msg });
       }
 
-      fs.unlinkSync(tmp);
       await msg.react('✅');
     } catch (e) {
       await msg.reply(`❌ No pude generar el audio: ${e.message || e}`);
