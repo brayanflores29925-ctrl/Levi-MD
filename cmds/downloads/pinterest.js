@@ -52,9 +52,15 @@ export default {
       const pins = lista
         .map(pin => ({
           image: extraerImagen(pin),
-          title: pin?.title || pin?.description || ''
+          title: pin?.title || pin?.description || '', desc: pin?.description || ''
         }))
         .filter(pin => validarUrl(pin.image))
+        .filter(pin => {
+          const q = query.toLowerCase().split(' ').filter(w => w.length > 2)
+          if (!q.length) return true
+          const txt = (pin.title + ' ' + pin.desc).toLowerCase()
+          return q.some(w => txt.includes(w))
+        })
         .filter((pin, index, array) =>
           array.findIndex(item => item.image === pin.image) === index
         )
