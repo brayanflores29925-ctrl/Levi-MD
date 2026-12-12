@@ -4,46 +4,63 @@ import path from 'path';
 export default {
   command: ['settiktokcookies', 'guardarcookiestiktok', 'setcookietiktok', 'settiktokcookie'],
   category: 'utils',
-  description: 'Guarda las cookies de TikTok respondiendo al archivo.',
+  description: 'Guarda las cookies de TikTok respondiendo al archivo o con el archivo en el pie de foto.',
   run: async ({ msg, sock, args }) => {
-    // Tiene que responder al archivo de cookies
-    const quoted = msg.quoted || msg?.message?.extendedTextMessage?.contextInfo?.quotedMessage;
-    const quotedMsg = msg.quotedMsg || msg?.quoted;
-    if (!quoted && !quotedMsg) {
-      return msg.reply(`🍪 *Guardar cookies de TikTok*\n\n1. Mandale al bot el archivo *tiktok_cookies.txt*\n2. Respondé a ese archivo con:\n*.settiktokcookies*\n\nY listo, ya queda guardado para *.buscartiktok*`);
-    }
     try {
       await msg.react('🍪');
-      let buf = null;
-      // Intentar descargar de varias formas segun como venga el mensaje citado
-      try {
-        if (quotedMsg?.download) buf = await quotedMsg.download();
-        else if (msg.quoted?.download) buf = await msg.quoted.download();
-        else if (sock.downloadMediaMessage) {
-          // Armar el mensaje citado como lo espera Baileys
-          const q = msg.message?.extendedTextMessage?.contextInfo;
-          if (q?.quotedMessage) {
-            const fake = { key: { remoteJid: msg.chat, id: q.stanzaId, fromMe: false }, message: q.quotedMessage };
-            buf = await sock.downloadMediaMessage(fake);
-          }
+      let mediaMsg = null;
+      let source = 'ninguno';
+
+      // 1. El archivo viene en ESTE mismo mensaje, con el comando en el pie de foto
+      const own = msg.message?.documentMessage || msg.message?.documentWithCaptionMessage?.message?.documentMessage;
+      if (own) { mediaMsg = { message: { documentMessage: own } }; source = 'propio'; }
+
+      // 2. El archivo viene CITADO / RESPONDIDO
+      const ctxInfo = msg.message?.extendedTextMessage?.contextInfo || msg.message?.imageMessage?.contextInfo || msg.message?.videoMessage?.contextInfo || msg.message?.documentMessage?.contextInfo || msg.message?.documentWithCaptionMessage?.message?.documentMessage?.contextInfo;
+      const quoted = ctxInfo?.quotedMessage;
+      if (!mediaMsg && quoted) {
+        const qDoc = quoted.documentMessage || quoted.documentWithCaptionMessage?.message?.documentMessage;
+        if (qDoc) {
+          mediaMsg = { key: { remoteJid: msg.chat, id: ctxInfo.stanzaId, fromMe: false, participant: ctxInfo.participant }, message: { documentMessage: qDoc } };
+          source = 'citado';
         }
-      } catch (e) { buf = null; }
-      if (!buf || !buf.length) {
-        return msg.reply(`❌ No pude descargar el archivo. Mandalo de nuevo como *Documento* (no como foto) y respondelo con *.settiktokcookies*`);
       }
+
+      // 3. Forma que usan algunos bots: msg.quoted
+      if (!mediaMsg && msg.quoted) {
+        try {
+          const b = await msg.quoted.download();
+          if (b?.length) {
+            const dir = path.join(process.cwd(), 'cookies');
+            if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(path.join(dir, 'tiktok_cookies.txt'), b);
+            await msg.react('✅');
+            return msg.reply(`✅ *Cookies de TikTok guardadas*\n\nYa probá:\n*.buscartiktok Edit Clan Aburame*`);
+          }
+        } catch {}
+      }
+
+      if (!mediaMsg) {
+        return msg.reply(`🍪 *Guardar cookies de TikTok*\n\nHacelo así, que es más fácil:\n1. Mandale al bot el archivo *www.tiktok.com_cookies.txt*\n2. En donde dice *Añadir un pie de foto* escribí:\n*.settiktokcookies*\n3. Mandalo\n\nO si ya lo mandaste, respondelo con *.settiktokcookies*`);
+      }
+
+      // Descargar el archivo
+      let buf = null;
+      try { buf = await sock.downloadMediaMessage(mediaMsg); } catch (e) { buf = null; }
+      if (!buf?.length) return msg.reply(`❌ No pude descargar el archivo. Mandalo de nuevo como Documento y ponele en el pie de foto *.settiktokcookies*`);
+
       const text = buf.toString('utf-8');
-      if (!text.includes('tiktok.com') && !text.includes('# Netscape')) {
-        return msg.reply(`❌ Ese archivo no parece ser de cookies de TikTok. Tiene que ser el .txt que exportaste de Chrome, igual que el de YouTube.`);
+      if (!text.includes('tiktok') && !text.includes('# Netscape') && !text.includes('cookie')) {
+        return msg.reply(`❌ Ese archivo no parece de cookies. Tiene que ser el que descargaste que se llama *www.tiktok.com_cookies.txt*`);
       }
       const dir = path.join(process.cwd(), 'cookies');
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      const dest = path.join(dir, 'tiktok_cookies.txt');
-      fs.writeFileSync(dest, buf);
+      fs.writeFileSync(path.join(dir, 'tiktok_cookies.txt'), buf);
       await msg.react('✅');
       return msg.reply(`✅ *Cookies de TikTok guardadas*\n\nYa podés probar:\n*.buscartiktok Edit Clan Aburame*`);
     } catch (e) {
       await msg.react('❌');
-      return msg.reply(`❌ No pude guardar las cookies: ${e.message || e}`);
+      return msg.reply(`❌ No pude guardar: ${e.message || e}\n\nProbá mandando el archivo con el pie de foto *.settiktokcookies*`);
     }
   }
 };
