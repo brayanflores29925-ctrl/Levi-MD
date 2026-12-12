@@ -398,6 +398,8 @@ export async function descargarVideoYtdlp(videoUrl) {
   const outTemplate = path.join(tmpDir, "video.%(ext)s");
   const argsBase = [
     "-f", formato,
+    "--paths", f"temp:{tmpDir}",
+    "--paths", f"home:{tmpDir}",
     ...(conFfmpeg ? ["--merge-output-format", "mp4"] : []),
     "-N", "4",
     "--no-playlist", "--cookies", path.join(process.cwd(), "cookies.txt"),
