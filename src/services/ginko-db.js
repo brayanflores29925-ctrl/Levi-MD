@@ -106,6 +106,7 @@ function init(d) {
       ["antimencionMax", "INTEGER DEFAULT 5"], ["antiporno", "INTEGER DEFAULT 0"],
       ["lang", "TEXT DEFAULT 'es'"], ["timezone", "TEXT DEFAULT ''"],
       ["disabledCmds", "TEXT DEFAULT '[]'"],
+    ["antiLinks2", "TEXT DEFAULT '{}'"],
     ],
     g_settings: [
       ["lang", "TEXT DEFAULT 'es'"], ["timezone", "TEXT DEFAULT ''"],
