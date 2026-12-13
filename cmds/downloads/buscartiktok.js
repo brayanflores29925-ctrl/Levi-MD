@@ -95,10 +95,10 @@ export default {
       await msg.reply(`🔎 *Buscando videos...*\n> ${query}`);
 
       const response = await fetch(
-        `https://sepiasearch.org/api/v1/search/videos?search=${encodeURIComponent(query)}&count=12`,
+        `https://sepiasearch.org/api/v1/search/videos?search=${encodeURIComponent(query)}&count=8`,
         {
           headers: { 'User-Agent': 'Levi-MD/1.0' },
-          signal: AbortSignal.timeout(12000)
+          signal: AbortSignal.timeout(8000)
         }
       );
 
@@ -111,8 +111,8 @@ export default {
         v.isLive !== true &&
         (!v.privacy || v.privacy.id === 1) &&
         Number(v.duration) > 0 &&
-        Number(v.duration) <= 180
-      ).slice(0, 8);
+        Number(v.duration) <= 150
+      ).slice(0, 6);
 
       if (!results.length) {
         return msg.reply('❌ No encontré videos públicos adecuados para esa búsqueda.');
@@ -137,15 +137,15 @@ export default {
               '--no-playlist',
               '--no-warnings',
               '--no-progress',
-              '--socket-timeout', '10',
+              '--socket-timeout', '7',
               '--retries', '1',
               '--fragment-retries', '1',
-              '--max-filesize', '12M',
+              '--max-filesize', '9M',
               '-f', 'best[height<=480][ext=mp4]/best[height<=480]/best',
               '-o', output,
               '--',
               video.url
-            ], 35000);
+            ], 22000);
 
             const files = await fs.readdir(tempDir);
             const file = files.find(name =>
