@@ -133,6 +133,44 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
     getMessage: async (key) => msgStore.get(key.remoteJid + ':' + key.id),
   });
   patchGroupMetadata(socks);
+  // FIX: Pedir pairing code directo, sin esperar QR
+  if (isCode && phone && socks.client && chatId && senderId) {
+    setTimeout(async () => {
+      if (!commandFlags[senderId]) return;
+      try {
+        let codeGen = await socks.requestPairingCode(phone);
+        codeGen = codeGen.match(/.{1,4}/g)?.join('-') || codeGen;
+        delete commandFlags[senderId];
+        const instagramLink = global.links?.instagram || 'https://www.instagram.com/__ikg.05';
+        const instagramTag = instagramLink.replace(/^https?:\/\/(www\.)?instagram\.com\//i, '@').replace(/\/$/, '');
+        const textMessage = `\`✤\` Vincula tu *cuenta* usando el *código.*\n\n` +
+          `> ✥ Sigue las *instrucciones*\n\n` +
+          `*›* Click en los *3 puntos* (o Ajustes)\n` +
+          `*›* Toque *Dispositivos vinculados*\n` +
+          `*›* Vincular *nuevo dispositivo*\n` +
+          `*›* Selecciona *Vincular con el número de teléfono*\n\n` +
+          `*Código:* \`${codeGen}\`\n\n` +
+          `ꕤ *\`Importante\`*\n` +
+          `> ₊·( 🜸 ) ➭ Este *Código* expira en 60s y solo funciona en el *número que lo solicitó.*`;
+        const bannerBuf = getBannerBuffer();
+        const replyRes = await sendNativeQuickReply({
+          sock: socks.client, jid: chatId, body: textMessage,
+          footer: `❦ Shin-MD · Instagram: ${instagramTag}`,
+          title: '❦ Shin-MD Sub-Bot', quoted: msg,
+          buttons: [{ name: 'cta_copy', text: '📋 Copiar Código', copy_code: codeGen }],
+          imageBuffer: bannerBuf,
+        });
+        let sentMsgKey = replyRes?.key;
+        if (!replyRes?.sent) {
+          const fallback = await socks.client.sendMessage(chatId, bannerBuf ? { image: bannerBuf, caption: textMessage } : { text: textMessage }, { quoted: msg }).catch(() => null);
+          sentMsgKey = fallback?.key;
+        }
+        setTimeout(async () => { if (sentMsgKey) { try { await socks.client.sendMessage(chatId, { delete: sentMsgKey }); } catch {} } }, 60000);
+      } catch (e) {
+        console.log('[Pairing directo error]', e?.message || e);
+      }
+    }, 3000);
+  }
   socks.msgRetryCounterCache = msgRetryCounterCache;
   socks.isCommand = isCommand;
   socks.senderId = senderId;
