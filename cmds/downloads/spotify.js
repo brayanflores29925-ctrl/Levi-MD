@@ -59,7 +59,9 @@ export default {
       const title = info.title || q;
       const channel = info.author?.name || info.author || "YouTube Music";
       const duration = info.timestamp || info.duration || "0:00";
-      const cover = info.thumbnail || info.thumb || info.image || null;
+      let cover = info.thumbnail || info.thumb || info.image || null;
+      if (typeof cover === 'object' && cover) cover = cover.url || cover.src || null;
+      if (typeof cover !== 'string' || !cover.startsWith('http')) cover = null;
       const seconds = info.seconds || 0;
 
       // 2. SEGUNDO MENSAJE - RESULTADO CON FOTO + DATOS
@@ -68,7 +70,7 @@ export default {
         `⏱️ Duración: ${duration}\n` +
         `🎧 Plataforma: Spotify / YouTube Music\n` +
         `🔗 Enlace: ${url}\n` +
-        `👑 Pedido por: @${ctx.sender?.split("@")[0] || "usuario"}\n\n` +
+        `` +
         `❦ Levi-MD`;
 
       if (cover) {
@@ -76,13 +78,13 @@ export default {
           await sock.sendMessage(ctx.chatId, {
             image: { url: cover },
             caption: textoResultado,
-            mentions: [ctx.sender]
+            
           }, { quoted: ctx.full });
         } catch {
-          await sock.sendMessage(ctx.chatId, { text: textoResultado, mentions: [ctx.sender] }, { quoted: ctx.full });
+          await sock.sendMessage(ctx.chatId, { text: textoResultado }, { quoted: ctx.full });
         }
       } else {
-        await sock.sendMessage(ctx.chatId, { text: textoResultado, mentions: [ctx.sender] }, { quoted: ctx.full });
+        await sock.sendMessage(ctx.chatId, { text: textoResultado }, { quoted: ctx.full });
       }
 
       // 3. AUDIO
