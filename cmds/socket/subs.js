@@ -339,9 +339,9 @@ export default {
     db.setCreate('users', msg.sender, 'Subs', 0);
     const user = db.getUser(msg.sender);
     const lastSubTime = Number(user?.Subs || 0);
-    if (Date.now() - lastSubTime < 80000) {
-      const remainingTime = (lastSubTime + 80000) - Date.now();
-      return sock.reply(msg.chat, `ꕥ Debes esperar *${msToTime(remainingTime)}* para volver a intentar vincular un socket.`, msg);
+    if (Date.now() - lastSubTime < 30000) {
+      const remainingTime = (lastSubTime + 30000) - Date.now();
+      return sock.sendMessage(msg.chat, {text: `ꕥ Debes esperar *${msToTime(remainingTime)}* para volver a intentar vincular un socket.`});
     }
     ensureDir(subsPath);
     const allSubs = fs.readdirSync(subsPath, { withFileTypes: true })
@@ -355,17 +355,18 @@ export default {
     }
     const control = leerControl();
     if (!control.enabled) {
-      return sock.reply(msg.chat, '⛔ La creación de sub-bots está desactivada. Usa `.activarbots` para volver a permitir conexiones.', msg);
+      return sock.sendMessage(msg.chat, {text: '⛔ La creación de sub-bots está desactivada. Usa `.activarbots` para volver a permitir conexiones.'});
     }
     const activos = activosDeConns(global.conns);
     if (activos >= control.limit) {
-      return sock.reply(msg.chat, `⚠️ Límite de sub-bots alcanzado (${control.limit}). Usa \`.botlimit ${control.limit}\` para cambiarlo.`, msg);
+      return sock.sendMessage(msg.chat, {text: `⚠️ Límite de sub-bots alcanzado (${control.limit}). Usa \`.botlimit ${control.limit}\` para cambiarlo.`});
     }
     const activeSubs = allSubs.filter((num) => activeSubNumbers.has(num));
     if (activeSubs.length >= 50) {
-      return sock.reply(msg.chat, '✐ No se han encontrado espacios disponibles para registrar un `Sub-Bot`.', msg);
+      return sock.sendMessage(msg.chat, {text: '✐ No se han encontrado espacios disponibles para registrar un `Sub-Bot`.'});
     }
     commandFlags[msg.sender] = true;
+    try { await sock.sendMessage(msg.chat, {text: '⏳ Generando tu código... espera 10-20s, no pongas otro .code hasta que te llegue.'}); } catch {}
     const isCode = /^(code|serbot|jadibot)$/.test(command);
     const fullArgs = args.join(' ');
     const separatorIndex = fullArgs.search(/[|•/]/);
