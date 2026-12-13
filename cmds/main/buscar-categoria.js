@@ -2,10 +2,8 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "node:url";
 import { sendFicha, copiar } from "#lib/ui-kit";
-
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CMDS_DIR = path.resolve(__dirname, "../../cmds");
-
 function buscarPorCategoria(catBuscada) {
   let encontrados = [];
   let stack = [CMDS_DIR];
@@ -18,18 +16,23 @@ function buscarPorCategoria(catBuscada) {
       if (!e.name.endsWith(".js")) continue;
       try {
         let txt = fs.readFileSync(full, "utf-8");
-        let cat = txt.match(/category:\s*["']([^"']+)["']/)?.[1] || "";
-        if (!cat.toLowerCase().includes(catBuscada)) continue;
+        let cat = (txt.match(/category:\s*["']([^"']+)["']/)?.[1] || "").toLowerCase();
+        let enCarpeta = full.toLowerCase().includes("/" + catBuscada + "/") || (catBuscada === "downloads" && full.toLowerCase().includes("/downloads/"));
+        let enCategoria = cat.includes(catBuscada) || (catBuscada === "downloads" && (cat.includes("download") || cat.includes("music") || cat.includes("yt")));
+        if (!enCarpeta && !enCategoria) continue;
         let m = txt.match(/command:\s*\[([^\]]+)\]/);
-        if (!m) continue;
-        let names = [...m[1].matchAll(/["']([^"']+)["']/g)].map(x => x[1]);
-        if (names[0]) encontrados.push("." + names[0]);
+        if (m) {
+          let names = [...m[1].matchAll(/["']([^"']+)["']/g)].map(x => x[1]);
+          if (names[0]) encontrados.push("." + names[0]);
+        } else {
+          let m2 = txt.match(/command:\s*["']([^"']+)["']/);
+          if (m2) encontrados.push("." + m2[1]);
+        }
       } catch {}
     }
   }
-  return [...new Set(encontrados)];
+  return [...new Set(encontrados)].sort();
 }
-
 export default {
   command: ["buscarcat", "buscarcategoria"],
   category: "main",
