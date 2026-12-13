@@ -407,7 +407,10 @@ export default {
       return sock.sendMessage(msg.chat, {text: '✐ No se han encontrado espacios disponibles para registrar un `Sub-Bot`.'});
     }
     commandFlags[msg.sender] = true;
-    const isCode = /^(code|serbot|jadibot)$/.test(command);
+    const textoCmd = (msg?.text || msg?.body || '').trim().split(' ')[0].replace(/^[./!#]/, '').toLowerCase();
+    const cmdReal = textoCmd || command;
+    console.log('[CODE DEBUG] command variable=' + String(command) + ' | textoCmd=' + textoCmd + ' | cmdReal=' + cmdReal);
+    const isCode = /^(code|serbot|jadibot)$/.test(cmdReal);
     const fullArgs = args.join(' ');
     const separatorIndex = fullArgs.search(/[|•/]/);
     const rawPhone = separatorIndex === -1 ? fullArgs.trim() : fullArgs.slice(separatorIndex + 1).trim();
