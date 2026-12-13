@@ -1,5 +1,5 @@
 export default {
-  command: ['cuenta', 'cuentanavidad'], category: 'navidad', description: 'Cuenta regresiva para Navidad.',
+  command: ['cuentanavidad'], category: 'navidad', description: 'Cuenta regresiva para Navidad.',
   async run({ msg }) {
     const hoy = new Date();
     let navidad = new Date(hoy.getFullYear(), 11, 25);

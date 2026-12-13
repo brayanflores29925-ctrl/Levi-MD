@@ -4,7 +4,7 @@ const RECETAS = [
   { t: "Pavo Navideno", i: "Marina el pavo con ajo, naranja y mantequilla. Hornea a 180C por 3 horas tapado." },
 ];
 export default {
-  command: ['recetanavidad', 'receta'], category: 'navidad', description: 'Receta navidena.',
+  command: ['recetanavidad'], category: 'navidad', description: 'Receta navidena.',
   async run({ msg }) {
     const r = RECETAS[Math.floor(Math.random() * RECETAS.length)];
     return msg.reply("RECETA NAVIDENA\n\n" + r.t + "\n\n" + r.i);

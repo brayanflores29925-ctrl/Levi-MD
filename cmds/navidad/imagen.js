@@ -1,5 +1,5 @@
 export default {
-  command: ['imagennavidad', 'imagen'], category: 'navidad', description: 'Imagen navidena aleatoria.',
+  command: ['imagennavidad'], category: 'navidad', description: 'Imagen navidena aleatoria.',
   async run({ msg, sock }) {
     const imgs = [
       "https://images.unsplash.com/photo-1512389142860-9c449e58a543?w=800",

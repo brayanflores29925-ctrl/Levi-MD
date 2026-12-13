@@ -6,7 +6,7 @@ const REGALOS = [
   "Una planta o un pequeno bonsai para escritorio.",
 ];
 export default {
-  command: ['regalonavidad', 'regalo'], category: 'navidad', description: 'Idea de regalo navideno.',
+  command: ['regalonavidad'], category: 'navidad', description: 'Idea de regalo navideno.',
   async run({ msg }) {
     const r = REGALOS[Math.floor(Math.random() * REGALOS.length)];
     return msg.reply("IDEA DE REGALO NAVIDENO\n\n" + r);

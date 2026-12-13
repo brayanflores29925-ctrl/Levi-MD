@@ -5,7 +5,7 @@ const DATOS = [
   "Los renos de Santa son 9: Rudolph es el de la nariz roja.",
 ];
 export default {
-  command: ['datonavidad', 'dato'], category: 'navidad', description: 'Dato curioso navideno.',
+  command: ['datonavidad'], category: 'navidad', description: 'Dato curioso navideno.',
   async run({ msg }) {
     const d = DATOS[Math.floor(Math.random() * DATOS.length)];
     return msg.reply("DATO CURIOSO NAVIDENO\n\n" + d);

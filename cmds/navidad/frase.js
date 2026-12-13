@@ -5,7 +5,7 @@ const FRASES = [
   "Que cada luz del árbol te recuerde que siempre hay esperanza. 🌟",
 ];
 export default {
-  command: ['frasenavidad', 'frase'], category: 'navidad', description: 'Frase navideña bonita.',
+  command: ['frasenavidad'], category: 'navidad', description: 'Frase navideña bonita.',
   async run({ msg }) {
     return msg.reply(`💌 *FRASE NAVIDEÑA*\n\n"${FRASES[Math.floor(Math.random()*FRASES.length)]}"\n\n_¡Feliz Navidad! 🎄_`);
   },

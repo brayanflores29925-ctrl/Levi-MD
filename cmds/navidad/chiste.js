@@ -6,7 +6,7 @@ const CHISTES = [
   "¿Cuál es el animal más navideño? El reno, porque siempre está en... reno-vación 😂",
 ];
 export default {
-  command: ['chistenavidad', 'chiste'], category: 'navidad', description: 'Chiste navideño.',
+  command: ['chistenavidad'], category: 'navidad', description: 'Chiste navideño.',
   async run({ msg }) {
     try {
       const r = await fetch("https://v2.jokeapi.dev/joke/Christmas?type=single", { signal: AbortSignal.timeout(6000) });

@@ -1,5 +1,5 @@
 export default {
-  command: ['amigoinvisible', 'amigo'], category: 'navidad', description: 'Sorteo de Amigo Invisible por privado.',
+  command: ['amigoinvisible'], category: 'navidad', description: 'Sorteo de Amigo Invisible por privado.',
   groupOnly: true, isAdmin: true,
   async run({ msg, sock, args }) {
     if (args[0] !== 'confirmar') return msg.reply("AMIGO INVISIBLE\n\nSolo admins pueden sortear.\nPara sortear usa:\n.amigoinvisible confirmar\n\nSe manda por PRIVADO a cada uno a quien le toca, no se publica en el grupo.");

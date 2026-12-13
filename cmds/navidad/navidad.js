@@ -1,7 +1,7 @@
 import { sendNativeQuickReply } from "#lib/native-reply";
 import { buildBottomSheet, buildMessageParams } from "#lib/native-params";
 export default {
-  command: ['navidad', 'menunavidad'], category: 'navidad', description: 'Menu navideno con botones.',
+  command: ['navidad'], category: 'navidad', description: 'Menu navideno con botones.',
   async run({ msg, sock }) {
     const texto = "MENU NAVIDENO\n\nElegi una opcion abajo";
     const buttons = [
