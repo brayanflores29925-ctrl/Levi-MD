@@ -20,7 +20,7 @@ export default {
     }
     try {
       const data = await getFacebookMedia(args[0])
-      if (!data) return msg.reply('《✧》 No se pudo obtener el contenido.')
+      if (!data) return msg.reply('《✧》 No se pudo obtener el contenido.\nSi el Reel es privado o pide login en Facebook, ningún bot lo puede bajar sin cookies. Probá con un Reel público.')
       const caption = `ㅤ۟∩　ׅ　★　ׅ　🅕𝖡 🅓ownload　ׄᰙ　\n\n${data.title ? `𖣣ֶㅤ֯⌗ ☆  ׄ ⬭ *Titulo* › ${data.title}\n` : ''}${data.resolution ? `𖣣ֶㅤ֯⌗ ☆  ׄ ⬭ *Resolución* › ${data.resolution}\n` : ''}${data.format ? `𖣣ֶㅤ֯⌗ ☆  ׄ ⬭ *Formato* › ${data.format}\n` : ''}${data.duration ? `𖣣ֶㅤ֯⌗ ☆  ׄ ⬭ *Duración* › ${data.duration}\n` : ''}𖣣ֶㅤ֯⌗ ☆  ׄ ⬭ *Enlace* › ${args[0]}`
       if (data.type === 'video') {
         await sock.sendMessage(msg.chat, { video: { url: data.url }, caption, mimetype: 'video/mp4', fileName: 'fb.mp4' }, { quoted: msg })
@@ -214,18 +214,37 @@ async function getReel(text) {
   return stats
 }
 
-async function getFacebookMedia(url) {
-  const target = await getReel(url)
-
-  if (!target?.videoUrl) return null
-
-  return {
-    type: 'video',
-    title: decodeHtml(target.description || 'Facebook Video'),
-    resolution: 'HD',
-    format: 'mp4',
-    url: target.videoUrl,
-    thumbnail: null,
-    duration: null
+async function tryApi(url) {
+  const apis = [
+    `https://api.vreden.my.id/api/fbdl?url=${encodeURIComponent(url)}`,
+    `https://api.davidcyriltech.my.id/download/facebook?url=${encodeURIComponent(url)}`,
+    `https://api.ryzendesu.vip/api/downloader/fbdl?url=${encodeURIComponent(url)}`
+  ];
+  for (const api of apis) {
+    try {
+      const r = await fetch(api, { headers: { 'user-agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(20000) });
+      const j = await r.json().catch(() => null);
+      if (!j) continue;
+      const s = JSON.stringify(j);
+      // buscar cualquier mp4 / fbcdn
+      const m = s.match(/https?:\\/\\/[^"\\ ]*\.mp4[^"\\ ]*/g) || s.match(/https?:\/\/[^"\s]*fbcdn[^"\s]*/g) || s.match(/https?:[^"\s]*video[^"\s]*/gi);
+      const cand = j?.result?.url?.[0]?.url || j?.result?.url || j?.data?.url || j?.result?.[0]?.url || j?.url || j?.data?.[0]?.url;
+      const videoUrl = typeof cand === 'string' ? cand : (m ? decodeURIComponent(m[0].replace(/\\/g,'')) : null);
+      if (videoUrl && videoUrl.startsWith('http')) {
+        return { type: 'video', title: j?.result?.title || j?.data?.title || 'Facebook Video', resolution: 'HD', format: 'mp4', url: videoUrl, thumbnail: null, duration: null };
+      }
+    } catch {}
   }
+  return null;
+}
+
+async function getFacebookMedia(url) {
+  try {
+    const target = await getReel(url);
+    if (target?.videoUrl) return { type: 'video', title: decodeHtml(target.description || 'Facebook Video'), resolution: 'HD', format: 'mp4', url: target.videoUrl, thumbnail: null, duration: null };
+  } catch (e) { console.log('[FB scraper fallo]', e.message); }
+  // Fallback APIs
+  const apiRes = await tryApi(url);
+  if (apiRes) return apiRes;
+  return null;
 }
