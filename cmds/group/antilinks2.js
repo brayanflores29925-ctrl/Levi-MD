@@ -88,7 +88,7 @@ async function show({ msg, sock, page = 0 }) {
 
 export default {
   command: ['antilinks2', 'antilink2', 'antiurl'],
-  category: 'group',
+  category: 'admin',
   description: 'Configura la protección de enlaces con botones.',
   isAdmin: true,
   run: async ({ msg, sock, args }) => {
@@ -96,6 +96,32 @@ export default {
 
     const action = [String(args?.[0] || '').toLowerCase(), String(args?.[1] || '').toLowerCase()];
     const cfg = config(db.getChat(msg.chat));
+
+    // Los cambios de configuración requieren ser administrador real.
+    if (action[0] === 'toggle' || action[0] === 'all') {
+      let metadata;
+      try {
+        metadata = await sock.groupMetadata(msg.chat);
+      } catch {
+        return msg.reply('❌ No pude verificar los administradores del grupo.');
+      }
+
+      const sender = String(msg.sender || '').split(':')[0].split('@')[0];
+      const admin = metadata?.participants?.some(participant => {
+        const ids = [
+          participant.id,
+          participant.jid,
+          participant.phoneNumber
+        ].filter(Boolean).map(id => String(id).split(':')[0].split('@')[0]);
+
+        return ids.includes(sender) &&
+          ['admin', 'superadmin'].includes(participant.admin);
+      });
+
+      if (!admin) {
+        return msg.reply('⛔ Solo los administradores del grupo pueden cambiar esta configuración.');
+      }
+    }
 
     if (action[0] === 'toggle' && PLATFORMS.some(([key]) => key === action[1])) {
       cfg[action[1]] = !cfg[action[1]];
