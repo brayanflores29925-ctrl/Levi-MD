@@ -227,9 +227,10 @@ async function tryApi(url) {
       if (!j) continue;
       const s = JSON.stringify(j);
       // buscar cualquier mp4 / fbcdn
-      const m = s.match(/https?:\\/\\/[^"\\ ]*\.mp4[^"\\ ]*/g) || s.match(/https?:\/\/[^"\s]*fbcdn[^"\s]*/g) || s.match(/https?:[^"\s]*video[^"\s]*/gi);
+      const allUrls = s.match(/https?:\/\/[^\s"\\]+/g) || [];
+      const m = allUrls.filter(u => u.includes('.mp4') || u.includes('fbcdn') || u.includes('video'));
       const cand = j?.result?.url?.[0]?.url || j?.result?.url || j?.data?.url || j?.result?.[0]?.url || j?.url || j?.data?.[0]?.url;
-      const videoUrl = typeof cand === 'string' ? cand : (m ? decodeURIComponent(m[0].replace(/\\/g,'')) : null);
+      const videoUrl = typeof cand === 'string' ? cand : (m.length ? decodeURIComponent(m[0].replace(/\\/g,'')) : null);
       if (videoUrl && videoUrl.startsWith('http')) {
         return { type: 'video', title: j?.result?.title || j?.data?.title || 'Facebook Video', resolution: 'HD', format: 'mp4', url: videoUrl, thumbnail: null, duration: null };
       }
