@@ -98,7 +98,7 @@ export default {
 
     const catOrder = [
       "info", "main", "downloads", "stickers", "anime", "utils", "utility",
-      "economy", "gacha", "games", "fun", "group", "profile", "socket", "nsfw", "owner", "otros"
+      "economy", "gacha", "games", "navidad", "fun", "group", "profile", "socket", "nsfw", "owner", "otros"
     ];
 
     let header = `${greeting} *${ctx.pushName || "Usuario"}* 👋\n\n`;

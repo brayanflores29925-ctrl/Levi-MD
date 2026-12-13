@@ -141,7 +141,7 @@ export default {
 
     const catOrder = [
       "info", "main", "downloads", "stickers", "anime", "utils", "utility",
-      "economy", "gacha", "games", "clan", "fun", "group", "profile", "socket", "nsfw", "owner", "otros"
+      "economy", "gacha", "games", "clan", "navidad", "fun", "group", "profile", "socket", "nsfw", "owner", "otros"
     ];
 
     const sub = (ctx.arg || "").toLowerCase().trim();
