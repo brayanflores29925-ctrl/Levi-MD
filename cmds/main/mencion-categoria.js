@@ -23,14 +23,11 @@ function buscarPorCategoria(catBuscada) {
         let m = txt.match(/command:\s*\[([^\]]+)\]/);
         if (!m) continue;
         let names = [...m[1].matchAll(/["']([^"']+)["']/g)].map(x => x[1]);
-        for (let n of names) {
-          encontrados.push("." + n);
-          if (encontrados.length >= 4) return encontrados;
-        }
+        if (names[0]) encontrados.push("." + names[0]);
       } catch {}
     }
   }
-  return encontrados;
+  return [...new Set(encontrados)];
 }
 
 export default {
@@ -41,19 +38,16 @@ export default {
     let menciono = msg.mentionedJid && msg.mentionedJid.includes(sock.user.jid);
     if (!menciono) return;
     if (!texto.includes("comando")) return;
-
     let categorias = ["downloads", "descargas", "descarga", "anime", "stickers", "juegos", "games", "economia", "economy", "grupos", "group", "perfil", "profile", "utilidades", "gacha", "main", "principal", "navidad", "nsfw", "fun"];
     let catBuscada = categorias.find(c => texto.includes(c));
     if (!catBuscada) return;
     if (catBuscada === "descarga" || catBuscada === "descargas") catBuscada = "downloads";
-
     let res = buscarPorCategoria(catBuscada);
     if (!res.length) return msg.reply("No encontré comandos para " + catBuscada);
-
     return sendFicha(sock, msg.chat, {
-      titulo: `Comandos de ${catBuscada}`,
+      titulo: `Comandos de ${catBuscada} (${res.length})`,
       filas: res.map((c, i) => [`${i + 1}`, c]),
-      nota: "Toca Copiar para copiar el comando.",
+      nota: "Toca Copiar para copiar el comando. Toca Ver todo para ver todos.",
       botones: res.map(c => copiar("📋 Copiar " + c, c)),
       quoted: msg.full || msg,
     });

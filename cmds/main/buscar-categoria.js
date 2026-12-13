@@ -23,29 +23,27 @@ function buscarPorCategoria(catBuscada) {
         let m = txt.match(/command:\s*\[([^\]]+)\]/);
         if (!m) continue;
         let names = [...m[1].matchAll(/["']([^"']+)["']/g)].map(x => x[1]);
-        for (let n of names) {
-          encontrados.push("." + n);
-          if (encontrados.length >= 4) return encontrados;
-        }
+        if (names[0]) encontrados.push("." + names[0]);
       } catch {}
     }
   }
-  return encontrados;
+  return [...new Set(encontrados)];
 }
 
 export default {
   command: ["buscarcat", "buscarcategoria"],
   category: "main",
-  description: "Buscar comandos por categoría y mostrar 4 botones Copiar.",
+  description: "Buscar comandos por categoría y mostrar todos con botones Copiar.",
   async run({ msg, sock, args, usedPrefix }) {
     let cat = (args || []).join(" ").toLowerCase().trim();
     if (!cat) return msg.reply(`Escribe la categoría. Ejemplo: ${usedPrefix}buscarcat downloads`);
+    if (cat === "descarga" || cat === "descargas") cat = "downloads";
     let res = buscarPorCategoria(cat);
     if (!res.length) return msg.reply("No encontré comandos para " + cat);
     return sendFicha(sock, msg.chat, {
-      titulo: `Comandos de ${cat}`,
+      titulo: `Comandos de ${cat} (${res.length})`,
       filas: res.map((c, i) => [`${i + 1}`, c]),
-      nota: "Toca Copiar para copiar el comando.",
+      nota: "Toca Copiar para copiar el comando. Toca Ver todo para ver todos.",
       botones: res.map(c => copiar("📋 Copiar " + c, c)),
       quoted: msg.full || msg,
     });
