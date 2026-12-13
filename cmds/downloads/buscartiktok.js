@@ -6,24 +6,17 @@ const execFileAsync = promisify(execFile);
 const COOKIE_FILE = path.join(process.cwd(), 'cookies', 'tiktok_cookies.txt');
 
 async function buscarIds(query, cantidad=3){
-  // 1. yt-dlp search, el más confiable, no depende de DuckDuckGo
   try{
-    const { stdout } = await execFileAsync('yt-dlp', ['--get-id', '--no-playlist', `tiktoksearch${cantidad}:${query}`], { maxBuffer: 10*1024*1024, timeout: 30000 });
-    const ids = stdout.trim().split('\n').filter(Boolean);
-    if(ids.length) return ids.slice(0, cantidad);
+    const hasCookies = fs.existsSync(COOKIE_FILE);
+    const args = ['-s','-L','-A','Mozilla/5.0', ...(hasCookies ? ['-b', COOKIE_FILE] : []), `https://www.tiktok.com/search/video?q=${encodeURIComponent(query)}`];
+    const { stdout } = await execFileAsync('curl', args, { maxBuffer: 10*1024*1024, timeout: 30000 });
+    const ids = [...new Set([...stdout.matchAll(/video\/(\d+)/g)].map(m=>m[1]))].slice(0, cantidad);
+    if(ids.length) return ids;
   }catch{}
-  // 2. Fallback DuckDuckGo
   try{
     const ddgUrl = `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent('site:tiktok.com ' + query)}`;
     const { stdout } = await execFileAsync('curl', ['-s','-L','-A','Mozilla/5.0', ddgUrl], { maxBuffer: 10*1024*1024 });
     const ids = [...new Set([...stdout.matchAll(/tiktok\.com\/@[^"' ]+\/video\/(\d+)/g)].map(m=>m[1]))].slice(0, cantidad);
-    if(ids.length) return ids;
-  }catch{}
-  // 3. Fallback Bing
-  try{
-    const bingUrl = `https://www.bing.com/search?q=${encodeURIComponent('site:tiktok.com/video ' + query)}`;
-    const { stdout } = await execFileAsync('curl', ['-s','-L','-A','Mozilla/5.0', bingUrl], { maxBuffer: 10*1024*1024 });
-    const ids = [...new Set([...stdout.matchAll(/video\/(\d+)/g)].map(m=>m[1]))].slice(0, cantidad);
     if(ids.length) return ids;
   }catch{}
   return [];
