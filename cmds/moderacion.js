@@ -9,7 +9,68 @@ const floodActivity = new Map();
 const warnCooldown = new Map();
 const ultimoLento = new Map();
 
-const insultos = /\b(?:puta|puto|mierda|imbecil|idiota|pendejo|pendeja|malparido|hijoputa|cabron)\b/i;
+
+const LISTA_INSULTOS = [
+  'puta', 'puto', 'putas', 'putos', 'putear', 'puteria',
+  'mierda', 'mierdas', 'mierdero', 'mierderos',
+  'imbecil', 'imbeciles', 'idiota', 'idiotas',
+  'pendejo', 'pendeja', 'pendejos', 'pendejas',
+  'malparido', 'malparida', 'malparidos', 'malparidas',
+  'hijoputa', 'hijueputa', 'hijueputas', 'hijuepucha',
+  'cabron', 'cabrona', 'cabrones', 'cabronas',
+  'estupido', 'estupida', 'estupidos', 'estupidas',
+  'baboso', 'babosa', 'babosos', 'babosas',
+  'tarado', 'tarada', 'tarados', 'taradas',
+  'gilipollas', 'capullo', 'capulla', 'capullos',
+  'maricon', 'maricona', 'maricones',
+  'cojudo', 'cojuda', 'cojudos', 'cojudas',
+  'culero', 'culera', 'culeros', 'culeras',
+  'mamaguevo', 'mamaguevos', 'mamagüevo',
+  'mamapinga', 'mamahuevo', 'mamavergas',
+  'verga', 'vergas', 'vergazo', 'vergazos',
+  'pinga', 'pingas', 'pijazo', 'pijazos',
+  'pene', 'penes', 'pito', 'pitos',
+  'chingar', 'chingada', 'chingado', 'chingadera',
+  'joder', 'jodido', 'jodida', 'jodidos', 'jodidas',
+  'fuck', 'fucker', 'fucking', 'shit', 'bullshit',
+  'bitch', 'bastard', 'asshole', 'motherfucker',
+  'dick', 'dickhead', 'cunt', 'damn',
+  'sonofabitch', 'slut', 'whore'
+];
+
+const MAPA_LETRAS = {
+  '0': 'o', '1': 'i', '!': 'i', '3': 'e',
+  '4': 'a', '@': 'a', '5': 's', '$': 's',
+  '7': 't'
+};
+
+function contieneInsulto(texto = '') {
+  const normalizado = String(texto).toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[013457!@$]/g, c => MAPA_LETRAS[c] || c);
+
+  const palabras = normalizado.match(/[a-z0-9!@$*]+/g) || [];
+
+  for (const palabra of palabras) {
+    const limpia = palabra.replace(/[^a-z]/g, '');
+    if (LISTA_INSULTOS.includes(limpia)) return true;
+
+    // Palabras censuradas: inicial + asteriscos.
+    if (/^[a-z]\*+$/.test(palabra)) {
+      if (LISTA_INSULTOS.some(p =>
+        p[0] === palabra[0] && p.length === palabra.length
+      )) return true;
+    }
+  }
+
+  // Letras separadas por puntos, guiones u otros símbolos.
+  const compacto = normalizado.replace(/[^a-z]/g, '');
+  if (LISTA_INSULTOS.some(p => compacto === p)) return true;
+
+  return false;
+}
+
 const ADULT_CONTENT_RE = /(?:https?:\/\/)?(?:www\.)?(?:pornhub|xvideos|xnxx|xhamster|redtube|youporn|brazzers|onlyfans|chaturbate|stripchat|rule34|nhentai|hanime|hentaihaven|spankbang|eporner|tube8)\.[a-z]{2,}|(?:\b(?:porno|pornografia|pornografía|pack\s+hot|packs\s+xxx|xxx\s+video|cp\s+link|hentai\s+sin\s+censura)\b)/i;
 const DEFAULT_FOREIGN_PREFIXES = ['212', '234', '62', '91', '92', '880', '254', '84', '63'];
 
@@ -188,7 +249,7 @@ export async function before({ msg, sock, groupMetadata, isAdmins, isBotAdmins, 
       reason = 'antispam';
     }
   }
-  if (!shouldDelete && chat.antipalabrotas && insultos.test(text)) {
+  if (!shouldDelete && chat.antipalabrotas && contieneInsulto(text)) {
     shouldDelete = true;
     reason = 'antipalabrotas';
   }
