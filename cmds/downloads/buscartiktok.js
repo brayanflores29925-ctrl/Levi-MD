@@ -1,71 +1,28 @@
-import { execFile } from 'child_process';
-import fs from 'fs';
-import path from 'path';
-import { promisify } from 'util';
-const execFileAsync = promisify(execFile);
-const COOKIE_FILE = path.join(process.cwd(), 'cookies', 'tiktok_cookies.txt');
-
-async function buscarIds(query, cantidad=3){
-  try{
-    const hasCookies = fs.existsSync(COOKIE_FILE);
-    const args = ['-s','-L','-A','Mozilla/5.0', ...(hasCookies ? ['-b', COOKIE_FILE] : []), `https://www.tiktok.com/search/video?q=${encodeURIComponent(query)}`];
-    const { stdout } = await execFileAsync('curl', args, { maxBuffer: 10*1024*1024, timeout: 30000 });
-    const ids = [...new Set([...stdout.matchAll(/video\/(\d+)/g)].map(m=>m[1]))].slice(0, cantidad);
-    if(ids.length) return ids;
-  }catch{}
-  try{
-    const ddgUrl = `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent('site:tiktok.com ' + query)}`;
-    const { stdout } = await execFileAsync('curl', ['-s','-L','-A','Mozilla/5.0', ddgUrl], { maxBuffer: 10*1024*1024 });
-    const ids = [...new Set([...stdout.matchAll(/tiktok\.com\/@[^"' ]+\/video\/(\d+)/g)].map(m=>m[1]))].slice(0, cantidad);
-    if(ids.length) return ids;
-  }catch{}
-  return [];
-}
-
-export default {
-  command: ['buscartiktok'],
-  category: 'downloads',
-  description: 'Busca 3 videos en TikTok y los manda en album.',
-  run: async ({ msg, sock, args, usedPrefix }) => {
-    if (!args[0]) return msg.reply(`Escribí: *${usedPrefix}buscartiktok <busqueda>*`);
-    const query = args.join(' ').trim();
-    await msg.react('🔍');
-    try {
-      const ids = await buscarIds(query, 3);
-      if (!ids.length) return msg.reply(`❌ No encontré videos para *${query}* - intentá de nuevo en 1 min, TikTok está bloqueando la búsqueda.`);
-      const medias = [];
-      let links = '';
-      const tmpDir = path.join(process.cwd(), 'bin', '.tmp');
-      if(!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, {recursive:true});
-      const hasCookies = fs.existsSync(COOKIE_FILE);
-      for (const id of ids) {
-        const url = `https://www.tiktok.com/@x/video/${id}`;
-        links += `🔗 ${url}\n`;
-        const tmp = path.join(tmpDir, `tt_${id}.mp4`);
-        try { if(fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch {}
-        // Intenta con cookies, si falla sin cookies
-        const baseArgs = ['-f', 'mp4', '-o', tmp, '--no-warnings', '--no-playlist', url];
-        try {
-          if(hasCookies) await execFileAsync('yt-dlp', ['--cookies', COOKIE_FILE, ...baseArgs], { maxBuffer: 20*1024*1024, timeout: 60000 });
-          else await execFileAsync('yt-dlp', baseArgs, { maxBuffer: 20*1024*1024, timeout: 60000 });
-        } catch {
-          try { await execFileAsync('yt-dlp', baseArgs, { maxBuffer: 20*1024*1024, timeout: 60000 }); } catch {}
+let handler = async (m, { conn, text, usedPrefix, command }) => {
+  if (!text) return m.reply(`✳️ Uso: ${usedPrefix}${command} gatos`);
+  await m.reply(`🔍 Buscando TikToks de *${text}*...`);
+  try {
+    const bingUrl = `https://www.bing.com/search?q=${encodeURIComponent('site:tiktok.com video ' + text)}&count=20`;
+    const html = await fetch(bingUrl, { headers: { 'User-Agent': 'Mozilla/5.0' } }).then(r => r.text());
+    let links = [...new Set([...html.matchAll(/tiktok\.com\/@[^"'\/\s]+\/video\/\d+/g)].map(v => 'https://www.' + v[0]))];
+    links = links.slice(0, 3);
+    if (!links.length) return m.reply('❌ No encontré videos, probá con otra palabra.');
+    const fs = require('fs');
+    const { execSync } = require('child_process');
+    if (!fs.existsSync('./tmp')) fs.mkdirSync('./tmp');
+    for (let i = 0; i < links.length; i++) {
+      const out = `./tmp/tt_${Date.now()}_${i}.mp4`;
+      try {
+        execSync(`yt-dlp --cookies cookies/tiktok_cookies.txt --no-playlist -f "bv*[height<=720]+ba/best[height<=720]/best" -o "${out}" "${links[i]}"`, { timeout: 60000, stdio: 'ignore' });
+        if (fs.existsSync(out)) {
+          await conn.sendMessage(m.chat, { video: fs.readFileSync(out), caption: `🎵 ${text}` }, { quoted: m });
+          fs.unlinkSync(out);
         }
-        if (fs.existsSync(tmp) && fs.statSync(tmp).size > 1024) {
-          medias.push({ video: fs.readFileSync(tmp) });
-          try { fs.unlinkSync(tmp); } catch {}
-        }
-        if(medias.length>=3) break;
-      }
-      if (!medias.length) return msg.reply(`❌ Encontré los videos pero no pude descargarlos.\nLas cookies de TikTok están vencidas.\nActualizalas con: *${usedPrefix}settiktokcookies*`);
-      const caption = `🎵 Título: ${query}\n✅ Descargado (${medias.length}/3)\n🎵 Plataforma: TikTok\n${links.trim()}`;
-      if (sock.sendAlbumMessage) {
-        await sock.sendAlbumMessage(msg.chat, medias.map(m => ({ ...m, caption: '' })), { caption, quoted: msg });
-      } else {
-        for (let i = 0; i < medias.length; i++) {
-          await sock.sendMessage(msg.chat, { video: medias[i].video, mimetype: 'video/mp4', caption: i === 0 ? caption : '' }, { quoted: i === 0 ? msg : undefined });
-        }
-      }
-    } catch (e) { return msg.reply(`❌ Error: ${e.message || e}`); }
+      } catch {}
+    }
+  } catch (e) {
+    m.reply('❌ Error: ' + e.message);
   }
-};
+}
+handler.command = ['buscartiktok', 'btt', 'buscartt'];
+module.exports = handler;
