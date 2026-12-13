@@ -1,3 +1,6 @@
+import fs from 'fs';
+import { execSync } from 'child_process';
+
 let handler = async (m, { conn, text, usedPrefix, command }) => {
   if (!text) return m.reply(`✳️ Uso: ${usedPrefix}${command} gatos`);
   await m.reply(`🔍 Buscando TikToks de *${text}*...`);
@@ -7,8 +10,6 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
     let links = [...new Set([...html.matchAll(/tiktok\.com\/@[^"'\/\s]+\/video\/\d+/g)].map(v => 'https://www.' + v[0]))];
     links = links.slice(0, 3);
     if (!links.length) return m.reply('❌ No encontré videos, probá con otra palabra.');
-    const fs = require('fs');
-    const { execSync } = require('child_process');
     if (!fs.existsSync('./tmp')) fs.mkdirSync('./tmp');
     for (let i = 0; i < links.length; i++) {
       const out = `./tmp/tt_${Date.now()}_${i}.mp4`;
@@ -25,4 +26,4 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
   }
 }
 handler.command = ['buscartiktok', 'btt', 'buscartt'];
-module.exports = handler;
+export default handler;
