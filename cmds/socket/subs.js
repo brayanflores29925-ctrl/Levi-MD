@@ -247,6 +247,7 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
         let codeGen = await socks.requestPairingCode(phone);
         codeGen = codeGen.match(/.{1,4}/g)?.join('-') || codeGen;
         delete commandFlags[senderId];
+        try { clearTimeout(timerFallo); } catch {}
 
         const instagramLink = global.links?.instagram || 'https://www.instagram.com/__ikg.05';
         const instagramTag = instagramLink.replace(/^https?:\/\/(www\.)?instagram\.com\//i, '@').replace(/\/$/, '');
@@ -371,7 +372,25 @@ export default {
     const separatorIndex = fullArgs.search(/[|•/]/);
     const rawPhone = separatorIndex === -1 ? fullArgs.trim() : fullArgs.slice(separatorIndex + 1).trim();
     const phone = normalizePhone(rawPhone || msg.sender.split('@')[0]);
-    await startSubBot(msg, sock, '', isCode, phone, msg.chat, true);
+    // Vigilante: si en 25s no llegó código, avisar y liberar
+    let yaAviso = false;
+    let timerFallo = setTimeout(async () => {
+      if (commandFlags[msg.sender] && !yaAviso) {
+        yaAviso = true;
+        delete commandFlags[msg.sender];
+        db.setUser(msg.sender, 'Subs', 0);
+        try { await sock.sendMessage(msg.chat, {text: '❌ No llegó el código, WhatsApp no respondió. Poné .code de nuevo, ya podés intentar.'}); } catch {}
+      }
+    }, 25000);
+    try {
+      await startSubBot(msg, sock, '', isCode, phone, msg.chat, true);
+    } catch (e) {
+      clearTimeout(timerFallo);
+      delete commandFlags[msg.sender];
+      db.setUser(msg.sender, 'Subs', 0);
+      try { await sock.sendMessage(msg.chat, {text: '❌ Error al generar código: ' + String(e?.message || e).slice(0,200) + '\nPoné .code de nuevo.'}); } catch {}
+      return;
+    }
     db.setUser(msg.sender, 'Subs', Date.now());
   },
 };
