@@ -224,7 +224,11 @@ async function ejecutarDescarga(sock, job, modo, m) {
     } else {
       const r = await descargarVideoApis(job.url);
       buffer = r.buffer;
-      if (buffer.length > MAX_MB_VIDEO) throw new Error("Video supera el límite de 100 MB.");
+      if (buffer.length > MAX_MB_VIDEO) { try { await sock.sendMessage(chat, { document: buffer, mimetype: "video/mp4", fileName: `${sanitizeFilename(job.title)}.mp4`, caption: `🎬 *${job.title}*
+> Te lo mando como documento porque supera 100MB.` }, { quoted: m }); } catch { await sock.sendMessage(chat, { text: `❌ Lo siento, no pude descargar el video por el tamaño.
+
+🎬 *${job.title}*
+📦 Pesa mas de 100MB y WhatsApp no me deja enviarlo.` }, { quoted: m }); } buffer = null; return; }
       if (!esMp4Valido(buffer)) comoDoc = true;
       await sock.sendMessage(chat, {
         [comoDoc ? "document" : "video"]: buffer,
