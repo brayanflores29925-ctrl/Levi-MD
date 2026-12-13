@@ -23,6 +23,7 @@ import { activosDeConns, leerControl } from '../../src/lib/control-subbots.js';
 if (!global.conns) global.conns = new Map();
 const reintentos = {};
 const commandFlags = {};
+const pairingRequests = new Set();
 const cleanJid = (jid = '') => jid.replace(/:\d+/, '').split('@')[0];
 const sessionsPath = path.resolve(process.cwd(), 'Sessions');
 const subsPath = path.join(sessionsPath, 'Subs');
@@ -134,14 +135,27 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
   });
   patchGroupMetadata(socks);
   console.log('[CODE DEBUG] isCode=' + String(isCode) + ' phone=' + String(phone) + ' chatId=' + String(chatId) + ' senderId=' + String(senderId));
-  // FIX: Pedir pairing code directo, sin esperar QR
+  // Solicitar el código una sola vez, cuando el WebSocket esté abierto.
   if (isCode && phone && socks.client && chatId && senderId) {
     setTimeout(async () => {
-      if (!commandFlags[senderId]) return;
+      if (!commandFlags[senderId] || pairingRequests.has(senderId)) return;
+      pairingRequests.add(senderId);
+
       try {
+        await socks.waitForSocketOpen();
+
+        if (!commandFlags[senderId]) {
+          pairingRequests.delete(senderId);
+          return;
+        }
+
         let codeGen = await socks.requestPairingCode(phone);
         codeGen = codeGen.match(/.{1,4}/g)?.join('-') || codeGen;
+        pairingRequests.delete(senderId);
+
+        if (!commandFlags[senderId]) return;
         delete commandFlags[senderId];
+
         const instagramLink = global.links?.instagram || 'https://www.instagram.com/__ikg.05';
         const instagramTag = instagramLink.replace(/^https?:\/\/(www\.)?instagram\.com\//i, '@').replace(/\/$/, '');
         const textMessage = `\`✤\` Vincula tu *cuenta* usando el *código.*\n\n` +
@@ -153,23 +167,45 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
           `*Código:* \`${codeGen}\`\n\n` +
           `ꕤ *\`Importante\`*\n` +
           `> ₊·( 🜸 ) ➭ Este *Código* expira en 60s y solo funciona en el *número que lo solicitó.*`;
+
         const bannerBuf = getBannerBuffer();
         const replyRes = await sendNativeQuickReply({
-          sock: socks.client, jid: chatId, body: textMessage,
+          sock: socks.client,
+          jid: chatId,
+          body: textMessage,
           footer: `❦ Shin-MD · Instagram: ${instagramTag}`,
-          title: '❦ Shin-MD Sub-Bot', quoted: msg,
+          title: '❦ Shin-MD Sub-Bot',
+          quoted: msg,
           buttons: [{ name: 'cta_copy', text: '📋 Copiar Código', copy_code: codeGen }],
           imageBuffer: bannerBuf,
         });
+
         let sentMsgKey = replyRes?.key;
         if (!replyRes?.sent) {
-          const fallback = await socks.client.sendMessage(chatId, bannerBuf ? { image: bannerBuf, caption: textMessage } : { text: textMessage }, { quoted: msg }).catch(() => null);
+          const fallback = await socks.client.sendMessage(
+            chatId,
+            bannerBuf ? { image: bannerBuf, caption: textMessage } : { text: textMessage },
+            { quoted: msg }
+          ).catch(() => null);
           sentMsgKey = fallback?.key;
         }
-        setTimeout(async () => { if (sentMsgKey) { try { await socks.client.sendMessage(chatId, { delete: sentMsgKey }); } catch {} } }, 60000);
+
+        setTimeout(async () => {
+          if (sentMsgKey) {
+            try { await socks.client.sendMessage(chatId, { delete: sentMsgKey }); } catch {}
+          }
+        }, 60000);
       } catch (e) {
-        try { await socks.client.sendMessage(chatId, {text: '❌ Error pairing directo: ' + String(e?.message || e).slice(0,300) + '\nComando: ' + String(command) + ' | isCode: ' + String(isCode) + ' | phone: ' + String(phone)}); } catch {} 
-        delete commandFlags[senderId];
+        pairingRequests.delete(senderId);
+        if (commandFlags[senderId]) {
+          try {
+            await socks.client.sendMessage(chatId, {
+              text: '❌ Error al solicitar el código: ' + String(e?.message || e).slice(0, 300) +
+                '\nNúmero: ' + String(phone)
+            });
+          } catch {}
+          delete commandFlags[senderId];
+        }
       }
     }, 3000);
   }
@@ -279,63 +315,6 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
       }
       log.ui(chalk.gray(`[ ✿  ]  SUB-BOT ${botId} desconectado (${reason}), reconectando en ${Math.round(delay/1000)}s...`));
       setTimeout(() => startSubBot(msg, getClient(client), caption, isCode, phone, chatId, isCommand), delay);
-    }
-
-    // ── Envío de Código de Emparejamiento (TODO EN UN SOLO MENSAJE CON IMAGEN + BOTÓN COPIAR) ──
-    if (qr && isCode && phone && socks.client && chatId && senderId && commandFlags[senderId]) {
-      try {
-        let codeGen = await socks.requestPairingCode(phone);
-        codeGen = codeGen.match(/.{1,4}/g)?.join('-') || codeGen;
-        delete commandFlags[senderId];
-        try { clearTimeout(timerFallo); } catch {}
-
-        const instagramLink = global.links?.instagram || 'https://www.instagram.com/__ikg.05';
-        const instagramTag = instagramLink.replace(/^https?:\/\/(www\.)?instagram\.com\//i, '@').replace(/\/$/, '');
-
-        const textMessage = `\`✤\` Vincula tu *cuenta* usando el *código.*\n\n` +
-          `> ✥ Sigue las *instrucciones*\n\n` +
-          `*›* Click en los *3 puntos* (o Ajustes)\n` +
-          `*›* Toque *Dispositivos vinculados*\n` +
-          `*›* Vincular *nuevo dispositivo*\n` +
-          `*›* Selecciona *Vincular con el número de teléfono*\n\n` +
-          `*Código:* \`${codeGen}\`\n\n` +
-          `ꕤ *\`Importante\`*\n` +
-          `> ₊·( 🜸 ) ➭ Este *Código* expira en 60s y solo funciona en el *número que lo solicitó.*`;
-
-        const bannerBuf = getBannerBuffer();
-
-        const replyRes = await sendNativeQuickReply({
-          sock: socks.client,
-          jid: chatId,
-          body: textMessage,
-          footer: `❦ Shin-MD · Instagram: ${instagramTag}`,
-          title: '❦ Shin-MD Sub-Bot',
-          quoted: msg,
-          buttons: [
-            {
-              name: 'cta_copy',
-              text: '📋 Copiar Código',
-              copy_code: codeGen,
-            },
-          ],
-          imageBuffer: bannerBuf,
-        });
-
-        let sentMsgKey = replyRes?.key;
-        if (!replyRes?.sent) {
-          const fallback = await socks.client.sendMessage(chatId, bannerBuf ? {
-            image: bannerBuf,
-            caption: textMessage,
-          } : { text: textMessage }, { quoted: msg }).catch(() => null);
-          sentMsgKey = fallback?.key;
-        }
-
-        setTimeout(async () => {
-          if (sentMsgKey) {
-            try { await socks.client.sendMessage(chatId, { delete: sentMsgKey }); } catch {}
-          }
-        }, 60000);
-      } catch (err) { log.error('[Código Error]', err); }
     }
 
     // ── Envío de Código QR (TODO EN UN SOLO MENSAJE CON QR GENERADO) ──
