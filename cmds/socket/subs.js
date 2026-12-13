@@ -366,7 +366,6 @@ export default {
       return sock.sendMessage(msg.chat, {text: '✐ No se han encontrado espacios disponibles para registrar un `Sub-Bot`.'});
     }
     commandFlags[msg.sender] = true;
-    try { await sock.sendMessage(msg.chat, {text: '⏳ Generando tu código... espera 10-20s, no pongas otro .code hasta que te llegue.'}); } catch {}
     const isCode = /^(code|serbot|jadibot)$/.test(command);
     const fullArgs = args.join(' ');
     const separatorIndex = fullArgs.search(/[|•/]/);
