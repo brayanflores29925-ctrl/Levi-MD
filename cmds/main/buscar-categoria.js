@@ -4,6 +4,28 @@ import { fileURLToPath } from "node:url";
 import { sendFicha, copiar } from "#lib/ui-kit";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CMDS_DIR = path.resolve(__dirname, "../../cmds");
+
+const SINONIMOS = {
+  admi: ["admin", "group", "grupo", "grupos"],
+  admin: ["admin", "group", "grupo", "grupos"],
+  administradores: ["admin", "group"],
+  grupo: ["group", "grupo", "grupos"],
+  grupos: ["group", "grupo", "grupos"],
+  descarga: ["downloads", "download"],
+  descargas: ["downloads", "download"],
+  descarga: ["downloads", "download"],
+  musica: ["downloads", "music"],
+  juego: ["games", "juegos"],
+  juegos: ["games", "juegos"],
+  economia: ["economy", "economia"],
+  perfil: ["profile", "perfil"],
+  utilidades: ["utils", "utilidades", "utilities"],
+  principal: ["main", "principal"],
+  creador: ["owner", "creator", "creador"],
+  divertido: ["fun", "diversión", "diversion"],
+  diversion: ["fun", "diversión"],
+};
+
 function todosLosNombres(txt) {
   let out = [];
   let mName = txt.match(/\bname:\s*["']([^"']+)["']/);
@@ -16,7 +38,24 @@ function todosLosNombres(txt) {
   if (mCmd2) out.push(mCmd2[1]);
   return [...new Set(out)];
 }
-function buscarPorCategoria(catBuscada) {
+
+function coincide(txt, cat, full, q) {
+  q = q.toLowerCase();
+  let carpeta = full.toLowerCase();
+  let texto = txt.toLowerCase();
+  if (cat.includes(q) || q.includes(cat) && cat.length >= 3) return true;
+  if (carpeta.includes("/" + q)) return true;
+  if (texto.includes("category") && texto.includes(q)) return true;
+  let syn = SINONIMOS[q] || [];
+  for (let s of syn) {
+    if (cat.includes(s) || carpeta.includes("/" + s)) return true;
+  }
+  // Si q es prefijo de la categoría, ej: admi -> admin
+  if (cat.startsWith(q) || q.startsWith(cat.slice(0, 3))) return true;
+  return false;
+}
+
+function buscar(q) {
   let encontrados = [];
   let stack = [CMDS_DIR];
   while (stack.length) {
@@ -30,9 +69,7 @@ function buscarPorCategoria(catBuscada) {
       try {
         let txt = fs.readFileSync(full, "utf-8");
         let cat = (txt.match(/category:\s*["']([^"']+)["']/)?.[1] || "").toLowerCase();
-        let enCarpeta = full.toLowerCase().includes("/" + catBuscada + "/");
-        let enCategoria = cat.includes(catBuscada) || (catBuscada === "downloads" && cat.includes("download"));
-        if (!enCarpeta && !enCategoria) continue;
+        if (!coincide(txt, cat, full, q)) continue;
         let names = todosLosNombres(txt);
         if (!names.length) names = [path.basename(full, ".js")];
         for (let n of names) encontrados.push("." + n);
@@ -41,18 +78,18 @@ function buscarPorCategoria(catBuscada) {
   }
   return [...new Set(encontrados)].sort();
 }
+
 export default {
-  command: ["buscarcat", "buscarcategoria"],
+  command: ["buscarcat", "buscarcategoria", "buscar", "buscat"],
   category: "main",
-  description: "Buscar comandos por categoría y mostrar todos con botones Copiar.",
+  description: "Buscar comandos por palabra, categoría o sinónimo y mostrar todos con Copiar.",
   async run({ msg, sock, args, usedPrefix }) {
-    let cat = (args || []).join(" ").toLowerCase().trim();
-    if (!cat) return msg.reply(`Escribe la categoría. Ejemplo: ${usedPrefix}buscarcat downloads`);
-    if (cat === "descarga" || cat === "descargas") cat = "downloads";
-    let res = buscarPorCategoria(cat);
-    if (!res.length) return msg.reply("No encontré comandos para " + cat);
+    let q = (args || []).join(" ").toLowerCase().trim();
+    if (!q) return msg.reply(`Escribe qué buscar. Ej: ${usedPrefix}buscarcat downloads | ${usedPrefix}buscarcat anime | ${usedPrefix}buscarcat admin | ${usedPrefix}buscarcat admi`);
+    let res = buscar(q);
+    if (!res.length) return msg.reply("No encontré comandos para " + q + ". Probá con: downloads, anime, admin, grupos, stickers, juegos, economia, gacha, perfil, nsfw");
     return sendFicha(sock, msg.chat, {
-      titulo: `Comandos de ${cat} (${res.length})`,
+      titulo: `Comandos de ${q} (${res.length})`,
       filas: res.map((c, i) => [`${i + 1}`, c]),
       nota: "Toca Copiar para copiar el comando. Toca Ver todo para ver todos.",
       botones: res.map(c => copiar("📋 Copiar " + c, c)),

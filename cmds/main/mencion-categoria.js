@@ -4,6 +4,16 @@ import { fileURLToPath } from "node:url";
 import { sendFicha, copiar } from "#lib/ui-kit";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CMDS_DIR = path.resolve(__dirname, "../../cmds");
+const SINONIMOS = {
+  admi: ["admin", "group", "grupo", "grupos"],
+  admin: ["admin", "group", "grupo", "grupos"],
+  grupo: ["group", "grupo", "grupos"],
+  grupos: ["group", "grupo", "grupos"],
+  descarga: ["downloads", "download"],
+  descargas: ["downloads", "download"],
+  juego: ["games", "juegos"],
+  juegos: ["games", "juegos"],
+};
 function todosLosNombres(txt) {
   let out = [];
   let mName = txt.match(/\bname:\s*["']([^"']+)["']/);
@@ -14,7 +24,7 @@ function todosLosNombres(txt) {
   if (mCmd) out.push(...[...mCmd[1].matchAll(/["']([^"']+)["']/g)].map(x => x[1]));
   return [...new Set(out)];
 }
-function buscarPorCategoria(catBuscada) {
+function buscar(q) {
   let encontrados = [];
   let stack = [CMDS_DIR];
   while (stack.length) {
@@ -28,9 +38,8 @@ function buscarPorCategoria(catBuscada) {
       try {
         let txt = fs.readFileSync(full, "utf-8");
         let cat = (txt.match(/category:\s*["']([^"']+)["']/)?.[1] || "").toLowerCase();
-        let enCarpeta = full.toLowerCase().includes("/" + catBuscada + "/");
-        let enCategoria = cat.includes(catBuscada) || (catBuscada === "downloads" && cat.includes("download"));
-        if (!enCarpeta && !enCategoria) continue;
+        let ok = cat.includes(q) || full.toLowerCase().includes("/" + q) || (SINONIMOS[q] || []).some(s => cat.includes(s) || full.toLowerCase().includes("/" + s)) || cat.startsWith(q);
+        if (!ok) continue;
         let names = todosLosNombres(txt);
         if (!names.length) names = [path.basename(full, ".js")];
         for (let n of names) encontrados.push("." + n);
@@ -47,14 +56,13 @@ export default {
     let menciono = msg.mentionedJid && msg.mentionedJid.includes(sock.user.jid);
     if (!menciono) return;
     if (!texto.includes("comando")) return;
-    let categorias = ["downloads", "descargas", "descarga", "anime", "stickers", "juegos", "games", "economia", "economy", "grupos", "group", "perfil", "profile", "utilidades", "gacha", "main", "principal", "navidad", "nsfw", "fun"];
-    let catBuscada = categorias.find(c => texto.includes(c));
-    if (!catBuscada) return;
-    if (catBuscada === "descarga" || catBuscada === "descargas") catBuscada = "downloads";
-    let res = buscarPorCategoria(catBuscada);
-    if (!res.length) return msg.reply("No encontré comandos para " + catBuscada);
+    let palabras = texto.replace(/[^a-z0-9 ]/g, " ").split(" ").filter(w => w.length >= 3 && w !== "comando" && w !== "comandos" && w !== "bot" && w !== "cual" && w !== "dime" && w !== "dame");
+    let q = palabras[palabras.length - 1] || "";
+    if (!q) return msg.reply("¿De qué categoría? Ej: descarga, anime, admin, stickers");
+    let res = buscar(q);
+    if (!res.length) return msg.reply("No encontré comandos para " + q);
     return sendFicha(sock, msg.chat, {
-      titulo: `Comandos de ${catBuscada} (${res.length})`,
+      titulo: `Comandos de ${q} (${res.length})`,
       filas: res.map((c, i) => [`${i + 1}`, c]),
       nota: "Toca Copiar para copiar el comando. Toca Ver todo para ver todos.",
       botones: res.map(c => copiar("📋 Copiar " + c, c)),
