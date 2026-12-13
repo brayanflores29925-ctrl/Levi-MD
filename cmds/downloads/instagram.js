@@ -3,6 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 import fetch from 'node-fetch'
+import { execFile } from 'child_process'
+import { promisify } from 'util'
+const execFileAsync = promisify(execFile);
 import { state } from '#lib/theme';
 
 export default {
@@ -84,5 +87,11 @@ async function getInstagramMedia(url) {
     } catch { continue }
     await new Promise(r => setTimeout(r, 500))
   }
+  // Fallback final: yt-dlp directo
+  try {
+    const { stdout } = await execFileAsync('yt-dlp', ['-g', '--no-playlist', url], { timeout: 30000 });
+    const u = stdout.trim().split('\n')[0];
+    if (u && u.startsWith('http')) return { type: 'video', format: 'mp4', url: u };
+  } catch {}
   return null
 }
