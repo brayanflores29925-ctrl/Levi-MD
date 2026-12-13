@@ -4,6 +4,18 @@ import { fileURLToPath } from "node:url";
 import { sendFicha, copiar } from "#lib/ui-kit";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CMDS_DIR = path.resolve(__dirname, "../../cmds");
+function todosLosNombres(txt) {
+  let out = [];
+  let mName = txt.match(/\bname:\s*["']([^"']+)["']/);
+  if (mName) out.push(mName[1]);
+  let mAlias = txt.match(/\baliases:\s*\[([^\]]+)\]/);
+  if (mAlias) out.push(...[...mAlias[1].matchAll(/["']([^"']+)["']/g)].map(x => x[1]));
+  let mCmd = txt.match(/\bcommands?:\s*\[([^\]]+)\]/);
+  if (mCmd) out.push(...[...mCmd[1].matchAll(/["']([^"']+)["']/g)].map(x => x[1]));
+  let mCmd2 = txt.match(/\bcommands?:\s*["']([^"']+)["']/);
+  if (mCmd2) out.push(mCmd2[1]);
+  return [...new Set(out)];
+}
 function buscarPorCategoria(catBuscada) {
   let encontrados = [];
   let stack = [CMDS_DIR];
@@ -21,18 +33,9 @@ function buscarPorCategoria(catBuscada) {
         let enCarpeta = full.toLowerCase().includes("/" + catBuscada + "/");
         let enCategoria = cat.includes(catBuscada) || (catBuscada === "downloads" && cat.includes("download"));
         if (!enCarpeta && !enCategoria) continue;
-        let mName = txt.match(/\bname:\s*["']([^"']+)["']/);
-        if (mName) { encontrados.push("." + mName[1]); continue; }
-        let m = txt.match(/commands?:\s*\[([^\]]+)\]/);
-        if (m) {
-          let names = [...m[1].matchAll(/["']([^"']+)["']/g)].map(x => x[1]);
-          if (names[0]) { encontrados.push("." + names[0]); continue; }
-        }
-        let m2 = txt.match(/commands?:\s*["']([^"']+)["']/);
-        if (m2) { encontrados.push("." + m2[1]); continue; }
-        // ULTIMO RECURSO: nombre del archivo, para no saltar ninguno
-        let base = path.basename(full, ".js");
-        encontrados.push("." + base);
+        let names = todosLosNombres(txt);
+        if (!names.length) names = [path.basename(full, ".js")];
+        for (let n of names) encontrados.push("." + n);
       } catch {}
     }
   }
