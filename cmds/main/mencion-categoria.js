@@ -14,20 +14,23 @@ function buscarPorCategoria(catBuscada) {
       let full = path.join(dir, e.name);
       if (e.isDirectory()) { stack.push(full); continue; }
       if (!e.name.endsWith(".js")) continue;
+      if (full.includes("buscar-categoria") || full.includes("mencion-categoria")) continue;
       try {
         let txt = fs.readFileSync(full, "utf-8");
         let cat = (txt.match(/category:\s*["']([^"']+)["']/)?.[1] || "").toLowerCase();
-        let enCarpeta = full.toLowerCase().includes("/" + catBuscada + "/") || (catBuscada === "downloads" && full.toLowerCase().includes("/downloads/"));
-        let enCategoria = cat.includes(catBuscada) || (catBuscada === "downloads" && (cat.includes("download") || cat.includes("music") || cat.includes("yt")));
+        let enCarpeta = full.toLowerCase().includes("/" + catBuscada + "/");
+        let enCategoria = cat.includes(catBuscada) || (catBuscada === "downloads" && cat.includes("download"));
         if (!enCarpeta && !enCategoria) continue;
+        let mName = txt.match(/\bname:\s*["']([^"']+)["']/);
+        if (mName) { encontrados.push("." + mName[1]); continue; }
         let m = txt.match(/command:\s*\[([^\]]+)\]/);
         if (m) {
           let names = [...m[1].matchAll(/["']([^"']+)["']/g)].map(x => x[1]);
           if (names[0]) encontrados.push("." + names[0]);
-        } else {
-          let m2 = txt.match(/command:\s*["']([^"']+)["']/);
-          if (m2) encontrados.push("." + m2[1]);
+          continue;
         }
+        let m2 = txt.match(/command:\s*["']([^"']+)["']/);
+        if (m2) encontrados.push("." + m2[1]);
       } catch {}
     }
   }
