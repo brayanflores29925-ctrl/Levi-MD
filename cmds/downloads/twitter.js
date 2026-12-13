@@ -20,7 +20,7 @@ export default {
     }
     try {
       const data = await getTwitterMedia(args[0])
-      if (!data) return msg.reply('《✧》 No se pudo obtener el contenido.')
+      if (!data) return msg.reply('《✧》 No se pudo obtener el contenido.\nPuede ser Tweet privado, sin video, o que X bloqueó la descarga.')
       const caption = `ㅤ۟∩　ׅ　★ ໌　ׅ　🅣witter 🅓ownload　ׄᰙ\n\n${data.title ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Título* › ${data.title}\n` : ''}${data.author ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Autor* › ${data.author}\n` : ''}${data.date ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Fecha* › ${data.date}\n` : ''}${data.duration ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Duración* › ${data.duration}\n` : ''}${data.resolution ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Resolución* › ${data.resolution}\n` : ''}${data.views ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Vistas* › ${data.views}\n` : ''}${data.likes ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Likes* › ${data.likes}\n` : ''}${data.comments ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Comentarios* › ${data.comments}\n` : ''}${data.retweets ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Retweets* › ${data.retweets}\n` : ''}𖣣ֶㅤ֯⌗ ❀  ⬭ *Enlace* › ${args[0]}`
       if (data.type === 'video') {
         await sock.sendMessage(msg.chat, { video: { url: data.url }, caption, mimetype: 'video/mp4', fileName: 'twitter.mp4' }, { quoted: msg })
@@ -36,13 +36,16 @@ export default {
 }
 
 async function getTwitterMedia(url) {
+  const baseDelirius = global.APIs?.delirius?.url;
+  const baseGinko = global.APIs?.Ginko?.url;
+  const baseZenz = global.APIs?.zenzxz?.url;
   const apis = [
-    { endpoint: `${global.APIs.delirius.url}/download/twitterdl?url=${encodeURIComponent(url)}`, extractor: (res) => {
+    { endpoint: baseDelirius ? `${baseDelirius}/download/twitterdl?url=${encodeURIComponent(url)}` : null, extractor: (res) => {
         if (!res.found || !res.media?.length) return null
         return { type: res.type || 'video', title: res.info?.text || null, author: res.info?.user_name || res.info?.user_screen_name || null, date: res.info?.date || null, url: res.media[0]?.url || null, likes: res.info?.likes || null, comments: res.info?.replies || null, retweets: res.info?.retweets || null }
       }
     },
-    { endpoint: `${global.APIs.Ginko.url}/dl/twitter?url=${encodeURIComponent(url)}&key=${global.APIs.Ginko.key}`, extractor: (res) => {
+    { endpoint: baseGinko ? `${baseGinko}/dl/twitter?url=${encodeURIComponent(url)}&key=${global.APIs?.Ginko?.key || ''}` : null, extractor: (res) => {
         if (!res.status || !res.data?.result?.length) return null
         const hd = res.data.result.find(x => x.quality === '1920p' || x.quality === '1280p')
         const sd = res.data.result.find(x => x.quality === '852p' || x.quality === '568p')
@@ -51,19 +54,34 @@ async function getTwitterMedia(url) {
         return { type: res.data.type || 'video', title: res.data.title || null, duration: res.data.duration || null, resolution: media.quality || null, url: media.url, thumbnail: res.data.thumbnail || null }
       }
     },
-    { endpoint: `${global.APIs.zenzxz.url}/download/twitter?url=${encodeURIComponent(url)}`, extractor: (res) => {
+    { endpoint: baseZenz ? `${baseZenz}/download/twitter?url=${encodeURIComponent(url)}` : null, extractor: (res) => {
         if (!res.status || !res.result?.length) return null
-        const hd = res.result.find(x => x.quality.includes('1080') || x.quality.includes('HD'))
-        const sd = res.result.find(x => x.quality.includes('720'))
+        const hd = res.result.find(x => (x.quality || '').includes('1080') || (x.quality || '').includes('HD'))
+        const sd = res.result.find(x => (x.quality || '').includes('720'))
         const media = hd || sd || res.result[0]
         if (!media?.url) return null
         return { type: 'video', resolution: media.quality || null, url: media.url }
       }
     }
+    },
+    { endpoint: `https://api.vreden.my.id/api/twitterdl?url=${encodeURIComponent(url)}`, extractor: (res) => {
+        const list = res?.result || res?.data || [];
+        const arr = Array.isArray(list) ? list : (list?.url ? [list] : []);
+        const media = arr[0];
+        if (!media?.url) return null;
+        return { type: 'video', title: res?.result?.title || null, url: media.url };
+      }
+    },
+    { endpoint: `https://api.davidcyriltech.my.id/download/twitter?url=${encodeURIComponent(url)}`, extractor: (res) => {
+        const u = res?.result?.url || res?.data?.url || res?.url;
+        if (!u) return null;
+        return { type: 'video', title: res?.result?.title || null, url: u };
+      }
+    }
   ]
   // Solo se intentan las APIs que estén configuradas: si falta la URL, se
   // salta en vez de pedir «undefined/dl/…» y reventar con un TypeError.
-  .filter(({ endpoint }) => typeof endpoint === "string" && !endpoint.includes("undefined"))
+  .filter(({ endpoint }) => typeof endpoint === "string" && endpoint && !endpoint.includes("undefined"))
 
   for (const { endpoint, extractor } of apis) {
     try {
