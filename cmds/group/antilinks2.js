@@ -88,7 +88,7 @@ async function show({ msg, sock, page = 0 }) {
 
 export default {
   command: ['antilinks2', 'antilink2', 'antiurl'],
-  category: 'admin',
+  category: 'group',
   description: 'Configura la protección de enlaces con botones.',
   isAdmin: true,
   run: async ({ msg, sock, args }) => {
