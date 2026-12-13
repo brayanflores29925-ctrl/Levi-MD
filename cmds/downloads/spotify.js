@@ -34,13 +34,6 @@ export default {
     if (!q) return "Escribe el nombre de una canción.";
 
     try {
-      // 1. PRIMER MENSAJE - BUSCANDO
-      await sock.sendMessage(
-        ctx.chatId,
-        { text: `🔍 *Buscando "${q}"...*\n⏳ Espera un momento...` },
-        { quoted: ctx.full }
-      );
-
       await conTimeout(prepararYtdlp(), 15000, "yt-dlp tardó mucho, intenta de nuevo.");
 
       const videoId = getVideoId(q);
