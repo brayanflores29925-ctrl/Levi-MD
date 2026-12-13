@@ -21,18 +21,18 @@ function buscarPorCategoria(catBuscada) {
         let enCarpeta = full.toLowerCase().includes("/" + catBuscada + "/");
         let enCategoria = cat.includes(catBuscada) || (catBuscada === "downloads" && cat.includes("download"));
         if (!enCarpeta && !enCategoria) continue;
-        // Forma nueva: name: "play"
         let mName = txt.match(/\bname:\s*["']([^"']+)["']/);
         if (mName) { encontrados.push("." + mName[1]); continue; }
-        // Forma vieja: command: ["apk", ...]
-        let m = txt.match(/command:\s*\[([^\]]+)\]/);
+        let m = txt.match(/commands?:\s*\[([^\]]+)\]/);
         if (m) {
           let names = [...m[1].matchAll(/["']([^"']+)["']/g)].map(x => x[1]);
-          if (names[0]) encontrados.push("." + names[0]);
-          continue;
+          if (names[0]) { encontrados.push("." + names[0]); continue; }
         }
-        let m2 = txt.match(/command:\s*["']([^"']+)["']/);
-        if (m2) encontrados.push("." + m2[1]);
+        let m2 = txt.match(/commands?:\s*["']([^"']+)["']/);
+        if (m2) { encontrados.push("." + m2[1]); continue; }
+        // ULTIMO RECURSO: nombre del archivo, para no saltar ninguno
+        let base = path.basename(full, ".js");
+        encontrados.push("." + base);
       } catch {}
     }
   }
