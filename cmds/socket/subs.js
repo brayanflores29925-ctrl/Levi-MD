@@ -276,7 +276,7 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
         await socks.client.sendMessage(chatId, { text: `✎ Has conectado un nuevo Socket de tipo *Sub*.` }, { quoted: msg });
         fs.writeFileSync(sentFlagFile, '1');
         socks.isCommand = false;
-        if (commandFlags[socks.senderId]) delete commandFlags[socks.senderId];
+        if (!socks.isCode && commandFlags[socks.senderId]) delete commandFlags[socks.senderId];
       }
     }
     if (connection === 'close') {
