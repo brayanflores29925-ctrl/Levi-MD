@@ -1,9 +1,3 @@
-/**
- * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
- * Copyright (C) 2026 riokuroxi-svg
- * SPDX-License-Identifier: AGPL-3.0-only
- * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
- */
 import db from '../../src/services/ginko-db.js';
 import { state } from '#lib/theme';
 export default {
@@ -15,17 +9,31 @@ export default {
     db.setCreate('chats', msg.chat, 'warnLimit', 3);
     db.setCreate('chats', msg.chat, 'expulsar', 0);
     let chat = db.getChat(msg.chat);
-    const targetId = msg.mentionedJid?.[0] || msg.quoted?.sender || null;
-    const reason = msg.mentionedJid?.length > 0 ? args.slice(1).join(' ') || 'Sin razón.' : args.slice(0).join(' ') || 'Sin razón.';
+    // 1. Por mencion @
+    // 2. Respondiendo al mensaje de la persona
+    // 3. Por numero en texto
+    const quotedSender = msg.quoted?.sender || msg.quoted?.participant || msg.message?.extendedTextMessage?.contextInfo?.quotedMessage?.sender || msg.message?.extendedTextMessage?.contextInfo?.participant || null;
+    let targetId = msg.mentionedJid?.[0] || quotedSender || null;
+    if (!targetId && args[0] && /^\d{7,15}$/.test(args[0].replace(/[^0-9]/g,''))) {
+      targetId = args[0].replace(/[^0-9]/g,'') + '@s.whatsapp.net';
+    }
+    const reason = msg.mentionedJid?.length > 0 || quotedSender ? args.join(' ') || 'Sin razón.' : args.slice(1).join(' ') || args.join(' ') || 'Sin razón.';
     try {
       if (!targetId) {
-        return msg.reply('《✧》 Debes mencionar o responder al usuario que deseas advertir.');
+        return msg.reply('《✧》 Debes mencionar con @, o responder al mensaje de la persona.\n\nEj: .warn @gusx88 spam\nO respondé su mensaje y poné: .warn spam');
       }
       db.setCreate('chat_users', [msg.chat, targetId], 'warnings', []);
       let user = db.getChatUser(msg.chat, targetId);
       let warnings = user.warnings;
       if (typeof warnings === 'string') {
         try { warnings = JSON.parse(warnings); } catch { warnings = []; }
+      }
+      if (!Array.isArray(warnings)) {
+        if (typeof warnings === 'number' && warnings > 0) {
+          warnings = Array.from({ length: warnings }, () => ({ reason: 'Advertencia anterior', timestamp: 'Anterior', by: 'sistema' }));
+        } else {
+          warnings = [];
+        }
       }
       const now = new Date();
       const timestamp = now.toLocaleString('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
