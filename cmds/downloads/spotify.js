@@ -12,6 +12,11 @@ import {
   sanitizeFilename,
 } from "#lib/play-fuentes";
 
+const conTimeout = (promesa, ms, mensaje) => Promise.race([
+  promesa,
+  new Promise((_, rej) => setTimeout(() => rej(new Error(mensaje)), ms))
+]);
+
 export default {
   name: "spotify",
   aliases: ["sp", "spot", "spotifydl", "spotplay", "spdl"],
@@ -29,16 +34,17 @@ export default {
     if (!q) return "Escribe el nombre de una canción.";
 
     try {
+      // 1. PRIMER MENSAJE - BUSCANDO
       await sock.sendMessage(
         ctx.chatId,
-        { text: `⏳ *Procesando pista...*\n_${q}_` },
+        { text: `🔍 *Buscando "${q}"...*\n⏳ Espera un momento...` },
         { quoted: ctx.full }
       );
 
-      await prepararYtdlp();
+      await conTimeout(prepararYtdlp(), 15000, "yt-dlp tardó mucho, intenta de nuevo.");
 
       const videoId = getVideoId(q);
-      const info = await getVideoInfo(q, videoId);
+      const info = await conTimeout(getVideoInfo(q, videoId), 25000, "No respondió la búsqueda, intenta con otro nombre.");
 
       if (!info) {
         throw new Error("No se encontró la canción. Prueba con otro nombre.");
@@ -52,14 +58,41 @@ export default {
 
       const title = info.title || q;
       const channel = info.author?.name || info.author || "YouTube Music";
+      const duration = info.timestamp || info.duration || "0:00";
+      const cover = info.thumbnail || info.thumb || info.image || null;
+      const seconds = info.seconds || 0;
 
-      const procesado = await obtenerAudioProcesado({
+      // 2. SEGUNDO MENSAJE - RESULTADO CON FOTO + DATOS
+      const textoResultado = `🎵 *${title}*\n\n` +
+        `👤 Artista: ${channel}\n` +
+        `⏱️ Duración: ${duration}\n` +
+        `🎧 Plataforma: Spotify / YouTube Music\n` +
+        `🔗 Enlace: ${url}\n` +
+        `👑 Pedido por: @${ctx.sender?.split("@")[0] || "usuario"}\n\n` +
+        `❦ Levi-MD`;
+
+      if (cover) {
+        try {
+          await sock.sendMessage(ctx.chatId, {
+            image: { url: cover },
+            caption: textoResultado,
+            mentions: [ctx.sender]
+          }, { quoted: ctx.full });
+        } catch {
+          await sock.sendMessage(ctx.chatId, { text: textoResultado, mentions: [ctx.sender] }, { quoted: ctx.full });
+        }
+      } else {
+        await sock.sendMessage(ctx.chatId, { text: textoResultado, mentions: [ctx.sender] }, { quoted: ctx.full });
+      }
+
+      // 3. AUDIO
+      const procesado = await conTimeout(obtenerAudioProcesado({
         url,
         videoId: videoId || getVideoId(url) || info.videoId,
         title,
         channel,
-        duration: info.timestamp || info.duration || "0:00",
-      });
+        duration: duration,
+      }), 60000, "Tardó mucho descargando el audio, intenta de nuevo.");
 
       if (!procesado?.buffer?.length) {
         throw new Error("No se pudo procesar el audio.");
@@ -74,10 +107,11 @@ export default {
       };
 
       if (procesado.seconds > 0) payload.seconds = procesado.seconds;
+      else if (seconds > 0) payload.seconds = seconds;
 
       await sock.sendMessage(ctx.chatId, payload, { quoted: ctx.full });
     } catch (e) {
-      return "❌ Error .sp: " + String(e?.message || e).slice(0, 300);
+      await sock.sendMessage(ctx.chatId, { text: "❌ Error .sp: " + String(e?.message || e).slice(0, 300) }, { quoted: ctx.full });
     }
   },
 };
