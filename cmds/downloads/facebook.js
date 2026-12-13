@@ -214,11 +214,25 @@ async function getReel(text) {
   return stats
 }
 
+async function resolveShare(url) {
+  if (!/\/share\//.test(url) && !/fb\.watch/.test(url)) return url;
+  try {
+    const r = await fb(url);
+    const id = reelId(r.url) || r.body.match(/\/reel\/(\d+)/)?.[1] || r.body.match(/"video_id":"(\d+)"/)?.[1];
+    if (id) return reelPage(id);
+    const m = r.body.match(/property="og:url" content="([^"]+)"/i)?.[1];
+    if (m) return m;
+  } catch(e) { console.log('[FB share resolve fallo]', e.message); }
+  return url;
+}
+
 async function tryApi(url) {
   const apis = [
     `https://api.vreden.my.id/api/fbdl?url=${encodeURIComponent(url)}`,
     `https://api.davidcyriltech.my.id/download/facebook?url=${encodeURIComponent(url)}`,
-    `https://api.ryzendesu.vip/api/downloader/fbdl?url=${encodeURIComponent(url)}`
+    `https://api.ryzendesu.vip/api/downloader/fbdl?url=${encodeURIComponent(url)}`,
+    `https://api.agatz.xyz/api/fbdl?url=${encodeURIComponent(url)}`,
+    `https://api.itsrose.rest/downloader/fbdl?url=${encodeURIComponent(url)}`
   ];
   for (const api of apis) {
     try {
@@ -229,7 +243,7 @@ async function tryApi(url) {
       // buscar cualquier mp4 / fbcdn
       const allUrls = s.match(/https?:\/\/[^\s"\\]+/g) || [];
       const m = allUrls.filter(u => u.includes('.mp4') || u.includes('fbcdn') || u.includes('video'));
-      const cand = j?.result?.url?.[0]?.url || j?.result?.url || j?.data?.url || j?.result?.[0]?.url || j?.url || j?.data?.[0]?.url;
+      const cand = j?.result?.url?.[0]?.url || j?.result?.url || j?.data?.url || j?.result?.[0]?.url || j?.url || j?.data?.[0]?.url || j?.result?.hd_url || j?.result?.sd_url || j?.data?.hd_url || j?.result?.download || j?.data?.download;
       const videoUrl = typeof cand === 'string' ? cand : (m.length ? decodeURIComponent(m[0].replace(/\\/g,'')) : null);
       if (videoUrl && videoUrl.startsWith('http')) {
         return { type: 'video', title: j?.result?.title || j?.data?.title || 'Facebook Video', resolution: 'HD', format: 'mp4', url: videoUrl, thumbnail: null, duration: null };
@@ -240,12 +254,16 @@ async function tryApi(url) {
 }
 
 async function getFacebookMedia(url) {
+  const resolved = await resolveShare(url);
+  if (resolved !== url) console.log('[FB] share resuelto ->', resolved);
   try {
-    const target = await getReel(url);
+    const target = await getReel(resolved);
     if (target?.videoUrl) return { type: 'video', title: decodeHtml(target.description || 'Facebook Video'), resolution: 'HD', format: 'mp4', url: target.videoUrl, thumbnail: null, duration: null };
   } catch (e) { console.log('[FB scraper fallo]', e.message); }
-  // Fallback APIs
-  const apiRes = await tryApi(url);
-  if (apiRes) return apiRes;
+  // Fallback APIs: probar con resuelto y con original
+  for (const u of [...new Set([resolved, url])]) {
+    const apiRes = await tryApi(u);
+    if (apiRes) return apiRes;
+  }
   return null;
 }
