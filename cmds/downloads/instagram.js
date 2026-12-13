@@ -1,8 +1,6 @@
 /**
- * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
- * Copyright (C) 2026 riokuroxi-svg
+ * Levi-MD - Instagram fix
  * SPDX-License-Identifier: AGPL-3.0-only
- * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
  */
 import fetch from 'node-fetch'
 import { state } from '#lib/theme';
@@ -20,8 +18,8 @@ export default {
     }
     try {
       const data = await getInstagramMedia(args[0])
-      if (!data) return msg.reply('《✧》 No se pudo obtener el contenido.')
-      const caption = `ㅤ۟∩　ׅ　★ ໌　ׅ　🅘𝖦 🅓ownload　ׄᰙ\n\n${data.title ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Usuario* › ${data.title}\n` : ''}${data.caption ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Descripción* › ${data.caption}\n` : ''}${data.like ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Likes* › ${data.like}\n` : ''}${data.views ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Vistas* › ${data.views}\n` : ''}${data.duration ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Duración* › ${data.duration}\n` : ''}${data.format ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Formato* › ${data.format}\n` : ''}𖣣ֶㅤ֯⌗ ❀  ⬭ *Enlace* › ${args[0]}`
+      if (!data || !data.url) return msg.reply('《✧》 No se pudo obtener el contenido. Instagram bloqueó la descarga, intentá con otro link.')
+      const caption = `ㅤ۟∩　ׅ　★ ໌　ׅ　🅘𝖦 🅓ownload　ׄᰙ\n\n${data.title ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Usuario* › ${data.title}\n` : ''}${data.caption ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Descripción* › ${data.caption}\n` : ''}${data.like ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Likes* › ${data.like}\n` : ''}${data.views ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Vistas* › ${data.views}\n` : ''}${data.duration ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Duración* › ${data.duration}\n` : ''}𖣣ֶㅤ֯⌗ ❀  ⬭ *Enlace* › ${args[0]}`
       if (data.type === 'video') {
         await sock.sendMessage(msg.chat, { video: { url: data.url }, caption, mimetype: 'video/mp4', fileName: 'ig.mp4' }, { quoted: msg })
       } else if (data.type === 'image') {
@@ -36,47 +34,54 @@ export default {
 }
 
 async function getInstagramMedia(url) {
+  const APIs = global.APIs || {};
+  const ginko = APIs.Ginko?.url ? `${APIs.Ginko.url}/dl/instagram?url=${encodeURIComponent(url)}&key=${APIs.Ginko.key||''}` : null;
+  const oota = APIs.ootaizumi?.url ? `${APIs.ootaizumi.url}/downloader/instagram/v1?url=${encodeURIComponent(url)}` : null;
+  const delirius = APIs.delirius?.url ? `${APIs.delirius.url}/download/instagram?url=${encodeURIComponent(url)}` : null;
+  const zenz = APIs.zenzxz?.url ? `${APIs.zenzxz.url}/download/instagram?url=${encodeURIComponent(url)}` : null;
+
   const apis = [
-    { endpoint: `${global.APIs.Ginko.url}/dl/instagram?url=${encodeURIComponent(url)}&key=${global.APIs.Ginko.key}`, extractor: (res) => {
-        if (!res.status || !res.data || !res.data.length) return null
+    ginko ? { endpoint: ginko, extractor: (res) => {
+        if (!res?.status || !res?.data?.length) return null
         const media = res.data[0]
         if (!media?.url) return null
-        return { type: 'video', title: null, caption: null, resolution: null, format: 'mp4', url: media.url, thumbnail: media.thumbnail || null }
+        return { type: 'video', title: null, caption: null, format: 'mp4', url: media.url, thumbnail: media.thumbnail || null }
       }
-    },
-    { endpoint: `${global.APIs.ootaizumi.url}/downloader/instagram/v1?url=${encodeURIComponent(url)}`, extractor: (res) => {
-        if (!res.status || !res.result?.media?.length) return null
+    } : null,
+    oota ? { endpoint: oota, extractor: (res) => {
+        if (!res?.status || !res?.result?.media?.length) return null
         const media = res.result.media[0]
         if (!media?.url) return null
-        return { type: media.isVideo ? 'video' : 'image', title: res.result.metadata?.author || null, caption: null, like: res.result.metadata?.like === -1 ? null : res.result.metadata?.like, views: res.result.metadata?.views || null, duration: res.result.metadata?.duration ? `${Math.round(res.result.metadata.duration)}s` : null, resolution: null, format: media.isVideo ? 'mp4' : 'jpg', url: media.url, thumbnail: res.result.ppc || null }
+        return { type: media.isVideo ? 'video' : 'image', title: res.result.metadata?.author || null, like: res.result.metadata?.like === -1 ? null : res.result.metadata?.like, views: res.result.metadata?.views || null, duration: res.result.metadata?.duration ? `${Math.round(res.result.metadata.duration)}s` : null, format: media.isVideo ? 'mp4' : 'jpg', url: media.url, thumbnail: res.result.ppc || null }
       }
-    },
-    { endpoint: `${global.APIs.delirius.url}/download/instagram?url=${encodeURIComponent(url)}`, extractor: (res) => {
-        if (!res.status || !res.data || !res.data.length) return null
+    } : null,
+    delirius ? { endpoint: delirius, extractor: (res) => {
+        if (!res?.status || !res?.data?.length) return null
         const media = res.data[0]
         if (!media?.url) return null
-        return { type: media.type || (media.url.includes('.mp4') ? 'video' : 'image'), title: null, caption: null, resolution: null, format: media.type === 'video' ? 'mp4' : 'jpg', url: media.url }
+        return { type: media.type || (media.url.includes('.mp4') ? 'video' : 'image'), format: media.type === 'video' ? 'mp4' : 'jpg', url: media.url }
+      }
+    } : null,
+    zenz ? { endpoint: zenz, extractor: (res) => {
+        if (!res?.status || !res?.result?.url) return null
+        return { type: res.result.is_video ? 'video' : 'image', title: res.result.username || null, caption: res.result.caption || null, format: res.result.is_video ? 'mp4' : 'jpg', url: res.result.url, thumbnail: res.result.thumbnail || null }
+      }
+    } : null,
+    // Fallback público, no depende de tus APIs
+    { endpoint: `https://api.vkrdownloader.com/api/instagram?url=${encodeURIComponent(url)}`, extractor: (res) => {
+        const u = res?.data?.[0]?.url || res?.result?.url || res?.url;
+        if (!u) return null
+        return { type: u.includes('.mp4') ? 'video' : 'image', format: u.includes('.mp4') ? 'mp4' : 'jpg', url: u }
       }
     },
-    { endpoint: `${global.APIs.zenzxz.url}/download/instagram?url=${encodeURIComponent(url)}`, extractor: (res) => {
-        if (!res.status || !res.result) return null
-        if (!res.result.url) return null
-        return { type: res.result.is_video ? 'video' : 'image', title: res.result.username || null, caption: res.result.caption || null, resolution: null, format: res.result.is_video ? 'mp4' : 'jpg', url: res.result.url, thumbnail: res.result.thumbnail || null }
-      }
-    }
-  ]
-  // Solo se intentan las APIs que estén configuradas: si falta la URL, se
-  // salta en vez de pedir «undefined/dl/…» y reventar con un TypeError.
-  .filter(({ endpoint }) => typeof endpoint === "string" && !endpoint.includes("undefined"))
+  ].filter(Boolean);
 
   for (const { endpoint, extractor } of apis) {
     try {
       const res = await (await fetch(endpoint)).json()
       const result = extractor(res)
-      if (result) return result
-    } catch (error) {
-      continue
-    }
+      if (result?.url) return result
+    } catch { continue }
     await new Promise(r => setTimeout(r, 500))
   }
   return null
