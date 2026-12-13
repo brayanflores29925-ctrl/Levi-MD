@@ -40,6 +40,7 @@ export const CATEGORY_EMOJIS = {
   media: "🎬",
   ai: "🤖",
   group: "👥",
+  navidad: "🎄",
   religi: "☪️",
   islamic: "🕌",
   info: "ℹ️",

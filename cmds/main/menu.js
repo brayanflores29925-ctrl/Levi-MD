@@ -91,6 +91,7 @@ const CAT_LABELS = {
   fun: "DIVERSIÓN",
   gacha: "GACHA & RPG",
   group: "GRUPOS & ADMIN",
+  navidad: "🎄 NAVIDAD",
   profile: "PERFIL",
   socket: "SOCKETS & BOTS",
   nsfw: "NSFW +18",
