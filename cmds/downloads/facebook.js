@@ -39,6 +39,10 @@ const RE_URL = /(?:https?:\/\/)?(?:www\.|m\.|web\.|l\.)?facebook\.com\/[^\s<>"']
 const RE_ID = /\/reel\/(\d+)|[?&]v=(\d+)|\/videos\/(\d+)/
 const RE_SHORT = /\/share\/(?:v|r|p)\/|fb\.watch\//
 
+import fs from 'fs';
+const getFbCookies = () => {
+  try { return fs.readFileSync('data/fb_cookies.txt','utf8').trim(); } catch { return ''; }
+};
 const HDR = {
   accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
   'accept-language': 'es-ES,es;q=0.9,en;q=0.8',
@@ -59,7 +63,7 @@ const fb = async (url, { headers = {}, timeout = 45e3, binary = false } = {}) =>
   try {
     const res = await fetch(url, {
       redirect: 'follow',
-      headers: { ...HDR, ...headers },
+      headers: { ...HDR, ...(getFbCookies() ? { cookie: getFbCookies() } : {}), ...headers },
       signal: controller.signal
     })
 
