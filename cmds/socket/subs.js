@@ -133,6 +133,7 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
     getMessage: async (key) => msgStore.get(key.remoteJid + ':' + key.id),
   });
   patchGroupMetadata(socks);
+  console.log('[CODE DEBUG] isCode=' + String(isCode) + ' phone=' + String(phone) + ' chatId=' + String(chatId) + ' senderId=' + String(senderId));
   // FIX: Pedir pairing code directo, sin esperar QR
   if (isCode && phone && socks.client && chatId && senderId) {
     setTimeout(async () => {
@@ -167,7 +168,8 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
         }
         setTimeout(async () => { if (sentMsgKey) { try { await socks.client.sendMessage(chatId, { delete: sentMsgKey }); } catch {} } }, 60000);
       } catch (e) {
-        console.log('[Pairing directo error]', e?.message || e);
+        try { await socks.client.sendMessage(chatId, {text: '❌ Error pairing directo: ' + String(e?.message || e).slice(0,300) + '\nComando: ' + String(command) + ' | isCode: ' + String(isCode) + ' | phone: ' + String(phone)}); } catch {} 
+        delete commandFlags[senderId];
       }
     }, 3000);
   }
