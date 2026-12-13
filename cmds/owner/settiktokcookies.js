@@ -3,7 +3,7 @@ import path from 'path';
 
 export default {
   command: ['settiktokcookies'],
-  category: 'utils',
+  category: 'owner',
   description: 'Guarda cookies de TikTok.',
   run: async ({ msg, sock }) => {
     try {

@@ -7,7 +7,7 @@ const COOKIE_FILE = path.join(process.cwd(), 'cookies', 'tiktok_cookies.txt');
 
 export default {
   command: ['buscartiktok'],
-  category: 'search',
+  category: 'downloads',
   description: 'Busca 2 videos en TikTok y los manda en album.',
   run: async ({ msg, sock, args, usedPrefix }) => {
     if (!args[0]) return msg.reply(`Escribí: *${usedPrefix}buscartiktok <busqueda>*`);
