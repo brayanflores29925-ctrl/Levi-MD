@@ -130,7 +130,7 @@ export default {
 
     // .grupo cerrar 5:00 abrir 6:00 Honduras  (TODO EN UNO)
     if(['cerrar','close','programar','schedule'].includes(accion)){
-      const m = resto.match(/cerrar\s+(\d{1,2}:\d{2}\s*(?:am|pm)?)\s+abrir\s+(\d{1,2}:\d{2}\s*(?:am|pm)?)\s*([a-záéíóúñ ]+)?/i);
+      const m = resto.match(/^(?:cerrar\s+)?(\d{1,2}:\d{2}\s*(?:am|pm)?)\s+abrir\s+(\d{1,2}:\d{2}\s*(?:am|pm)?)\s*([a-záéíóúñ ]+)?/i);
       if(m){
         const pais = m[3]?.trim() || 'Honduras';
         const cerrarDate = horaPaisAFecha(m[1], pais);
