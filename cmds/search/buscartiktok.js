@@ -7,19 +7,18 @@ const COOKIE_FILE = path.join(process.cwd(), 'cookies', 'tiktok_cookies.txt');
 export default {
   command: ['buscartiktok'],
   category: 'search',
-  description: 'Busca videos en TikTok usando cookies.',
+  description: 'Busca videos en TikTok por DuckDuckGo Lite.',
   run: async ({ msg, sock, args, usedPrefix }) => {
     if (!args[0]) return msg.reply(`Escribí: *${usedPrefix}buscartiktok <busqueda>*`);
-    if (!fs.existsSync(COOKIE_FILE)) return msg.reply('❌ No hay cookies/tiktok_cookies.txt');
-    const size = fs.statSync(COOKIE_FILE).size;
-    if (size < 500) return msg.reply(`❌ Las cookies están mal, pesan ${size} bytes.`);
     const query = args.join(' ').trim();
     await msg.react('🔍');
     try {
-      const urlSearch = `https://www.tiktok.com/search?q=${encodeURIComponent(query)}`;
-      const { stdout } = await execFileAsync('curl', ['-s', '-L', '-A', 'Mozilla/5.0 (Linux; Android 10)', '-b', COOKIE_FILE, urlSearch], { maxBuffer: 10 * 1024 * 1024 });
-      const ids = [...new Set([...stdout.matchAll(/\/video\/(\d+)/g)].map(m => m[1]))].slice(0, 3);
-      if (!ids.length) return msg.reply(`❌ No encontré videos para *${query}*. Exportá las cookies de nuevo.`);
+      // 1. Buscar en DuckDuckGo Lite, que es el unico que no bloquea
+      const ddgUrl = `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent('site:tiktok.com ' + query)}`;
+      const { stdout } = await execFileAsync('curl', ['-s', '-L', '-A', 'Mozilla/5.0', ddgUrl], { maxBuffer: 10 * 1024 * 1024 });
+      const ids = [...new Set([...stdout.matchAll(/tiktok\.com\/@[^"' ]+\/video\/(\d+)/g)].map(m => m[1]))].slice(0, 3);
+      if (!ids.length) return msg.reply(`❌ No encontré videos para *${query}* en DuckDuckGo. Probá con otra búsqueda.`);
+      // 2. Descargar cada uno con yt-dlp y tus cookies
       for (const id of ids) {
         const url = `https://www.tiktok.com/@x/video/${id}`;
         const tmp = path.join(process.cwd(), 'bin', '.tmp', `tt_${id}.mp4`);
