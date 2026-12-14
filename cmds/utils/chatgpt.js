@@ -49,7 +49,11 @@ async function geminiPedir(key, model, contents, sysPrompt) {
   }
   arr.push(...contents);
 
-  const res = await fetch(URL_GEMINI(key, model), {
+  const modelos = [...new Set([model, 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite', 'gemini-1.5-flash-002', 'gemini-2.0-flash-lite'])];
+  let res = null;
+  let ultimoError = '';
+  for (const m of modelos) {
+    res = await fetch(URL_GEMINI(key, m), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -57,7 +61,12 @@ async function geminiPedir(key, model, contents, sysPrompt) {
       safetySettings,
       generationConfig: { maxOutputTokens: 900, temperature: 0.75 },
     }),
-  });
+    });
+    if (res.ok) break;
+    try { const e = await res.clone().json(); ultimoError = e?.error?.message || ''; } catch {}
+    if (!/not found|not supported|404/i.test(ultimoError + ' ' + res.status)) break;
+    if (m === modelos[modelos.length - 1]) break;
+  }
 
   if (!res.ok) {
     let msg = `HTTP ${res.status}`;
@@ -79,7 +88,7 @@ export default {
   description: 'Chatear con la IA con memoria conversacional y formato Meta AI.',
   run: async ({ msg, sock, args, usedPrefix, command, text }) => {
     const key = global.geminiKey || process.env.GEMINI_KEY;
-    const model = global.geminiModel || 'gemini-1.5-flash';
+    const model = global.geminiModel || 'gemini-2.5-flash';
     const chatId = msg.chat;
 
     const comando = (text || '').trim().toLowerCase();
