@@ -97,6 +97,27 @@ export default {
   run: async ({ msg, sock, args }) => {
     if (!msg.isGroup) return msg.reply('Este comando solo funciona en grupos.');
 
+    let metadata;
+    try {
+      metadata = await sock.groupMetadata(msg.chat);
+    } catch {
+      return msg.reply('❌ No pude verificar los administradores del grupo.');
+    }
+
+    const sender = String(msg.sender || '').split(':')[0].split('@')[0];
+    const isGroupAdmin = metadata?.participants?.some(participant => {
+      const ids = [participant.id, participant.jid, participant.phoneNumber]
+        .filter(Boolean)
+        .map(id => String(id).split(':')[0].split('@')[0]);
+
+      return ids.includes(sender) &&
+        ['admin', 'superadmin'].includes(participant.admin);
+    });
+
+    if (!isGroupAdmin) {
+      return msg.reply('⛔ Solo los administradores del grupo pueden utilizar .antilinks2.');
+    }
+
     const action = [String(args?.[0] || '').toLowerCase(), String(args?.[1] || '').toLowerCase()];
     const cfg = config(db.getChat(msg.chat));
 
