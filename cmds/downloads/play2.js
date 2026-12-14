@@ -63,6 +63,8 @@ export default {
   usage: ".play2 <canción>",
   cooldown: 15,
   async handler(sock, ctx) {
+    try { await sock.sendMessage(ctx.chatId, { react: { text: "📹", key: ctx.full.key } }); } catch {}
+    try { await sock.sendMessage(ctx.chatId, { react: { text: "📺", key: ctx.full.key } }); } catch {}
     if (!ctx.arg) return "Uso: .play2 <nombre>";
     const q = ctx.arg.trim().replace(/^(play2|sp|spotify|spot)\s+/i, "").trim();
     if (!q) return "Uso: .play2 <nombre>";
@@ -79,6 +81,9 @@ export default {
       }
       if (!info) throw new Error("No se encontró el video. Prueba con otro nombre.");
       const url = info.url || (info.videoId ? `https://youtube.com/watch?v=${info.videoId}` : "");
+      // Siempre foto, aunque la API no la de
+      if (!info.thumbnail && info.videoId) info.thumbnail = `https://i.ytimg.com/vi/${info.videoId}/hqdefault.jpg`;
+      if (!info.thumbnail && url.includes("v=")) info.thumbnail = `https://i.ytimg.com/vi/${url.split("v=")[1].split("&")[0]}/hqdefault.jpg`;
       if (!url) throw new Error("No se pudo obtener el enlace del video.");
       const titulo = info.title || q;
       const texto = `「✪」 ${titulo}\n\nⴵ Duración: ${fmtDur(info.duration)}\n✐ Canal: ${info.channel || info.uploader || "—"}\n👁 Vistas: ${fmtViews(info.views)}\n🜸 Link: ${url}\n\n📥 Descargando video...`;
