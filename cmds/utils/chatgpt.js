@@ -118,11 +118,23 @@ export default {
     }
 
     if (!key || key === 'tu_key_aqui') {
-      return msg.reply(
-        '《✧》 No hay *key de Gemini* configurada.\n'
-        + '> Consíguela gratis en aistudio.google.com/apikey\n'
-        + '> y configúrala como `GEMINI_KEY` en tu archivo `.env` o `settings.js`.'
-      );
+      // Sin key: API gratis, sin registro
+      try {
+        const r = await fetch('https://text.pollinations.ai/' + encodeURIComponent(texto || 'Hola'), { headers: { 'User-Agent': 'Mozilla/5.0' } });
+        const txt = (await r.text() || '').trim();
+        if (txt.length > 2) return msg.reply(txt);
+      } catch {}
+      try {
+        const r2 = await fetch('https://api.llm7.io/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer unused' },
+          body: JSON.stringify({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: texto || 'Hola' }] })
+        });
+        const j = await r2.json();
+        const txt2 = j?.choices?.[0]?.message?.content || '';
+        if (txt2) return msg.reply(txt2);
+      } catch {}
+      return msg.reply('Sin key y la API gratis esta ocupada, espera 45 segundos y proba de nuevo.');
     }
 
     try { await msg.react('💭'); } catch (_) {}
