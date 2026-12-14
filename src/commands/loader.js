@@ -55,13 +55,20 @@ function wrapGinkoCmd(gk) {
         await buildCommandContext(sock, ctx, engine, { commandName: mainName });
 
       try {
+        const rawText = String(ctx.text || "");
+        const prefix = ctx.usedPrefix || ".";
+        const commandText = rawText.startsWith(prefix)
+          ? rawText.slice(prefix.length).trim()
+          : rawText.trim();
+        const parsedArgs = commandText.split(/\s+/).filter(Boolean).slice(1);
+
         await gk.run({
           msg,
           sock,
           usedPrefix: ctx.usedPrefix || ".",
-          text: ctx.arg || "",
+          text: parsedArgs.join(" "),
           command: ctx.commandName || mainName,
-          args: ctx.args || [],
+          args: parsedArgs,
           groupMetadata,
           participants,
           isAdmins,
