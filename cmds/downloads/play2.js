@@ -39,10 +39,21 @@ async function buscarVideoYtdlp(query) {
   const { stdout } = await execFileAsync(bin, [
     "--no-warnings", ...cookiesArgs,
     "--skip-download","--no-playlist","--dump-single-json",
-    `ytsearch1:${query}`
-  ], { timeout: 45000, maxBuffer: 4*1024*1024, env: process.env });
+    `ytsearch5:${query}`
+  ], { timeout: 45000, maxBuffer: 8*1024*1024, env: process.env });
   const data = JSON.parse(stdout);
-  const video = data.entries?.[0] || data;
+  const lista = data.entries?.filter(v=>v.id) || [data];
+  // Elegir el que mas palabras tenga en comun con lo que buscaste
+  const palabras = query.toLowerCase().split(/\s+/).filter(w=>w.length>2);
+  let video = lista[0], mejor = -1;
+  for (const v of lista) {
+    const tit = (v.title||"").toLowerCase();
+    let puntos = 0;
+    for (const w of palabras) if (tit.includes(w)) puntos++;
+    // Castigar videos larguisimos (10 horas = no es lo que buscas)
+    if ((v.duration||0) > 3600) puntos -= 3;
+    if (puntos > mejor) { mejor = puntos; video = v; }
+  }
   const id = video.id || getVideoId(video.webpage_url || video.url || "");
   if (!id) return null;
   return {
@@ -88,7 +99,20 @@ export default {
       const titulo = info.title || q;
       const texto = `「✪」 ${titulo}\n\nⴵ Duración: ${fmtDur(info.duration)}\n✐ Canal: ${info.channel || info.uploader || "—"}\n👁 Vistas: ${fmtViews(info.views)}\n🜸 Link: ${url}\n\n📥 Descargando video...`;
       // RAPIDO: empieza a descargar ANTES de mandar la foto
-      const descargaPromise = descargarVideoApis(url);
+      const descargaPromise = (async()=>{
+        try { return await descargarVideoApis(url); }
+        catch(e1){
+          console.log('[play2] APIs fallaron, intento yt-dlp directo:', e1.message);
+          try {
+            const bin2 = await resolveYtdlpBinary() || "yt-dlp";
+            const cookiesPath2 = path.join(process.cwd(), "cookies.txt");
+            const cArgs = fs.existsSync(cookiesPath2) ? ["--cookies", cookiesPath2] : [];
+            const { stdout } = await execFileAsync(bin2, ["--no-warnings", ...cArgs, "-f", "18/best[height<=360][ext=mp4]/best[ext=mp4]/best", "-o", "-", url], { timeout: 120000, maxBuffer: 400*1024*1024, encoding: "buffer", env: process.env });
+            if (stdout?.length) return { buffer: Buffer.from(stdout), calidad: "360p yt-dlp" };
+          } catch(e2){ console.log('[play2] yt-dlp directo fallo:', e2.message); }
+          throw e1;
+        }
+      })();
       // 1. Tarjeta con foto + info
       try {
         if (info.thumbnail) {
@@ -108,6 +132,12 @@ export default {
         fileName: `${nombre}.mp4`,
       }, { quoted: ctx.full });
     } catch (e) {
+      // Ultimo intento: mandar el link para que lo vea, no dejarlo sin nada
+      try {
+        const urlFinal = info?.url || q;
+        await sock.sendMessage(ctx.chatId, { text: `⚠️ No se pudo descargar el video directo (YouTube bloqueó la descarga).\n\n🎬 *${info?.title || q}*\n🜸 Link: ${urlFinal}\n\nAbrilo en YouTube y descargalo desde ahi.` }, { quoted: ctx.full });
+        return null;
+      } catch {}
       return "❌ Error al descargar video: " + String(e?.message || e).slice(0,300);
     }
   },
