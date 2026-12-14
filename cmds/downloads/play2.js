@@ -12,46 +12,49 @@ import {
   sanitizeFilename,
   esMp4Valido,
 } from "#lib/play-fuentes";
-
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import fs from "node:fs";
 import path from "node:path";
 import { resolveYtdlpBinary } from "#lib/fastFetch";
-
 const execFileAsync = promisify(execFile);
 
+function fmtDur(s){
+  if(!s) return "—";
+  if(typeof s === "string" && s.includes(":")) return s;
+  s = Number(s); if(isNaN(s)) return "—";
+  const m = Math.floor(s/60), ss = String(s%60).padStart(2,"0");
+  const h = Math.floor(m/60);
+  return h ? `${h}:${String(m%60).padStart(2,"0")}:${ss}` : `${m}:${ss}`;
+}
+function fmtViews(v){
+  if(!v) return "—";
+  const n = Number(String(v).replace(/[^0-9]/g,""));
+  return isNaN(n) ? String(v) : n.toLocaleString("en-US");
+}
 async function buscarVideoYtdlp(query) {
   const bin = await resolveYtdlpBinary() || "yt-dlp";
   const cookiesPath = path.join(process.cwd(), "cookies.txt");
-  const cookiesArgs = fs.existsSync(cookiesPath)
-    ? ["--cookies", cookiesPath, "--js-runtimes", "node"]
-    : [];
+  const cookiesArgs = fs.existsSync(cookiesPath) ? ["--cookies", cookiesPath, "--js-runtimes", "node"] : [];
   const { stdout } = await execFileAsync(bin, [
     "--no-warnings", ...cookiesArgs,
-    "--skip-download",
-    "--no-playlist",
-    "--dump-single-json",
+    "--skip-download","--no-playlist","--dump-single-json",
     `ytsearch1:${query}`
-  ], {
-    timeout: 45000,
-    maxBuffer: 4 * 1024 * 1024,
-    env: process.env
-  });
-
+  ], { timeout: 45000, maxBuffer: 4*1024*1024, env: process.env });
   const data = JSON.parse(stdout);
   const video = data.entries?.[0] || data;
   const id = video.id || getVideoId(video.webpage_url || video.url || "");
-
   if (!id) return null;
-
   return {
     videoId: id,
-    url: `https://youtu.be/${id}`,
-    title: video.title || query
+    url: `https://youtube.com/watch?v=${id}`,
+    title: video.title || query,
+    duration: video.duration,
+    channel: video.channel || video.uploader || video.channel_id || "—",
+    views: video.view_count || video.views,
+    thumbnail: video.thumbnail || video.thumbnails?.at(-1)?.url || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
   };
 }
-
 export default {
   name: "play2",
   aliases: ["mp4", "playvideo", "ytvideo", "ytmp4", "video"],
@@ -59,59 +62,45 @@ export default {
   description: "Busca y descarga videos de YouTube en MP4 📹",
   usage: ".play2 <canción>",
   cooldown: 15,
-
   async handler(sock, ctx) {
     if (!ctx.arg) return "Uso: .play2 <nombre>";
-
     const q = ctx.arg.trim().replace(/^(play2|sp|spotify|spot)\s+/i, "").trim();
     if (!q) return "Uso: .play2 <nombre>";
-
     try {
-      await sock.sendMessage(
-        ctx.chatId,
-        { text: `⏳ *Buscando y descargando video...*\n_${q}_` },
-        { quoted: ctx.full }
-      );
-
       await prepararYtdlp();
-
       const videoId = getVideoId(q);
       let info = await getVideoInfo(q, videoId);
-
-      if (!info && !videoId) {
-        info = await buscarVideoYtdlp(q);
+      // Si getVideoInfo no trae datos completos, buscar con yt-dlp para foto/duracion/vistas
+      if (!info?.thumbnail || !info?.duration) {
+        const full = await buscarVideoYtdlp(q).catch(()=>null);
+        if (full) info = { ...full, ...info, title: info?.title || full.title, thumbnail: info?.thumbnail || full.thumbnail, duration: info?.duration || full.duration, channel: info?.channel || full.channel, views: info?.views || full.views };
       }
-
-      if (!info) {
-        throw new Error("No se encontró el video. Prueba con otro nombre.");
-      }
-
-      const url = info.url || (info.videoId ? `https://youtu.be/${info.videoId}` : "");
+      if (!info && !videoId) info = await buscarVideoYtdlp(q);
+      if (!info) throw new Error("No se encontró el video. Prueba con otro nombre.");
+      const url = info.url || (info.videoId ? `https://youtube.com/watch?v=${info.videoId}` : "");
       if (!url) throw new Error("No se pudo obtener el enlace del video.");
-
+      const titulo = info.title || q;
+      const texto = `「✪」 ${titulo}\n\nⴵ Duración: ${fmtDur(info.duration)}\n✐ Canal: ${info.channel || info.uploader || "—"}\n👁 Vistas: ${fmtViews(info.views)}\n🜸 Link: ${url}\n\n📥 Descargando video...`;
+      // 1. Tarjeta con foto + info
+      try {
+        if (info.thumbnail) {
+          await sock.sendMessage(ctx.chatId, { image: { url: info.thumbnail }, caption: texto }, { quoted: ctx.full });
+        } else throw new Error("sin thumb");
+      } catch { await sock.sendMessage(ctx.chatId, { text: texto }, { quoted: ctx.full }); }
+      // 2. Descargar y mandar video abajo, sin mensaje feo
       const resultado = await descargarVideoApis(url);
       const buffer = resultado?.buffer;
-
       if (!buffer?.length) throw new Error("La descarga no devolvió un video válido.");
-      if (buffer.length > 400 * 1024 * 1024) {
-        throw new Error("Video supera el límite de 400 MB.");
-      }
-
-      const titulo = sanitizeFilename(info.title || q).slice(0, 80) || "video";
-      const comoDocumento = !esMp4Valido(buffer) || buffer.length > 16 * 1024 * 1024;
-
-      await sock.sendMessage(
-        ctx.chatId,
-        {
-          [comoDocumento ? "document" : "video"]: buffer,
-          mimetype: "video/mp4",
-          fileName: `${titulo}.mp4`,
-          caption: `🎬 *${info.title || q}*\n${resultado.calidad ? `📺 Calidad: ${resultado.calidad}` : ""}`,
-        },
-        { quoted: ctx.full }
-      );
+      if (buffer.length > 400*1024*1024) throw new Error("Video supera el límite de 400 MB.");
+      const nombre = sanitizeFilename(titulo).slice(0,80) || "video";
+      const comoDocumento = !esMp4Valido(buffer) || buffer.length > 16*1024*1024;
+      await sock.sendMessage(ctx.chatId, {
+        [comoDocumento ? "document" : "video"]: buffer,
+        mimetype: "video/mp4",
+        fileName: `${nombre}.mp4`,
+      }, { quoted: ctx.full });
     } catch (e) {
-      return "❌ Error al descargar video: " + String(e?.message || e).slice(0, 300);
+      return "❌ Error al descargar video: " + String(e?.message || e).slice(0,300);
     }
   },
 };
