@@ -49,7 +49,7 @@ async function geminiPedir(key, model, contents, sysPrompt) {
   }
   arr.push(...contents);
 
-  const modelos = [...new Set([model, 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite', 'gemini-1.5-flash-002', 'gemini-2.0-flash-lite'])];
+  const modelos = [...new Set([model, 'gemini-3.5-flash-lite', 'gemini-3-flash', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3-pro'])];
   let res = null;
   let ultimoError = '';
   for (const m of modelos) {
@@ -64,7 +64,7 @@ async function geminiPedir(key, model, contents, sysPrompt) {
     });
     if (res.ok) break;
     try { const e = await res.clone().json(); ultimoError = e?.error?.message || ''; } catch {}
-    if (!/not found|not supported|404/i.test(ultimoError + ' ' + res.status)) break;
+    if (!/not found|not supported|no longer available|deprecated|not available|404/i.test(ultimoError + ' ' + res.status)) break;
     if (m === modelos[modelos.length - 1]) break;
   }
 
@@ -88,7 +88,7 @@ export default {
   description: 'Chatear con la IA con memoria conversacional y formato Meta AI.',
   run: async ({ msg, sock, args, usedPrefix, command, text }) => {
     const key = global.geminiKey || process.env.GEMINI_KEY;
-    const model = global.geminiModel || 'gemini-2.5-flash';
+    const model = global.geminiModel || 'gemini-3.5-flash-lite';
     const chatId = msg.chat;
 
     const comando = (text || '').trim().toLowerCase();
