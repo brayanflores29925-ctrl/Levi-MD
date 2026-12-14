@@ -12,6 +12,18 @@ import {
   sanitizeFilename,
 } from "#lib/play-fuentes";
 
+/** yt-dlp dice «Sign in to confirm you're not a bot» cuando la IP está marcada. */
+const esBloqueoYoutube = e => /sign in to confirm|not a bot|cookies/i.test(String(e?.message || e));
+
+const mensajeDeError = e => {
+  if (esBloqueoYoutube(e)) {
+    return "❌ YouTube está pidiendo verificación para esta IP.\n" +
+      "> Coloca un `cookies.txt` (formato Netscape, exportado de tu navegador) en la raíz " +
+      "del bot y vuelve a intentar. En una red doméstica normalmente no pasa.";
+  }
+  return "❌ Error .sp: " + String(e?.message || e).slice(0, 300);
+};
+
 const conTimeout = (promesa, ms, mensaje) => Promise.race([
   promesa,
   new Promise((_, rej) => setTimeout(() => rej(new Error(mensaje)), ms))
@@ -87,7 +99,7 @@ export default {
         title,
         channel,
         duration: duration,
-      }), 60000, "Tardó mucho descargando el audio, intenta de nuevo.");
+      }), 90000, "Tardó mucho descargando el audio, intenta de nuevo.");
 
       if (!procesado?.buffer?.length) {
         throw new Error("No se pudo procesar el audio.");
@@ -106,7 +118,7 @@ export default {
 
       await sock.sendMessage(ctx.chatId, payload, { quoted: ctx.full });
     } catch (e) {
-      await sock.sendMessage(ctx.chatId, { text: "❌ Error .sp: " + String(e?.message || e).slice(0, 300) }, { quoted: ctx.full });
+      await sock.sendMessage(ctx.chatId, { text: mensajeDeError(e) }, { quoted: ctx.full });
     }
   },
 };

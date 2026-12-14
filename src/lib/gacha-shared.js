@@ -106,7 +106,7 @@ const LADO_MAXIMO = 900;
 const VIDA_CACHE_URLS = 10 * 60 * 1000;
 const CASTIGO_PROVEEDOR = 5 * 60 * 1000;
 
-const AGENTE_API = "Shin-MD/3.9.5 (+https://github.com/riokuroxi-svg/Shin-MD)";
+const AGENTE_API = "Shin-MD/4.0.0 (+https://github.com/riokuroxi-svg/Shin-MD)";
 const AGENTE_IMAGEN =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 

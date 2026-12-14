@@ -1,3 +1,9 @@
+/**
+ * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
+ * Copyright (C) 2026 riokuroxi-svg
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
+ */
 const REGALOS = [
   "Un set de tazas personalizadas con fotos de recuerdos.",
   "Auriculares inalambricos con cancelacion de ruido.",

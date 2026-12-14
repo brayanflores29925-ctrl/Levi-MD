@@ -1,3 +1,9 @@
+/**
+ * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
+ * Copyright (C) 2026 riokuroxi-svg
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
+ */
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "node:url";
@@ -48,9 +54,12 @@ function buscar(q) {
   }
   return [...new Set(encontrados)].sort();
 }
-export default {
-  name: "mencion-categoria",
-  before: async (msg, sock) => {
+// Hook `before` REAL: el cargador solo registra el export nombrado `before`
+// (src/commands/loader.js: `typeof mod.before === "function"`). Antes esto
+// vivía dentro del `default export`, así que el cargador lo veía como un
+// comando sin run/handler y el hook NUNCA se ejecutaba: mencionar al bot y
+// pedir comandos de una categoría no hacía nada.
+export const before = async (msg, sock) => {
     if (!msg.text) return;
     let texto = msg.text.toLowerCase();
     let menciono = msg.mentionedJid && msg.mentionedJid.includes(sock.user.jid);
@@ -68,5 +77,4 @@ export default {
       botones: res.map(c => copiar("📋 Copiar " + c, c)),
       quoted: msg.full || msg,
     });
-  },
 };

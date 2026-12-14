@@ -4,7 +4,9 @@ import { botJid } from '#serialize';
 import { numerosDeCreadores } from '../../src/lib/creadores.js';
 
 export default {
-  command: ['sacar', 'kick', 'expulsar'], category: 'group', description: 'Saca a un usuario del grupo y de la comunidad.', groupOnly: true, isAdmin: true, botAdmin: true,
+  // `kick` vive en cmds/group/kick.js (más completo: num/listnum). Tenerlo
+  // también aquí hacía que uno de los dos nunca se ejecutara.
+  command: ['sacar', 'expulsar'], category: 'group', description: 'Saca a un usuario del grupo y de la comunidad.', groupOnly: true, isAdmin: true, botAdmin: true,
   async run({ msg, sock, args, usedPrefix }) {
     const chat = msg.chat;
 

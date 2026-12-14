@@ -1,6 +1,6 @@
-# Levi-MD · Edición Lite y registro de cambios (`v3.9.5`)
+# Levi-MD · Edición Lite y registro de cambios (`v4.0.0`)
 
-Esta guía documenta la **Edición Lite** de Levi-MD (base Shin-MD v3.9.5): cómo funciona el perfil de bajo consumo `LITE_MODE`, las correcciones de estabilidad 24/7, la unificación de dueño, los **111 comandos** integrados/verificados y la limpieza de archivos multimedia.
+Esta guía documenta la **Edición Lite** de Levi-MD (base Shin-MD v4.0.0): cómo funciona el perfil de bajo consumo `LITE_MODE`, las correcciones de estabilidad 24/7, la unificación de dueño, los **111 comandos** integrados/verificados y la limpieza de archivos multimedia.
 
 ---
 
@@ -152,3 +152,33 @@ conserva tres copias; sus rotaciones no cuentan para el presupuesto de
 - `LEVI_DISK_GUARD=0` lo apaga sólo para diagnosticar. La denylist (código,
   configuración, sesiones, bases, backups y `.fix`) vive en el código y no se
   puede desactivar desde la configuración.
+
+## 7. Cambios de la versión 4.0.0
+
+Versión alineada con la base Shin-MD v4.0.0. Los cambios de esta línea son los
+siguientes y están todos en el código del repositorio:
+
+### El bot ya no se queda «escribiendo…» sin contestar
+
+El síntoma que reportaron usuarios: el chat mostraba el teclado encendido y el
+mensaje no llegaba nunca. La causa era de plazo, no de red: el router cerraba
+la presencia (`paused`) justo al terminar el handler, pero la respuesta todavía
+estaba en la cola anti-ban (tope diario del warm-up, presupuesto de ritmo o una
+reconexión en curso). El teclado se apagaba y el mensaje salía minutos después,
+o no salía.
+
+Ahora la presencia se enciende con el comando y se apaga **cuando la cola ya no
+tiene trabajo pendiente**, con techo de tiempo para que nunca quede viva
+(`src/lib/menu-kit/presencia.js`: `cerrarPresenciaTrasEnvio`).
+
+### `.play` de vídeo ya no falla en un clon limpio
+
+El cambio a `bin/.tmp` (porque `/tmp` no es de fiar en algunos hosts) asumía que
+`bin/` existía. En un clon nuevo `bin/` está en `.gitignore` y no viene, así que
+`mkdtempSync` reventaba con `ENOENT`. Ahora la carpeta se crea antes de usarla.
+
+### Texto viejo de versión corregido
+
+El menú, el README, `docs/MAPA.md`, `docs/LITE.md`, el panel web y los
+User-Agent de las APIs internas dicen ya `4.0.0`. Los instaladores por versión
+antigua (`v3.9.5`) no cambian: siguen funcionando como referencia histórica.

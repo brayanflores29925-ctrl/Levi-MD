@@ -5,6 +5,7 @@
  * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
  */
 import fetch from 'node-fetch'
+import { metadataConYtdlp, descargarVideoYtdlp } from '#lib/play-fuentes'
 import { state } from '#lib/theme';
 
 export default {
@@ -23,7 +24,8 @@ export default {
       if (!data) return msg.reply('《✧》 No se pudo obtener el contenido.\nSi el Reel es privado o pide login en Facebook, ningún bot lo puede bajar sin cookies. Probá con un Reel público.')
       const caption = `ㅤ۟∩　ׅ　★　ׅ　🅕𝖡 🅓ownload　ׄᰙ　\n\n${data.title ? `𖣣ֶㅤ֯⌗ ☆  ׄ ⬭ *Titulo* › ${data.title}\n` : ''}${data.resolution ? `𖣣ֶㅤ֯⌗ ☆  ׄ ⬭ *Resolución* › ${data.resolution}\n` : ''}${data.format ? `𖣣ֶㅤ֯⌗ ☆  ׄ ⬭ *Formato* › ${data.format}\n` : ''}${data.duration ? `𖣣ֶㅤ֯⌗ ☆  ׄ ⬭ *Duración* › ${data.duration}\n` : ''}𖣣ֶㅤ֯⌗ ☆  ׄ ⬭ *Enlace* › ${args[0]}`
       if (data.type === 'video') {
-        await sock.sendMessage(msg.chat, { video: { url: data.url }, caption, mimetype: 'video/mp4', fileName: 'fb.mp4' }, { quoted: msg })
+        const media = data.buffer ? { video: data.buffer } : { video: { url: data.url } }
+        await sock.sendMessage(msg.chat, { ...media, caption, mimetype: 'video/mp4', fileName: 'fb.mp4' }, { quoted: msg })
       } else if (data.type === 'image') {
         await sock.sendMessage(msg.chat, { image: { url: data.url }, caption }, { quoted: msg })
       } else {
@@ -33,6 +35,13 @@ export default {
       await msg.reply(state('error', { detail: e.message }))
     }
   }
+}
+
+const mmss = s => {
+  const n = Number(s)
+  if (!Number.isFinite(n) || n <= 0) return null
+  const m = Math.floor(n / 60), r = Math.round(n % 60)
+  return `${m}:${String(r).padStart(2, '0')}`
 }
 
 const RE_URL = /(?:https?:\/\/)?(?:www\.|m\.|web\.|l\.)?facebook\.com\/[^\s<>"']+|fb\.watch\/[^\s<>"']+/i
@@ -257,6 +266,28 @@ async function tryApi(url) {
 }
 
 async function getFacebookMedia(url) {
+  // ── 1. yt-dlp: metadata + archivo. La fuente que mejor aguanta. ──
+  try {
+    const meta = await metadataConYtdlp(url)
+    if (meta) {
+      const descarga = await descargarVideoYtdlp(meta.webpage_url || url)
+      if (descarga?.buffer?.length > 20 * 1024) {
+        return {
+          type: 'video',
+          title: meta.title || 'Facebook Video',
+          resolution: descarga.calidad || '720p',
+          format: 'mp4',
+          duration: mmss(meta.duration),
+          buffer: descarga.buffer,
+          url: null
+        }
+      }
+    }
+  } catch (e) {
+    console.log('[FB] yt-dlp falló, probando scraper:', e.message)
+  }
+
+  // ── 2. Scraper propio (sirve cuando yt-dlp se atasca) ──
   const resolved = await resolveShare(url);
   if (resolved !== url) console.log('[FB] share resuelto ->', resolved);
   try {

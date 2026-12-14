@@ -48,7 +48,7 @@
 # ═══════════════════════════════════════════════════════════════════
 set -eu
 
-VERSION="${SHIN_VERSION:-v3.9.5}"
+VERSION="${SHIN_VERSION:-v4.0.0}"
 REPO="${SHIN_REPO:-brayanflores29925-ctrl/Levi-MD}"
 
 # ─────────────────────────── salida ───────────────────────────

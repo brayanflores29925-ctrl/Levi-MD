@@ -5,7 +5,21 @@
  * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
  */
 import fetch from 'node-fetch'
+import { metadataConYtdlp, descargarVideoYtdlp } from '#lib/play-fuentes'
 import { state } from '#lib/theme';
+
+const CON_TIMEOUT = (p, ms, m) => {
+  let t;
+  return Promise.race([p, new Promise((_, r) => { t = setTimeout(() => r(new Error(m)), ms) })])
+    .finally(() => clearTimeout(t))
+}
+
+function mmss(seg) {
+  const n = Math.round(Number(seg) || 0)
+  if (!n) return null
+  const m = Math.floor(n / 60), s = n % 60
+  return `${m}:${String(s).padStart(2, '0')}`
+}
 
 export default {
   command: ['twitter', 'x'],
@@ -23,9 +37,11 @@ export default {
       if (!data) return msg.reply('《✧》 No se pudo obtener el contenido.')
       const caption = `ㅤ۟∩　ׅ　★ ໌　ׅ　🅣witter 🅓ownload　ׄᰙ\n\n${data.title ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Título* › ${data.title}\n` : ''}${data.author ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Autor* › ${data.author}\n` : ''}${data.date ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Fecha* › ${data.date}\n` : ''}${data.duration ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Duración* › ${data.duration}\n` : ''}${data.resolution ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Resolución* › ${data.resolution}\n` : ''}${data.views ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Vistas* › ${data.views}\n` : ''}${data.likes ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Likes* › ${data.likes}\n` : ''}${data.comments ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Comentarios* › ${data.comments}\n` : ''}${data.retweets ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Retweets* › ${data.retweets}\n` : ''}𖣣ֶㅤ֯⌗ ❀  ⬭ *Enlace* › ${args[0]}`
       if (data.type === 'video') {
-        await sock.sendMessage(msg.chat, { video: { url: data.url }, caption, mimetype: 'video/mp4', fileName: 'twitter.mp4' }, { quoted: msg })
+        const video = data.buffer ? data.buffer : { url: data.url }
+        await sock.sendMessage(msg.chat, { video, caption, mimetype: 'video/mp4', fileName: 'twitter.mp4' }, { quoted: msg })
       } else if (data.type === 'image') {
-        await sock.sendMessage(msg.chat, { image: { url: data.url }, caption }, { quoted: msg })
+        const image = data.buffer ? data.buffer : { url: data.url }
+        await sock.sendMessage(msg.chat, { image, caption }, { quoted: msg })
       } else {
         throw new Error('Contenido no soportado.')
       }
@@ -36,6 +52,26 @@ export default {
 }
 
 async function getTwitterMedia(url) {
+  // ── 1. yt-dlp: no depende del .env ni de APIs de terceros ──
+  try {
+    const meta = await metadataConYtdlp(url)
+    if (meta) {
+      const descarga = await CON_TIMEOUT(descargarVideoYtdlp(url), 90000, 'yt-dlp tardó demasiado en X')
+      if (descarga?.buffer?.length > 20 * 1024) {
+        return {
+          type: 'video',
+          title: meta.title || null,
+          duration: mmss(meta.duration),
+          resolution: descarga.calidad || '720p',
+          buffer: descarga.buffer,
+        }
+      }
+    }
+  } catch (e) {
+    console.log('[twitter] yt-dlp falló, probando APIs:', e.message)
+  }
+
+  // ── 2. APIs públicas (solo las configuradas) ──
   const apis = [
     { endpoint: `${global.APIs?.delirius?.url}/download/twitterdl?url=${encodeURIComponent(url)}`, extractor: (res) => {
         if (!res.found || !res.media?.length) return null

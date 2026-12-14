@@ -37,39 +37,42 @@ export default {
 }
 
 async function getInstagramMedia(url) {
+  // Se construyen todos los endpoints con optional chaining; el filtro final
+  // descarta los que quedaron con `undefined`/`null` dentro, así que una API
+  // sin configurar no se intenta en vez de pedir «undefined/dl/instagram».
   const APIs = global.APIs || {};
-  const ginko = APIs.Ginko?.url ? `${APIs.Ginko.url}/dl/instagram?url=${encodeURIComponent(url)}&key=${APIs.Ginko.key||''}` : null;
-  const oota = APIs.ootaizumi?.url ? `${APIs.ootaizumi.url}/downloader/instagram/v1?url=${encodeURIComponent(url)}` : null;
-  const delirius = APIs.delirius?.url ? `${APIs.delirius.url}/download/instagram?url=${encodeURIComponent(url)}` : null;
-  const zenz = APIs.zenzxz?.url ? `${APIs.zenzxz.url}/download/instagram?url=${encodeURIComponent(url)}` : null;
+  const endpointGinko = `${APIs?.Ginko?.url}/dl/instagram?url=${encodeURIComponent(url)}&key=${APIs?.Ginko?.key || ''}`;
+  const endpointOota = `${APIs?.ootaizumi?.url}/downloader/instagram/v1?url=${encodeURIComponent(url)}`;
+  const endpointDelirius = `${APIs?.delirius?.url}/download/instagram?url=${encodeURIComponent(url)}`;
+  const endpointZenz = `${APIs?.zenzxz?.url}/download/instagram?url=${encodeURIComponent(url)}`;
 
   const apis = [
-    ginko ? { endpoint: ginko, extractor: (res) => {
+    { endpoint: endpointGinko, extractor: (res) => {
         if (!res?.status || !res?.data?.length) return null
         const media = res.data[0]
         if (!media?.url) return null
         return { type: 'video', title: null, caption: null, format: 'mp4', url: media.url, thumbnail: media.thumbnail || null }
       }
-    } : null,
-    oota ? { endpoint: oota, extractor: (res) => {
+    },
+    { endpoint: endpointOota, extractor: (res) => {
         if (!res?.status || !res?.result?.media?.length) return null
         const media = res.result.media[0]
         if (!media?.url) return null
         return { type: media.isVideo ? 'video' : 'image', title: res.result.metadata?.author || null, like: res.result.metadata?.like === -1 ? null : res.result.metadata?.like, views: res.result.metadata?.views || null, duration: res.result.metadata?.duration ? `${Math.round(res.result.metadata.duration)}s` : null, format: media.isVideo ? 'mp4' : 'jpg', url: media.url, thumbnail: res.result.ppc || null }
       }
-    } : null,
-    delirius ? { endpoint: delirius, extractor: (res) => {
+    },
+    { endpoint: endpointDelirius, extractor: (res) => {
         if (!res?.status || !res?.data?.length) return null
         const media = res.data[0]
         if (!media?.url) return null
         return { type: media.type || (media.url.includes('.mp4') ? 'video' : 'image'), format: media.type === 'video' ? 'mp4' : 'jpg', url: media.url }
       }
-    } : null,
-    zenz ? { endpoint: zenz, extractor: (res) => {
+    },
+    { endpoint: endpointZenz, extractor: (res) => {
         if (!res?.status || !res?.result?.url) return null
         return { type: res.result.is_video ? 'video' : 'image', title: res.result.username || null, caption: res.result.caption || null, format: res.result.is_video ? 'mp4' : 'jpg', url: res.result.url, thumbnail: res.result.thumbnail || null }
       }
-    } : null,
+    },
     // Fallback público, no depende de tus APIs
     { endpoint: `https://api.vkrdownloader.com/api/instagram?url=${encodeURIComponent(url)}`, extractor: (res) => {
         const u = res?.data?.[0]?.url || res?.result?.url || res?.url;
@@ -77,7 +80,8 @@ async function getInstagramMedia(url) {
         return { type: u.includes('.mp4') ? 'video' : 'image', format: u.includes('.mp4') ? 'mp4' : 'jpg', url: u }
       }
     },
-  ].filter(Boolean);
+  ] // Solo se intentan las APIs configuradas: una URL con «undefined» no se pide.
+    .filter(({ endpoint }) => typeof endpoint === "string" && endpoint && !endpoint.includes("undefined") && !endpoint.includes("null"));
 
   for (const { endpoint, extractor } of apis) {
     try {

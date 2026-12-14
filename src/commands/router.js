@@ -21,7 +21,7 @@ import createCooldown from "#cooldown";
 import checkPermissions from "#permissions";
 import { parseButtonResponse } from "#interactive";
 import { esRespuestaInteractiva } from "#lib/interactive-response";
-import { mantenerEscribiendo } from "#lib/menu-kit/presencia";
+import { mantenerEscribiendo, cerrarPresenciaTrasEnvio } from "#lib/menu-kit/presencia";
 import { esOwner } from "#lib/owner-check";
 import {
   isLocallyBlocked,
@@ -339,7 +339,11 @@ export function createRouter(engine, opts) {
           log.gray("Comando " + cmd.name + " tardó " + ms + "ms");
         }
       } finally {
-        if (pararPresencia) await pararPresencia();
+        // El bug del bot «mudo»: apagar el «escribiendo…» con la respuesta
+        // aún en la cola dejaba al chat sin teclado y sin mensaje cuando la
+        // cola estaba retenida (tope del warm-up, ritmo, reconexión). La
+        // presencia se cierra cuando la respuesta ya salió (con techo).
+        await cerrarPresenciaTrasEnvio(sock, ctx.chatId, pararPresencia, engine);
         if (usePriority) sendQueue.exitPriority();
       }
     } catch (err) {

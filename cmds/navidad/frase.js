@@ -1,3 +1,9 @@
+/**
+ * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
+ * Copyright (C) 2026 riokuroxi-svg
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
+ */
 const FRASES = [
   "Que la magia de la Navidad llene tu hogar de amor, paz y mucha felicidad. 🎄✨",
   "En esta Navidad, que no falte amor, que sobre paz y que abunde felicidad. ❤️",

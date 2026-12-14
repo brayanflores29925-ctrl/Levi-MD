@@ -12,7 +12,7 @@
 
 </div>
 
-Levi-MD (`v3.9.5`) es un bot de WhatsApp multidispositivo basado en Shin-MD (`v3.9.5`). Conserva la identidad visual y las portadas de **Levi**, incorpora un **perfil Lite real (`LITE_MODE=1`)** para servidores económicos y Termux, estabiliza la ejecución continua 24/7 y reduce el peso del repositorio en más de un **62 %** eliminando archivos multimedia huérfanos y duplicados.
+Levi-MD (`v4.0.0`) es un bot de WhatsApp multidispositivo basado en Shin-MD (`v4.0.0`). Conserva la identidad visual y las portadas de **Levi**, incorpora un **perfil Lite real (`LITE_MODE=1`)** para servidores económicos y Termux, estabiliza la ejecución continua 24/7 y reduce el peso del repositorio en más de un **62 %** eliminando archivos multimedia huérfanos y duplicados.
 
 | Métrica | Estado actual |
 | --- | --- |
@@ -20,7 +20,7 @@ Levi-MD (`v3.9.5`) es un bot de WhatsApp multidispositivo basado en Shin-MD (`v3
 | **Perfil de arranque Lite** | `npm run start:lite` (tope de heap `384 MB`, **0** funciones eliminadas) |
 | **Peso del árbol rastreado** | **~7.2 MiB** (antes `19.42 MiB` · **`-62.7 %`** tras limpiar 27 assets sin uso) |
 | **Estabilidad 24/7** | Cachés LRU acotadas, GC cada `180 s`, planificador SQLite único (`15 s`) |
-| **Base** | Shin-MD v3.9.5 · Node.js `>=22.5` · `AGPL-3.0-only` |
+| **Base** | Shin-MD v4.0.0 · Node.js `>=22.5` · `AGPL-3.0-only` |
 
 ## Novedades de la edición Lite
 

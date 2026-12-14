@@ -33,6 +33,9 @@ const ACTIVO = () => String(process.env.THINKING || "on").trim() !== "off";
  * Mantiene «escribiendo…» mientras se trabaja.
  * WhatsApp caduca la presencia a los ~10 s, así que se refresca.
  *
+ * Al parar, para el refresco periódico. Si la respuesta sigue en la cola de
+ * envío, `cerrarPresenciaTrasEnvio` la acompaña hasta que salga (ver abajo).
+ *
  * @param {object} sock
  * @param {string} jid
  * @param {{cadaMs?:number}} [op]
@@ -65,6 +68,65 @@ export function mantenerEscribiendo(sock, jid, { cadaMs = 8000 } = {}) {
     chats.delete(jid);
     try { Promise.resolve(sock.sendPresenceUpdate("paused", jid)).catch(() => {}); } catch {}
   };
+}
+
+/**
+ * Presencia bien terminada: no apagar el «escribiendo…» antes que la respuesta.
+ *
+ * El bug del bot «mudo»: el router ejecuta el handler, el handler ya llamó a
+ * `sendMessage` (la respuesta está en la cola anti-ban), y en el `finally` se
+ * cerraba la presencia mandando `paused`. Si la cola estaba retenida (tope
+ * diario del warm-up, presupuesto de ritmo, reconexión en curso), la respuesta
+ * tardaba minutos en salir y quien escribió solo veía el teclado apagarse sin
+ * recibir nada, o el «escribiendo…» caducado: sensación de bot colgado.
+ *
+ * Aquí se cierra la presencia solo cuando la cola ya no tiene trabajo pendiente:
+ *   - se para el refresco periódico del tick (`soltar`);
+ *   - si la cola sigue retenida, se mantiene un refresco ligero con techo de
+ *     tiempo y se manda `paused` al final (la presencia no debe quedar viva);
+ *   - sin cola retenida, se para al instante con una sola comprobación.
+ *
+ * WhatsApp caduca la presencia a los ~10 s por su cuenta, así que el techo
+ * (`ESPERA_COLA_MS`) solo evita que este temporizador viva para siempre.
+ *
+ * @param {object} sock
+ * @param {string} jid
+ * @param {(() => Promise<void>)|null} soltar función devuelta por mantenerEscribiendo
+ * @param {{getSendQueue?:Function}} [engine]
+ */
+const ESPERA_COLA_MS = 120000;
+const REFRESCO_RETENIDO_MS = 6000;
+
+export async function cerrarPresenciaTrasEnvio(sock, jid, soltar, engine) {
+  if (!soltar) return;
+  try {
+    await soltar();
+  } catch {}
+  const cola = (() => {
+    try {
+      return engine?.getSendQueue?.() || null;
+    } catch {
+      return null;
+    }
+  })();
+  if (!cola || typeof sock?.sendPresenceUpdate !== "function") return;
+  const pendiente = () => {
+    try {
+      if (typeof cola.isPaused === "function" && cola.isPaused()) return true;
+      const stats = cola.getStats?.();
+      if (stats) return Boolean(stats.paused) || Number(stats.length) > 0;
+      return typeof cola.length === "function" && cola.length() > 0;
+    } catch {
+      return false;
+    }
+  };
+  if (!pendiente()) return;
+  const fin = Date.now() + ESPERA_COLA_MS;
+  while (pendiente() && Date.now() < fin) {
+    try { Promise.resolve(sock.sendPresenceUpdate("composing", jid)).catch(() => {}); } catch {}
+    await new Promise((r) => setTimeout(r, REFRESCO_RETENIDO_MS));
+  }
+  try { Promise.resolve(sock.sendPresenceUpdate("paused", jid)).catch(() => {}); } catch {}
 }
 
 /**

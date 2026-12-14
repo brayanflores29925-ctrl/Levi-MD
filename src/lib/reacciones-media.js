@@ -23,7 +23,7 @@ import crypto from "node:crypto";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
-const USER_AGENT = "Levi-MD/3.9.5 (+https://github.com/riokuroxi-svg/Shin-MD)";
+const USER_AGENT = "Levi-MD/4.0.0 (+https://github.com/riokuroxi-svg/Shin-MD)";
 const MAX_BYTES = 12 * 1024 * 1024;
 const TIMEOUT_MS = 12_000;
 
