@@ -173,15 +173,22 @@ export default {
 
       try { await msg.react('✨'); } catch (_) {}
 
-      await sendAiResponse(sock, chatId, {
-        model: "Gemini 1.5 Flash",
-        query: reqText,
-        answer: respuesta,
-        latencyMs,
-        senderId: msg.sender,
-        senderName: msg.pushName || "Usuario",
-        quoted: msg,
-      });
+      // Intento 1: formato bonito con botones
+      try {
+        await sendAiResponse(sock, chatId, {
+          model: "Gemini 1.5 Flash",
+          query: reqText,
+          answer: respuesta,
+          latencyMs,
+          senderId: msg.sender,
+          senderName: msg.pushName || "Usuario",
+          quoted: msg,
+        });
+      } catch (e2) {
+        // Intento 2: si lo interactivo falla, mandar texto normal SI O SI
+        console.log('[AI] sendAiResponse fallo, usando reply normal:', e2.message);
+        await msg.reply(respuesta);
+      }
 
       return null;
     } catch (e) {
