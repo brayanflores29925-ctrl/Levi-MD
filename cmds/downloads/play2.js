@@ -35,12 +35,17 @@ function fmtViews(v){
 async function buscarVideoYtdlp(query) {
   const bin = await resolveYtdlpBinary() || "yt-dlp";
   const cookiesPath = path.join(process.cwd(), "cookies.txt");
-  const cookiesArgs = fs.existsSync(cookiesPath) ? ["--cookies", cookiesPath, "--js-runtimes", "node"] : [];
-  const { stdout } = await execFileAsync(bin, [
-    "--no-warnings", ...cookiesArgs,
-    "--skip-download","--no-playlist","--dump-single-json",
-    `ytsearch5:${query}`
-  ], { timeout: 45000, maxBuffer: 8*1024*1024, env: process.env });
+  const tieneCookies = fs.existsSync(cookiesPath);
+  let stdout;
+  try {
+    // Intento 1: con cookies
+    const cArgs = tieneCookies ? ["--cookies", cookiesPath, "--js-runtimes", "node"] : [];
+    ({ stdout } = await execFileAsync(bin, ["--no-warnings", ...cArgs, "--skip-download","--no-playlist","--dump-single-json", `ytsearch5:${query}`], { timeout: 45000, maxBuffer: 8*1024*1024, env: process.env }));
+  } catch(e1) {
+    console.log('[play2] busqueda con cookies fallo, intento sin cookies:', e1.message);
+    // Intento 2: sin cookies
+    ({ stdout } = await execFileAsync(bin, ["--no-warnings", "--skip-download","--no-playlist","--dump-single-json", `ytsearch5:${query}`], { timeout: 45000, maxBuffer: 8*1024*1024, env: process.env }));
+  }
   const data = JSON.parse(stdout);
   const lista = data.entries?.filter(v=>v.id) || [data];
   // Elegir el que mas palabras tenga en comun con lo que buscaste
@@ -106,8 +111,13 @@ export default {
           try {
             const bin2 = await resolveYtdlpBinary() || "yt-dlp";
             const cookiesPath2 = path.join(process.cwd(), "cookies.txt");
-            const cArgs = fs.existsSync(cookiesPath2) ? ["--cookies", cookiesPath2] : [];
-            const { stdout } = await execFileAsync(bin2, ["--no-warnings", ...cArgs, "-f", "18/best[height<=360][ext=mp4]/best[ext=mp4]/best", "-o", "-", url], { timeout: 120000, maxBuffer: 400*1024*1024, encoding: "buffer", env: process.env });
+            let stdout;
+            try {
+              const cArgs = fs.existsSync(cookiesPath2) ? ["--cookies", cookiesPath2] : [];
+              ({ stdout } = await execFileAsync(bin2, ["--no-warnings", ...cArgs, "-f", "18/best[height<=360][ext=mp4]/best[ext=mp4]/best", "-o", "-", url], { timeout: 120000, maxBuffer: 400*1024*1024, encoding: "buffer", env: process.env }));
+            } catch {
+              ({ stdout } = await execFileAsync(bin2, ["--no-warnings", "-f", "18/best[height<=360][ext=mp4]/best[ext=mp4]/best", "-o", "-", url], { timeout: 120000, maxBuffer: 400*1024*1024, encoding: "buffer", env: process.env }));
+            }
             if (stdout?.length) return { buffer: Buffer.from(stdout), calidad: "360p yt-dlp" };
           } catch(e2){ console.log('[play2] yt-dlp directo fallo:', e2.message); }
           throw e1;
