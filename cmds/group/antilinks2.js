@@ -65,7 +65,7 @@ function buttonsFor(cfg, page) {
   );
 
   if (page > 0) buttons.push({ text: '⬅️ ANTERIOR', id: `antilinks2:page:${page - 1}` });
-  if (start + 5 < PLATFORMS.length) buttons.push({ text: 'SIGUIENTE ➡️', id: `antilinks2:page:${page + 1}` });
+  if (page + 1 < Math.ceil(PLATFORMS.length / 5)) buttons.push({ text: 'SIGUIENTE ➡️', id: `antilinks2:page:${page + 1}` });
   return buttons;
 }
 
@@ -139,7 +139,7 @@ export default {
     }
 
     if (action[0] === 'page') {
-      const page = Math.max(0, Math.min(1, Number(action[1]) || 0));
+      const page = Math.max(0, Math.min(Math.ceil(PLATFORMS.length / 5) - 1, Number(action[1]) || 0));
       return show({ msg, sock, page });
     }
 
