@@ -41,45 +41,41 @@ async function geminiPedir(key, model, contents, sysPrompt) {
     { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
     { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
   ];
-
   const arr = [];
   if (sysPrompt) {
     arr.push({ role: 'user', parts: [{ text: sysPrompt }] });
     arr.push({ role: 'model', parts: [{ text: 'Entendido. Seguiré esas instrucciones.' }] });
   }
   arr.push(...contents);
-
   const modelos = [...new Set([model, 'gemini-3.5-flash-lite', 'gemini-3-flash', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3-pro'])];
-  let res = null;
-  let ultimoError = '';
+  let ultimoError = 'Sin respuesta';
   for (const m of modelos) {
-    res = await fetch(URL_GEMINI(key, m), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: arr,
-      safetySettings,
-      generationConfig: { maxOutputTokens: 900, temperature: 0.75 },
-    }),
-    });
-    if (res.ok) break;
-    try { const e = await res.clone().json(); ultimoError = e?.error?.message || ''; } catch {}
-    if (!/not found|not supported|no longer available|deprecated|not available|404/i.test(ultimoError + ' ' + res.status)) break;
-    if (m === modelos[modelos.length - 1]) break;
+    try {
+      const res = await fetch(URL_GEMINI(key, m), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: arr, safetySettings, generationConfig: { maxOutputTokens: 900, temperature: 0.75 } }),
+      });
+      const txt = await res.text();
+      let data = null;
+      try { data = JSON.parse(txt); } catch {}
+      if (!res.ok) {
+        ultimoError = data?.error?.message || ('HTTP ' + res.status);
+        if (/not found|not supported|no longer available|deprecated|not available|404/i.test(ultimoError)) continue;
+        throw new Error(ultimoError);
+      }
+      const blocked = data?.promptFeedback?.blockReason || data?.candidates?.[0]?.finishReason === 'SAFETY';
+      if (blocked) throw new Error('La IA bloqueó esta respuesta por políticas de seguridad.');
+      const resp = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!resp) { ultimoError = 'Gemini no devolvió respuesta.'; continue; }
+      return resp.trim();
+    } catch (e) {
+      ultimoError = e.message || String(e);
+      if (/not found|not supported|no longer available|deprecated|not available|404/i.test(ultimoError)) continue;
+      throw e;
+    }
   }
-
-  if (!res.ok) {
-    let msg = `HTTP ${res.status}`;
-    try { const err = await res.json(); msg = err?.error?.message || msg; } catch (_) {}
-    throw new Error(msg);
-  }
-  const data = await res.json();
-  const blocked = data?.promptFeedback?.blockReason
-    || data?.candidates?.[0]?.finishReason === 'SAFETY';
-  if (blocked) throw new Error('La IA bloqueó esta respuesta por políticas de seguridad.');
-  const resp = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!resp) throw new Error('Gemini no devolvió respuesta.');
-  return resp.trim();
+  throw new Error(ultimoError);
 }
 
 export default {
