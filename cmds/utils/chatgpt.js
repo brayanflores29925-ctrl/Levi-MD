@@ -61,7 +61,7 @@ async function geminiPedir(key, model, contents, sysPrompt) {
       try { data = JSON.parse(txt); } catch {}
       if (!res.ok) {
         ultimoError = data?.error?.message || ('HTTP ' + res.status);
-        if (/not found|not supported|no longer available|deprecated|not available|404/i.test(ultimoError)) continue;
+        if (/not found|not supported|no longer available|deprecated|not available|high demand|overloaded|quota|ResourceExhausted|429|503|temporarily|busy/i.test(ultimoError)) continue;
         throw new Error(ultimoError);
       }
       const blocked = data?.promptFeedback?.blockReason || data?.candidates?.[0]?.finishReason === 'SAFETY';
@@ -71,7 +71,7 @@ async function geminiPedir(key, model, contents, sysPrompt) {
       return resp.trim();
     } catch (e) {
       ultimoError = e.message || String(e);
-      if (/not found|not supported|no longer available|deprecated|not available|404/i.test(ultimoError)) continue;
+      if (/not found|not supported|no longer available|deprecated|not available|high demand|overloaded|quota|ResourceExhausted|429|503|temporarily|busy/i.test(ultimoError)) continue;
       throw e;
     }
   }
@@ -185,8 +185,17 @@ export default {
 
       return null;
     } catch (e) {
+      // Gemini saturado -> fallback gratis sin key
+      try {
+        const r = await fetch('https://text.pollinations.ai/' + encodeURIComponent(texto || 'Hola'), { headers: { 'User-Agent': 'Mozilla/5.0' } });
+        const txt = (await r.text() || '').trim();
+        if (txt.length > 2) {
+          try { await msg.react('✨'); } catch {}
+          return msg.reply(txt);
+        }
+      } catch {}
       try { await msg.react('❌'); } catch (_) {}
-      return msg.reply(`❌ *Error en la IA:* ${e.message}`);
+      return msg.reply(`❌ *Error en la IA:* ${e.message}\n\nLa IA de Google esta saturada, espera 1 minuto y proba de nuevo.`);
     }
   },
 };
