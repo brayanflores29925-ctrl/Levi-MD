@@ -19,7 +19,6 @@ const SINONIMOS = {
   grupos: ["group", "grupo", "grupos"],
   descarga: ["downloads", "download"],
   descargas: ["downloads", "download"],
-  descarga: ["downloads", "download"],
   musica: ["downloads", "music"],
   juego: ["games", "juegos"],
   juegos: ["games", "juegos"],

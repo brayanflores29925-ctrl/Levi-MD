@@ -62,7 +62,7 @@ function isSelfMode(sock) {
 let prefixCache = { value: null, noPrefix: false, ts: 0, botId: "" };
 export function invalidatePrefixCache() {
   prefixCache = { value: null, noPrefix: false, ts: 0, botId: "" };
-  selfMode.ts = 0;
+  selfModeCache.clear();
 }
 
 /**

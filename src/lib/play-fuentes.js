@@ -17,7 +17,6 @@
 // ═══════════════════════════════════════════════════════════════════
 
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { execFile } from "node:child_process";
@@ -253,7 +252,7 @@ async function descargarAudioSoundcloud(consulta) {
   // cuelga): se quitan separadores y paréntesis antes de buscar.
   const query = String(consulta || "")
     .replace(/\s*[|·•–—]\s*/g, " ")
-    .replace(/[(\[][^)\]]*[)\]]/g, " ")
+    .replace(/[([][^)\]]*[)\]]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
   if (!query) return null;

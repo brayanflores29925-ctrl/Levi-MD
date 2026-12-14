@@ -22,7 +22,6 @@
 //  (`Utils/messages.js`), así que aquí solo se ordena el envío.
 // ═══════════════════════════════════════════════════════════════════
 
-import fs from "node:fs";
 import { proto, generateWAMessageFromContent } from "baileys";
 import log from "#logger";
 

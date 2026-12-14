@@ -24,8 +24,6 @@ import { resolveChannel } from "../lib/channel.js";
 import { analizarCortes, podarCortes } from "../lib/cortes.js";
 import db from "../services/ginko-db.js";
 import pino from "pino";
-import fs from "fs";
-import path from "path";
 import NodeCache from "node-cache";
 import log from "#logger";
 import { instalar as instalarStickerSonido } from "../lib/patchStickerSonido.js";
