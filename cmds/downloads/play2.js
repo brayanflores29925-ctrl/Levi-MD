@@ -69,26 +69,29 @@ export default {
     try {
       await prepararYtdlp();
       const videoId = getVideoId(q);
-      let info = await getVideoInfo(q, videoId);
-      // Si getVideoInfo no trae datos completos, buscar con yt-dlp para foto/duracion/vistas
-      if (!info?.thumbnail || !info?.duration) {
-        const full = await buscarVideoYtdlp(q).catch(()=>null);
-        if (full) info = { ...full, ...info, title: info?.title || full.title, thumbnail: info?.thumbnail || full.thumbnail, duration: info?.duration || full.duration, channel: info?.channel || full.channel, views: info?.views || full.views };
+      // RAPIDO: 1 sola busqueda. Si es link, usa esa info, si es texto busca con yt-dlp
+      let info = null;
+      if (videoId) {
+        info = await getVideoInfo(q, videoId).catch(()=>null);
+        if (!info?.title) info = await buscarVideoYtdlp(q).catch(()=>null);
+      } else {
+        info = await buscarVideoYtdlp(q).catch(()=>null);
       }
-      if (!info && !videoId) info = await buscarVideoYtdlp(q);
       if (!info) throw new Error("No se encontró el video. Prueba con otro nombre.");
       const url = info.url || (info.videoId ? `https://youtube.com/watch?v=${info.videoId}` : "");
       if (!url) throw new Error("No se pudo obtener el enlace del video.");
       const titulo = info.title || q;
       const texto = `「✪」 ${titulo}\n\nⴵ Duración: ${fmtDur(info.duration)}\n✐ Canal: ${info.channel || info.uploader || "—"}\n👁 Vistas: ${fmtViews(info.views)}\n🜸 Link: ${url}\n\n📥 Descargando video...`;
+      // RAPIDO: empieza a descargar ANTES de mandar la foto
+      const descargaPromise = descargarVideoApis(url);
       // 1. Tarjeta con foto + info
       try {
         if (info.thumbnail) {
           await sock.sendMessage(ctx.chatId, { image: { url: info.thumbnail }, caption: texto }, { quoted: ctx.full });
         } else throw new Error("sin thumb");
       } catch { await sock.sendMessage(ctx.chatId, { text: texto }, { quoted: ctx.full }); }
-      // 2. Descargar y mandar video abajo, sin mensaje feo
-      const resultado = await descargarVideoApis(url);
+      // 2. Esperar la descarga que ya iba en paralelo
+      const resultado = await descargaPromise;
       const buffer = resultado?.buffer;
       if (!buffer?.length) throw new Error("La descarga no devolvió un video válido.");
       if (buffer.length > 400*1024*1024) throw new Error("Video supera el límite de 400 MB.");
