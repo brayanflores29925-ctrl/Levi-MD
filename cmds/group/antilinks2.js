@@ -21,7 +21,10 @@ const PLATFORMS = [
   ['instagram', 'Instagram'],
   ['pinterest', 'Pinterest'],
   ['whatsapp', 'WhatsApp'],
-  ['other', 'Otros enlaces']
+  ['other', 'Otros enlaces'],
+  ['photos', 'Anti-Fotos'],
+  ['audios', 'Anti-Audios'],
+  ['stickers', 'Anti-Stickers']
 ];
 
 const DOMAINS = {
@@ -79,7 +82,7 @@ async function show({ msg, sock, page = 0 }) {
     jid: msg.chat,
     title: 'LEVI BOT • ADMINISTRACIÓN',
     body: `*ANTI-LINKS 2*\n\n${lines}\n\nSelecciona una opción para cambiar su estado.`,
-    footer: `Página ${page + 1} de 2`,
+    footer: `Página ${page + 1} de ${Math.ceil(PLATFORMS.length / 5)}`,
     quoted: msg,
     buttons: buttonsFor(cfg, page),
     imageBuffer: imageBuffer || undefined
@@ -144,24 +147,42 @@ export default {
   }
 };
 
+
+function detectMedia(value, depth = 0) {
+  if (!value || typeof value !== 'object' || depth > 8) return null;
+  if (value.imageMessage) return 'photos';
+  if (value.audioMessage) return 'audios';
+  if (value.stickerMessage) return 'stickers';
+
+  for (const child of Object.values(value)) {
+    const found = detectMedia(child, depth + 1);
+    if (found) return found;
+  }
+  return null;
+}
+
 export async function before({ msg, sock, groupMetadata, isAdmins, isBotAdmins }) {
-  if (!msg?.isGroup || !msg.text || msg.isBot || !groupMetadata || isAdmins || !isBotAdmins) return;
+  if (!msg?.isGroup || msg.isBot || !groupMetadata || isAdmins || !isBotAdmins) return;
 
   const cfg = config(db.getChat(msg.chat));
-  const text = String(msg.text);
-  const urls = text.match(/(?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[^\s]*)?/gi);
-  if (!urls?.length) return;
+  const media = detectMedia(msg);
+  let blocked = media && cfg[media]
+    ? PLATFORMS.find(([key]) => key === media)?.[1]
+    : null;
 
-  let blocked = null;
-  for (const url of urls) {
-    const platform = Object.entries(DOMAINS).find(([, regex]) => regex.test(url));
-    if (platform && cfg[platform[0]]) {
-      blocked = PLATFORMS.find(([key]) => key === platform[0])?.[1];
-      break;
-    }
-    if (!platform && cfg.other) {
-      blocked = 'Otros enlaces';
-      break;
+  if (!blocked && msg.text) {
+    const urls = String(msg.text).match(/(?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[^\s]*)?/gi) || [];
+
+    for (const url of urls) {
+      const platform = Object.entries(DOMAINS).find(([, regex]) => regex.test(url));
+      if (platform && cfg[platform[0]]) {
+        blocked = PLATFORMS.find(([key]) => key === platform[0])?.[1];
+        break;
+      }
+      if (!platform && cfg.other) {
+        blocked = 'Otros enlaces';
+        break;
+      }
     }
   }
 
@@ -176,9 +197,8 @@ export async function before({ msg, sock, groupMetadata, isAdmins, isBotAdmins }
         participant: msg.key.participant || msg.sender
       }
     });
-
     await sock.sendMessage(msg.chat, {
-      text: `⚠️ Se eliminó un enlace de *${blocked}*. Este grupo tiene esa protección activada.`
+      text: `⚠️ Mensaje eliminado por *${blocked}*.`
     });
   } catch (error) {
     console.error('[AntiLinks2]', error?.message || error);
