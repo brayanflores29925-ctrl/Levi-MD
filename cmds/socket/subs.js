@@ -138,6 +138,13 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
   if (!id) throw new Error('No se pudo obtener el número del Sub-Bot.');
   ensureDir(subsPath);
   const sessionFolder = path.join(subsPath, id);
+  try {
+    const cp = path.join(sessionFolder, 'creds.json');
+    if (fs.existsSync(cp)) {
+      const c = JSON.parse(fs.readFileSync(cp,'utf8'));
+      if (!c?.registered) { console.log('[CODE] Borrando sesion vieja sin registrar: '+id); fs.rmSync(sessionFolder,{recursive:true,force:true}); fs.mkdirSync(sessionFolder,{recursive:true}); }
+    }
+  } catch {}
   const senderId = msg?.sender;
   cancelarReconexion(id);
   const { state, saveCreds: saveCredsDB, close: closeAuthDB } = await useSQLiteAuthState(sessionFolder);
@@ -460,6 +467,18 @@ export default {
       if (commandFlags[msg.sender] && !yaAviso) {
         yaAviso = true;
         delete commandFlags[msg.sender];
+        // Si no se vinculo, borrar la sesion fantasma para que pueda intentar de nuevo
+        try {
+          const idTmp = normalizePhone(phone || msg.sender.split('@')[0]);
+          const carpeta = path.join(subsPath, idTmp);
+          const credsP = path.join(carpeta, 'creds.json');
+          let registrado = false;
+          try { registrado = JSON.parse(fs.readFileSync(credsP,'utf8'))?.registered === true; } catch {}
+          if (!registrado && fs.existsSync(carpeta)) {
+            console.log('[CODE] Borrando sesion fantasma no vinculada: ' + idTmp);
+            fs.rmSync(carpeta, { recursive: true, force: true });
+          }
+        } catch {}
         // No borramos tu bot que ya tenes, solo liberamos el intento
         try { await sock.sendMessage(msg.chat, {text: '⏳ WhatsApp está tardando más de 30s en dar el código. No se borró tu bot. Esperá un toque y poné .code de nuevo.'}); } catch {}
       }
