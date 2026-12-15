@@ -23,13 +23,13 @@ export default {
       await prepararYtdlp();
       const bin = await resolveYtdlpBinary() || "yt-dlp";
       const cookiesPath = path.join(process.cwd(), "cookies.txt");
-      const cArgs = fs.existsSync(cookiesPath) ? ["--cookies", cookiesPath] : [];
+      const cArgs = [...(fs.existsSync(cookiesPath) ? ["--cookies", cookiesPath] : []), "--extractor-args", "youtube:player_client=android,ios", "--impersonate", "chrome"];
       const videoId = getVideoId(q);
       const target = videoId ? `https://youtube.com/watch?v=${videoId}` : `ytsearch1:${q}`;
       // 1. Info sin castigar duracion larga
       let stdoutInfo;
       try{ ({ stdout: stdoutInfo } = await execFileAsync(bin, ["--no-warnings", ...cArgs, "--skip-download","--no-playlist","--dump-single-json", target], { timeout: 60000, maxBuffer: 8*1024*1024 })); }
-      catch{ ({ stdout: stdoutInfo } = await execFileAsync(bin, ["--no-warnings", "--skip-download","--no-playlist","--dump-single-json", target], { timeout: 60000, maxBuffer: 8*1024*1024 })); }
+      catch{ ({ stdout: stdoutInfo } = await execFileAsync(bin, ["--no-warnings", "--extractor-args", "youtube:player_client=android", "--skip-download","--no-playlist","--dump-single-json", target], { timeout: 60000, maxBuffer: 8*1024*1024 })); }
       const data = JSON.parse(stdoutInfo);
       const video = data.entries?.[0] || data;
       const id = video.id || videoId;
