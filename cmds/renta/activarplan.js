@@ -1,7 +1,7 @@
 import { PLANES, cargar, guardar, fmtFecha } from "./alquiler-lib.js";
 export default {
   name: "activarplan", aliases: ["activar"],
-  category: "renta", description: "Activar plan en un grupo (solo dueño)",
+  category: "planes", description: "Activar plan en un grupo (solo dueño)",
   async handler(sock, ctx){
     const isOwner = ctx.isOwner || ctx.isCreator || false;
     if(!isOwner) return "❌ Solo el dueño puede activar planes.";

@@ -1,7 +1,7 @@
 import { getPlanGrupo, fmtFecha } from "./alquiler-lib.js";
 export default {
   name: "verplan", aliases: ["miplan","plan"],
-  category: "renta", description: "Ver plan activo del grupo",
+  category: "planes", description: "Ver plan activo del grupo",
   async handler(sock, ctx){
     const r = getPlanGrupo(ctx.chatId);
     if(r.estado === 'sin_plan') return "❌ Este grupo no tiene ningún plan activo.\nEscribe .alquilar para ver precios.";
