@@ -32,6 +32,15 @@ export default {
       info += `ׄ ﹙ׅ✿﹚ּ *Tipo* › ${tipo}\n`
       if (scraped.size) info += `ׄ ﹙ׅ✿﹚ּ *Peso* › ${scraped.size}\n`
       if (scraped.uploaded) info += `ׄ ﹙ׅ✿﹚ּ *Subido* › ${scraped.uploaded}\n`
+      if (scraped.sinDirecto || (scraped.sizeBytes||0) > 100*1024*1024) {
+        return sendFicha(sock, msg.chat, {
+          titulo: 'MediaFire - Link directo no disponible',
+          filas: [['Nombre', title], ['Peso', scraped.size || '-'], ['Nota', 'Archivo muy pesado para WhatsApp (1.7 GB), bajalo del navegador']],
+          nota: 'MediaFire no permite descarga directa de este archivo (Error 45).',
+          botones: [enlace('⬇️ Abrir en MediaFire', scraped.downloadLink), copiar('📋 Copiar enlace', scraped.downloadLink)],
+          quoted: msg.full || msg,
+        })
+      }
       await sock.sendMessage(msg.chat, { document: { url: scraped.downloadLink }, mimetype: tipo, fileName: title, caption: info, mentions: [msg.sender] }, { quoted: msg })
     } catch (e) {
       // Si el envío falla (suele ser por tamaño), al menos que se
@@ -107,9 +116,10 @@ async function mediafireDl(url, timeout = 45000) {
     const infoRes = await axios.get(`https://www.mediafire.com/api/1.5/file/get_info.php?quick_key=${quickKey}&response_format=json`, { timeout, headers, validateStatus: () => true })
     const linkRes = await axios.get(`https://www.mediafire.com/api/1.5/file/get_links.php?quick_key=${quickKey}&link_type=direct_download&response_format=json`, { timeout, headers, validateStatus: () => true })
     const info = infoRes.data?.response?.file_info
-    const dl = linkRes.data?.response?.links?.[0]?.direct_download
+    const dl = linkRes.data?.response?.links?.[0]?.direct_download || info.links?.normal_download
+    const sinDirecto = !linkRes.data?.response?.links?.[0]?.direct_download
     if (dl && info) {
-      return { downloadLink: dl, filename: info.filename, filetype: null, size: info.size ? (Number(info.size)/1024/1024).toFixed(2)+' MB' : null, uploaded: info.created, type: pickTypeFromFilename(info.filename) }
+      return { downloadLink: dl, filename: info.filename, filetype: null, size: info.size ? (Number(info.size)/1024/1024).toFixed(2)+' MB' : null, uploaded: info.created, type: pickTypeFromFilename(info.filename), sinDirecto, sizeBytes: Number(info.size||0) }
     }
   } catch(e){ console.log('[mf] API fallo, intento scraping:', e.message) }
   // 2. Fallback: scraping viejo por si la API falla
