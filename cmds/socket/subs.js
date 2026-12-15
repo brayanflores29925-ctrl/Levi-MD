@@ -400,10 +400,10 @@ export default {
       if (commandFlags[msg.sender] && !yaAviso) {
         yaAviso = true;
         delete commandFlags[msg.sender];
-        db.setUser(msg.sender, 'Subs', 0);
-        try { await sock.sendMessage(msg.chat, {text: '❌ No llegó el código, WhatsApp no respondió. Poné .code de nuevo, ya podés intentar.'}); } catch {}
+        // No borramos tu bot que ya tenes, solo liberamos el intento
+        try { await sock.sendMessage(msg.chat, {text: '⏳ WhatsApp está tardando más de 60s en dar el código. No se borró tu bot. Esperá un toque y poné .code de nuevo.'}); } catch {}
       }
-    }, 25000);
+    }, 60000);
     try {
       await startSubBot(msg, sock, '', isCode, phone, msg.chat, true);
     } catch (e) {
