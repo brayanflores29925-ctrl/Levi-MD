@@ -69,12 +69,8 @@ export default {
       const thumb = lista[0].thumbnail;
       const texto = `⬛ CINE\n\n✿ Búsqueda ›\n${q}\n✿ Opciones › 8\nElegí abajo cuál querés\n♡`;
       try{ await sock.sendMessage(ctx.chatId, { image: { url: thumb }, caption: texto }, { quoted: ctx.full }); }catch{ await sock.sendMessage(ctx.chatId, { text: texto }, { quoted: ctx.full }); }
-      // Poll = el boton "Elegir película" de tu foto
-      const opciones = lista.map((v,i)=> `${i+1}. ${v.title.slice(0,60)} • ${v.duration?.timestamp||""}`);
-      await sock.sendMessage(ctx.chatId, {
-        poll: { name: "🎬 Elegir película", values: opciones, selectableCount: 1 }
-      }, { quoted: ctx.full });
-      await sock.sendMessage(ctx.chatId, { text: `O si no te abre la encuesta, respondé con el número:\nEjemplo: .pelicula 2` }, { quoted: ctx.full });
+      const listaTxt = lista.map((v,i)=> `*${i+1}.* ${v.title.slice(0,70)}\n   ⴵ ${v.duration?.timestamp||""} | ${v.author?.name||""}`).join("\n\n");
+      await sock.sendMessage(ctx.chatId, { text: `🎬 *Elegir película*\n\n${listaTxt}\n\nRespondé con:\n.pelicula 2  <- el número que querés` }, { quoted: ctx.full });
       // Borrar pendiente en 2 min
       setTimeout(()=> globalThis.peliculaPendientes.delete(ctx.chatId + ":" + ctx.sender), 120000);
     }catch(e){ return "❌ Error película: " + String(e?.message||e).slice(0,300); }
