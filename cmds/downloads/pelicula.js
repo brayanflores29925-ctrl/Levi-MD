@@ -27,7 +27,7 @@ export default {
       const url = info.url || `https://youtube.com/watch?v=${info.videoId}`;
       const titulo = info.title || q;
       const thumb = info.thumbnail || (info.videoId ? `https://i.ytimg.com/vi/${info.videoId}/hqdefault.jpg` : null);
-      const texto = `「✪」 ${titulo}\n\n🎬 Película / Video largo\nⴵ Duración: ${fmtDur(info.duration)}\n✐ Canal: ${info.channel||info.uploader||"—"}\n🜸 Link: ${url}\n\n📥 Descargando película, puede tardar...`;
+      const texto = `「✪」 ${titulo}\n\n🎬 Película / Video largo\nⴵ Duración: ${fmtDur(info.duration)}\n✐ Canal: ${info.channel||info.uploader||"—"}\n🜸 Link: ${url}\n\n📥 Descargando película en 480p para que quepa, puede tardar...`;
       try{ if(thumb) await sock.sendMessage(ctx.chatId, { image: { url: thumb }, caption: texto }, { quoted: ctx.full }); else throw new Error("x"); }catch{ await sock.sendMessage(ctx.chatId, { text: texto }, { quoted: ctx.full }); }
       // 2. Descargar por APIs primero (las mismas que usa play2 y si funcionan)
       let buffer = null;
@@ -37,10 +37,11 @@ export default {
         const bin = await resolveYtdlpBinary() || "yt-dlp";
         const cookiesPath = path.join(process.cwd(), "cookies.txt");
         const cArgs = fs.existsSync(cookiesPath) ? ["--cookies", cookiesPath] : [];
+        process.env.TMPDIR = path.join(process.cwd(), "tmp");
         const tmpDir = path.join(process.cwd(), "tmp"); if(!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, {recursive:true});
         const nombreTmp = sanitizeFilename(titulo).slice(0,60)||"pelicula";
         const outPath = path.join(tmpDir, `${nombreTmp}-${info.videoId}.mp4`);
-        await execFileAsync(bin, ["--no-warnings", ...cArgs, "--extractor-args", "youtube:player_client=android,ios,web", "--no-playlist", "-f", "best[ext=mp4]/best", "-o", outPath, url], { timeout: 30*60*1000, maxBuffer: 1024*1024*1024 });
+        await execFileAsync(bin, ["--no-warnings", ...cArgs, "--extractor-args", "youtube:player_client=android,ios,web", "--no-playlist", "--paths", "temp:"+path.join(process.cwd(),"tmp"), "-f", "18/best[height<=480][ext=mp4]/best[height<=480]/best", "-o", outPath, url], { timeout: 30*60*1000, maxBuffer: 1024*1024*1024 });
         const stat = fs.statSync(outPath);
         if(stat.size > 2*1024*1024*1024){ try{fs.unlinkSync(outPath);}catch{} throw new Error("Pesa más de 2GB, WhatsApp no lo deja mandar."); }
         await sock.sendMessage(ctx.chatId, { document: fs.readFileSync(outPath), mimetype: "video/mp4", fileName: `${nombreTmp}.mp4`, caption: `🎬 ${titulo}` }, { quoted: ctx.full });
