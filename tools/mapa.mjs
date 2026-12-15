@@ -44,6 +44,7 @@ const CARPETAS = {
   scripts: "Herramientas de mantenimiento (arranque, publicación, pruebas, auditorías). No las usa el bot al correr.",
   tools: "Utilidades de desarrollo: generadores de imágenes, vistas previas, este mapa.",
   test: "Las pruebas. Una por tema; cada archivo corre solo.",
+  security: "Auditorías de seguridad que se pueden volver a correr: avisos publicados contra el lockfile.",
   docs: "Documentación para quien lee y para quien toca el código.",
   core: "Catálogo de personajes del sistema gacha (`characters.json`).",
   assets: "Imágenes y sonidos que el bot envía (menús, avatares, portadas).",
@@ -110,6 +111,7 @@ const SCRIPTS = {
   postinstall: "Aplica los parches al conector de WhatsApp. Se ejecuta al instalar.",
   firma: "Reescribe SHA256SUMS y apunta el arranque a la versión nueva.",
   "firma:check": "Comprobar que las huellas cuadran con los archivos.",
+  "security:avisos": "Audita el lockfile contra los avisos publicados de Baileys y libsignal. Falla si queda alguno abierto.",
   publicar: "Saca una versión entera: versión, firma, suite, documentación, etiqueta, push y release.",
   release: "Alias de `publicar`.",
 };

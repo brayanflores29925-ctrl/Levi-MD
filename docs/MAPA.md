@@ -42,7 +42,7 @@ para y dice la orden exacta que hay que escribir.
 | `scripts/` | 20 | Herramientas de mantenimiento (arranque, publicación, pruebas, auditorías). No las usa el bot al correr. |
 | `Sessions/` | — | Las credenciales de WhatsApp. Nunca se comparte ni se sube. |
 | `src/` | 129 | El código del bot, por capas. Debajo va el desglose de cada subcarpeta. |
-| `test/` | 76 | Las pruebas. Una por tema; cada archivo corre solo. |
+| `test/` | 77 | Las pruebas. Una por tema; cada archivo corre solo. |
 | `tools/` | 11 | Utilidades de desarrollo: generadores de imágenes, vistas previas, este mapa. |
 | `src/commands/` | 8 | El motor de comandos: cargador, router, contexto de mensaje y permisos. |
 | `src/core/` | 5 | El conector: socket de WhatsApp, motor de estados, sesión y caché de metadatos. |
@@ -57,7 +57,7 @@ número a propósito: se llenan al correr el bot y al pasar las pruebas, así qu
 contarlas haría que este mapa dijera una cosa en una máquina con el bot arrancado
 y otra en un clon recién bajado. Su contenido no forma parte del proyecto.
 
-Son **308 archivos de comando**, **92 utilidades** en `src/lib`, **15 servicios** y **75 archivos de prueba**.
+Son **308 archivos de comando**, **92 utilidades** en `src/lib`, **15 servicios** y **76 archivos de prueba**.
 
 ## El viaje de un mensaje
 
@@ -108,6 +108,7 @@ WhatsApp
 | `npm run firma:check` | Comprobar que las huellas cuadran con los archivos. |
 | `npm run test:cobertura` | La suite con cobertura de líneas y ramas. |
 | `npm run test:termux` | Simula la instalación y arranque en un entorno aislado. |
+| `npm run security:avisos` | Audita el lockfile contra los avisos publicados de Baileys y libsignal. Falla si queda alguno abierto. |
 
 ## Las dependencias, una por una
 
