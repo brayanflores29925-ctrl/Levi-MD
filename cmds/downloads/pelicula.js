@@ -27,7 +27,7 @@ export default {
       const url = info.url || `https://youtube.com/watch?v=${info.videoId}`;
       const titulo = info.title || q;
       const thumb = info.thumbnail || (info.videoId ? `https://i.ytimg.com/vi/${info.videoId}/hqdefault.jpg` : null);
-      const texto = `「✪」 ${titulo}\n\n🎬 Película / Video largo\nⴵ Duración: ${fmtDur(info.duration)}\n✐ Canal: ${info.channel||info.uploader||"—"}\n🜸 Link: ${url}\n\n📥 Descargando película en 480p para que quepa, puede tardar...`;
+      const texto = `「✪」 ${titulo}\n\n🎬 Película / Video largo\nⴵ Duración: ${fmtDur(info.duration)}\n✐ Canal: ${info.channel||info.uploader||"—"}\n🜸 Link: ${url}\n\n📥 Descargando película en 480p, puede tardar unos minutos...`;
       try{ if(thumb) await sock.sendMessage(ctx.chatId, { image: { url: thumb }, caption: texto }, { quoted: ctx.full }); else throw new Error("x"); }catch{ await sock.sendMessage(ctx.chatId, { text: texto }, { quoted: ctx.full }); }
       // 2. Descargar por APIs primero (las mismas que usa play2 y si funcionan)
       let buffer = null;
