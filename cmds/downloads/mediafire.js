@@ -97,31 +97,33 @@ function pickDetails($) {
 async function mediafireDl(url, timeout = 45000) {
   const mediafireUrl = cleanText(url)
   if (!mediafireUrl) throw new Error('URL requerida')
+  // Sacar quick_key: mediafire.com/file/0tam271hd96zzzi/nombre.zip/file
+  const m = mediafireUrl.match(/\/file\/([a-zA-Z0-9]+)/)
+  const quickKey = m?.[1]
+  if (!quickKey) throw new Error('No se pudo sacar el ID del link')
+  const headers = { 'User-Agent': UA, 'Accept': 'application/json' }
+  // 1. API oficial: info del archivo (no da 403 como el HTML)
+  try {
+    const infoRes = await axios.get(`https://www.mediafire.com/api/1.5/file/get_info.php?quick_key=${quickKey}&response_format=json`, { timeout, headers, validateStatus: () => true })
+    const linkRes = await axios.get(`https://www.mediafire.com/api/1.5/file/get_links.php?quick_key=${quickKey}&link_type=direct_download&response_format=json`, { timeout, headers, validateStatus: () => true })
+    const info = infoRes.data?.response?.file_info
+    const dl = linkRes.data?.response?.links?.[0]?.direct_download
+    if (dl && info) {
+      return { downloadLink: dl, filename: info.filename, filetype: null, size: info.size ? (Number(info.size)/1024/1024).toFixed(2)+' MB' : null, uploaded: info.created, type: pickTypeFromFilename(info.filename) }
+    }
+  } catch(e){ console.log('[mf] API fallo, intento scraping:', e.message) }
+  // 2. Fallback: scraping viejo por si la API falla
   const res = await axios.get(mediafireUrl, {
-    timeout,
-    maxRedirects: 5,
-    headers: {
-      'User-Agent': UA,
-      'Accept-Language': 'en-US,en;q=0.9',
-      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      'Referer': 'https://www.mediafire.com/',
-      'Cache-Control': 'no-cache',
-    },
+    timeout, maxRedirects: 5,
+    headers: { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9', 'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', 'Referer': 'https://www.mediafire.com/', 'Cache-Control': 'no-cache' },
     validateStatus: () => true,
   })
-
-  if (res.status === 403) {
-    throw new Error('MediaFire rechazó la solicitud (HTTP 403). Prueba abrir el enlace desde el navegador.')
-  }
-  if (res.status < 200 || res.status >= 400) {
-    throw new Error(`MediaFire HTTP ${res.status}`)
-  }
+  if (res.status === 403) throw new Error('MediaFire rechazó la solicitud (HTTP 403). Prueba abrir el enlace desde el navegador.')
+  if (res.status < 200 || res.status >= 400) throw new Error(`MediaFire HTTP ${res.status}`)
   const $ = cheerio.load(String(res.data || ''))
   const downloadLinkRaw = $('#downloadButton').attr('href') || $('a#downloadButton').attr('href') || null
   const downloadLink = normalizeUrl(downloadLinkRaw)
-  if (!downloadLink) {
-    throw new Error('Download link not found')
-  }
+  if (!downloadLink) throw new Error('Download link not found')
   const filename = pickFilename($)
   const filetype = pickFiletypeText($)
   const { size, uploaded } = pickDetails($)
