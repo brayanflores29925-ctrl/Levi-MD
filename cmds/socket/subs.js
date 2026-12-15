@@ -104,6 +104,18 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
   if (!id) throw new Error('No se pudo obtener el número del Sub-Bot.');
   ensureDir(subsPath);
   const sessionFolder = path.join(subsPath, id);
+  // FIX: si quedo sesion vieja sin registrar, borrarla. Si no, el codigo sale para llaves viejas y WhatsApp lo rechaza
+  try {
+    const credsP = path.join(sessionFolder, 'creds.json');
+    if (fs.existsSync(credsP)) {
+      const c = JSON.parse(fs.readFileSync(credsP, 'utf8'));
+      if (!c?.registered) {
+        console.log('[CODE FIX] Borrando sesion vieja sin registrar: ' + id);
+        fs.rmSync(sessionFolder, { recursive: true, force: true });
+        fs.mkdirSync(sessionFolder, { recursive: true });
+      }
+    }
+  } catch {}
   const senderId = msg?.sender;
   const { state, saveCreds: saveCredsDB } = await useSQLiteAuthState(sessionFolder);
   const version = await getVersion();
@@ -149,7 +161,7 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
           return;
         }
 
-        let codeGen = await socks.requestPairingCode(phone);
+        let codeGen = await socks.requestPairingCode(id); // id ya normalizado, sin + ni espacios
         codeGen = codeGen.match(/.{1,4}/g)?.join('-') || codeGen;
         pairingRequests.delete(senderId);
 
