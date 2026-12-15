@@ -24,6 +24,40 @@ if (!global.conns) global.conns = new Map();
 const reintentos = {};
 const commandFlags = {};
 const pairingRequests = new Set();
+const reconnectTimers = new Map();
+
+function cancelarReconexion(id) {
+  const key = String(id || '');
+  const timer = reconnectTimers.get(key);
+  if (timer) clearTimeout(timer);
+  reconnectTimers.delete(key);
+}
+
+function programarReconexion(id, callback, delay) {
+  const key = String(id || '');
+  cancelarReconexion(key);
+  const timer = setTimeout(async () => {
+    reconnectTimers.delete(key);
+    try { await callback(); }
+    catch (e) { log.error('[SUBBOT RECONNECT]', e); }
+  }, delay);
+  reconnectTimers.set(key, timer);
+}
+
+function quitarConexion(sock, id) {
+  const key = cleanJid(String(id || ''));
+  if (global.conns instanceof Map) {
+    for (const [k, value] of global.conns.entries()) {
+      if (value === sock || cleanJid(String(k)) === key) global.conns.delete(k);
+    }
+  } else if (Array.isArray(global.conns)) {
+    global.conns = global.conns.filter((value) => value !== sock);
+  } else if (global.conns && typeof global.conns === 'object') {
+    for (const [k, value] of Object.entries(global.conns)) {
+      if (value === sock) delete global.conns[k];
+    }
+  }
+}
 const cleanJid = (jid = '') => jid.replace(/:\d+/, '').split('@')[0];
 const sessionsPath = path.resolve(process.cwd(), 'Sessions');
 const subsPath = path.join(sessionsPath, 'Subs');
@@ -104,20 +138,9 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
   if (!id) throw new Error('No se pudo obtener el número del Sub-Bot.');
   ensureDir(subsPath);
   const sessionFolder = path.join(subsPath, id);
-  // FIX: si quedo sesion vieja sin registrar, borrarla. Si no, el codigo sale para llaves viejas y WhatsApp lo rechaza
-  try {
-    const credsP = path.join(sessionFolder, 'creds.json');
-    if (fs.existsSync(credsP)) {
-      const c = JSON.parse(fs.readFileSync(credsP, 'utf8'));
-      if (!c?.registered) {
-        console.log('[CODE FIX] Borrando sesion vieja sin registrar: ' + id);
-        fs.rmSync(sessionFolder, { recursive: true, force: true });
-        fs.mkdirSync(sessionFolder, { recursive: true });
-      }
-    }
-  } catch {}
   const senderId = msg?.sender;
-  const { state, saveCreds: saveCredsDB } = await useSQLiteAuthState(sessionFolder);
+  cancelarReconexion(id);
+  const { state, saveCreds: saveCredsDB, close: closeAuthDB } = await useSQLiteAuthState(sessionFolder);
   const version = await getVersion();
   let saveCredsTimer = null;
   const saveCreds = () => { clearTimeout(saveCredsTimer); saveCredsTimer = setTimeout(saveCredsDB, 2000); };
@@ -228,6 +251,7 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
   socks.client = client;
   socks.isCode = isCode;
   socks.sessionFolder = sessionFolder;
+  socks.closeAuthDB = closeAuthDB;
   socks.ev.on('creds.update', saveCreds);
   socks.decodeJid = (jid) => {
     if (!jid) return jid;
@@ -239,6 +263,7 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
   };
   let bootTime = Date.now();
   let botReady = false;
+  let closeHandled = false;
   socks.ev.on('messages.upsert', async ({ messages, type }) => {
     if (!botReady) return;
     if (type !== 'notify') return;
@@ -259,6 +284,9 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
   try { await events(socks, msg); } catch (err) { log.ui(chalk.gray(`[ EVENT ERROR  ]  → ${err}`)); }
   socks.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
     if (connection === 'open') {
+      closeHandled = false;
+      cancelarReconexion(id);
+      cancelarReconexion(socks.userId);
       bootTime = Date.now();
       botReady = true;
       socks.uptime = Date.now();
@@ -291,42 +319,61 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
         if (!socks.isCode && commandFlags[socks.senderId]) delete commandFlags[socks.senderId];
       }
     }
-    if (connection === 'close') {
+    if (connection === 'close' && !closeHandled) {
+      closeHandled = true;
       const botId = socks.userId || id;
       const reason = lastDisconnect?.error?.output?.statusCode || lastDisconnect?.reason || 0;
-      remove(socks);
+
+      quitarConexion(socks, botId);
+      clearTimeout(saveCredsTimer);
+
+      try { await saveCredsDB(); }
+      catch (e) { log.warn('[SUBBOT SAVE]', e?.message || e); }
+
+      try { remove(socks); } catch {}
+      try { closeAuthDB?.(); } catch (e) { log.warn('[SUBBOT DB CLOSE]', e?.message || e); }
+
       const isRegistered = Boolean(state.creds?.registered);
       const intentos = reintentos[botId] || 0;
-      reintentos[botId] = intentos + 1;
       const delay = backoffDelay(intentos, 4000, 30000, 1500);
+      const loggedOut = reason === DisconnectReason.loggedOut;
 
-      // Si es un sub-bot YA registrado, NUNCA borrar la sesión por cortes de red o reinicios
       if (isRegistered) {
-        if ([401, 403].includes(reason) && reason === 401 && String(lastDisconnect?.error?.message || '').includes('logged out')) {
-          log.ui(chalk.gray(`[ ✿  ]  SUB-BOT ${botId} Sesión cerrada desde el teléfono. Limpiando.`));
-          try { fs.rmSync(sessionFolder, { recursive: true, force: true }); } catch {}
+        if (loggedOut) {
+          cancelarReconexion(botId);
+          log.ui(chalk.gray(`[ ✿ ] SUB-BOT ${botId}: sesión cerrada. Limpiando.`));
+          try { fs.rmSync(sessionFolder, { recursive: true, force: true }); }
+          catch (e) { log.warn('[SUBBOT CLEAN]', e?.message || e); }
           delete reintentos[botId];
           return;
         }
-        log.ui(chalk.gray(`[ ✿  ]  SUB-BOT ${botId} reconectando sesión existente en ${Math.round(delay/1000)}s...`));
-        setTimeout(() => startSubBot(msg, getClient(client), caption, isCode, phone, chatId, isCommand), delay);
+
+        reintentos[botId] = intentos + 1;
+        log.ui(chalk.gray(`[ ✿ ] SUB-BOT ${botId}: desconexión temporal (${reason}). Reconectando en ${Math.round(delay / 1000)}s.`));
+        programarReconexion(botId, () =>
+          startSubBot(msg, getClient(client), caption, isCode, phone, chatId, isCommand), delay);
         return;
       }
 
-      // Si estaba en fase de pairing (aún no registrado)
       if ([401, 403].includes(reason)) {
         if (intentos < 5) {
-          log.ui(chalk.gray(`[ ✿  ]  SUB-BOT ${botId} Pairing en progreso (${reason}) intento ${intentos}/5 → Reintentando en ${Math.round(delay/1000)}s...`));
-          setTimeout(() => startSubBot(msg, getClient(client), caption, isCode, phone, chatId, isCommand), delay);
+          reintentos[botId] = intentos + 1;
+          log.ui(chalk.gray(`[ ✿ ] SUB-BOT ${botId}: pairing pendiente. Reintento ${intentos + 1}/5.`));
+          programarReconexion(botId, () =>
+            startSubBot(msg, getClient(client), caption, isCode, phone, chatId, isCommand), delay);
         } else {
-          log.ui(chalk.gray(`[ ✿  ]  SUB-BOT ${botId} Código de pairing expirado. Limpiando temporales.`));
-          try { fs.rmSync(sessionFolder, { recursive: true, force: true }); } catch (e) {}
+          cancelarReconexion(botId);
+          log.ui(chalk.gray(`[ ✿ ] SUB-BOT ${botId}: pairing expirado. Limpiando sesión temporal.`));
+          try { fs.rmSync(sessionFolder, { recursive: true, force: true }); } catch {}
           delete reintentos[botId];
         }
         return;
       }
-      log.ui(chalk.gray(`[ ✿  ]  SUB-BOT ${botId} desconectado (${reason}), reconectando en ${Math.round(delay/1000)}s...`));
-      setTimeout(() => startSubBot(msg, getClient(client), caption, isCode, phone, chatId, isCommand), delay);
+
+      reintentos[botId] = intentos + 1;
+      log.ui(chalk.gray(`[ ✿ ] SUB-BOT ${botId}: desconectado (${reason}). Reconectando en ${Math.round(delay / 1000)}s.`));
+      programarReconexion(botId, () =>
+        startSubBot(msg, getClient(client), caption, isCode, phone, chatId, isCommand), delay);
     }
 
     // ── Envío de Código QR (TODO EN UN SOLO MENSAJE CON QR GENERADO) ──
@@ -377,13 +424,14 @@ export default {
     }
     ensureDir(subsPath);
     const allSubs = fs.readdirSync(subsPath, { withFileTypes: true })
-      .filter((dir) => dir.isDirectory() && fs.existsSync(path.join(subsPath, dir.name, 'creds.json')))
+      .filter((dir) => dir.isDirectory() && (fs.existsSync(path.join(subsPath, dir.name, 'auth.db')) || fs.existsSync(path.join(subsPath, dir.name, 'creds.json'))))
       .map((dir) => dir.name);
     const activeSubNumbers = new Set();
-    if (global.conns && Array.isArray(global.conns)) {
-      for (const conn of global.conns) {
-        if (conn?.user?.id) activeSubNumbers.add(conn.user.id.split(':')[0]);
-      }
+    const connections = global.conns instanceof Map
+      ? [...global.conns.values()]
+      : Array.isArray(global.conns) ? global.conns : Object.values(global.conns || {});
+    for (const conn of connections) {
+      if (conn?.user?.id) activeSubNumbers.add(cleanJid(conn.user.id));
     }
     const control = leerControl();
     if (!control.enabled) {
