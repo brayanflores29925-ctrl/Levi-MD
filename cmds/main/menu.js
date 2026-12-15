@@ -90,6 +90,7 @@ const CAT_LABELS = {
   clan: "CLAN",
   fun: "DIVERSIÓN",
   gacha: "GACHA & RPG",
+  planes: "💎 PLANES",
   group: "GRUPOS & ADMIN",
   navidad: "🎄 NAVIDAD",
   profile: "PERFIL",

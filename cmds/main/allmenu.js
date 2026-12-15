@@ -58,6 +58,7 @@ const CAT_LABELS = {
   games: "JUEGOS",
   fun: "DIVERSIÓN",
   gacha: "GACHA & RPG",
+  planes: "💎 PLANES",
   group: "GRUPOS & ADMIN",
   navidad: "🎄 NAVIDAD",
   profile: "PERFIL",
