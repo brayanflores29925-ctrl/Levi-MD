@@ -66,7 +66,8 @@ export function puedeCrearSubbot(activos = 0) {
 
 export function activosDeConns(conns) {
   const numeros = new Set();
-  for (const conn of Array.isArray(conns) ? conns : []) {
+  const lista = conns instanceof Map ? [...conns.values()] : Array.isArray(conns) ? conns : [];
+  for (const conn of lista) {
     const id = conn?.user?.id;
     if (id) numeros.add(String(id).split(':')[0].split('@')[0]);
   }

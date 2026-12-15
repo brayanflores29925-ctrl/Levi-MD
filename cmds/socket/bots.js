@@ -26,8 +26,8 @@ function getBotsFromFolder(folderPath) {
 
 function getActiveBotNumbers() {
   const activeJids = new Set();
-  if (!Array.isArray(global.conns)) return activeJids;
-  for (const conn of global.conns) {
+  const lista = global.conns instanceof Map ? [...global.conns.values()] : Array.isArray(global.conns) ? global.conns : [];
+  for (const conn of lista) {
     const number = cleanNumber(conn?.user?.id || conn?.userId || '');
     if (number) activeJids.add(number);
   }

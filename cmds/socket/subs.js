@@ -252,7 +252,7 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
         if (!raw?.message || raw.key?.remoteJid === 'status@broadcast') continue;
         if ((raw.messageTimestamp * 1000) < bootTime - 15_000) continue;
         if (raw.message.ephemeralMessage) raw.message = raw.message.ephemeralMessage.message;
-        const m = await smsg(socks, raw);
+        await globalThis.__shinRouter?.handle(socks, raw);
       } catch (e) { log.ui(e); }
     }
   });
