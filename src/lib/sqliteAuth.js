@@ -141,5 +141,6 @@ export function useSQLiteAuthState(sessionDir) {
       stmts.clearKeys.run()
       stmts.credsUpsert.run('__creds__', JSON.stringify(initAuthCreds(), BufferJSON.replacer))
     },
+    close: () => db.close(),
   }
 }
