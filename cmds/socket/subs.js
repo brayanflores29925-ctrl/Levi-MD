@@ -135,14 +135,15 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
   });
   patchGroupMetadata(socks);
   console.log('[CODE DEBUG] isCode=' + String(isCode) + ' phone=' + String(phone) + ' chatId=' + String(chatId) + ' senderId=' + String(senderId));
-  // Solicitar el código una sola vez, cuando el WebSocket esté abierto.
-  if (isCode && phone && socks.client && chatId && senderId) {
-    setTimeout(async () => {
+  // RAPIDO como los demas bots: pedir codigo apenas abre, sin esperar 3s
+  if (isCode && phone && chatId && senderId) {
+    // Limpiar bloqueo viejo si quedo trabado
+    pairingRequests.delete(senderId);
+    socks.ev.on('connection.update', async ({ connection }) => {
+      if (connection !== 'open' && connection !== 'connecting') return;
       if (!commandFlags[senderId] || pairingRequests.has(senderId)) return;
       pairingRequests.add(senderId);
-
       try {
-        await socks.waitForSocketOpen();
 
         if (!commandFlags[senderId]) {
           pairingRequests.delete(senderId);
@@ -194,7 +195,7 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
           if (sentMsgKey) {
             try { await socks.client.sendMessage(chatId, { delete: sentMsgKey }); } catch {}
           }
-        }, 60000);
+        }, 15000);
       } catch (e) {
         pairingRequests.delete(senderId);
         if (commandFlags[senderId]) {
@@ -207,7 +208,7 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
           delete commandFlags[senderId];
         }
       }
-    }, 3000);
+    });
   }
   socks.msgRetryCounterCache = msgRetryCounterCache;
   socks.isCommand = isCommand;
@@ -343,7 +344,7 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
           if (msgQR?.key) {
             try { await socks.client.sendMessage(chatId, { delete: msgQR.key }); } catch {}
           }
-        }, 60000);
+        }, 15000);
       } catch (err) { log.error('[QR Error]', err); }
     }
   });
@@ -401,9 +402,9 @@ export default {
         yaAviso = true;
         delete commandFlags[msg.sender];
         // No borramos tu bot que ya tenes, solo liberamos el intento
-        try { await sock.sendMessage(msg.chat, {text: '⏳ WhatsApp está tardando más de 60s en dar el código. No se borró tu bot. Esperá un toque y poné .code de nuevo.'}); } catch {}
+        try { await sock.sendMessage(msg.chat, {text: '⏳ WhatsApp está tardando más de 15s en dar el código. No se borró tu bot. Esperá un toque y poné .code de nuevo.'}); } catch {}
       }
-    }, 60000);
+    }, 15000);
     try {
       await startSubBot(msg, sock, '', isCode, phone, msg.chat, true);
     } catch (e) {
