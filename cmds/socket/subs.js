@@ -140,9 +140,10 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
     // Limpiar bloqueo viejo si quedo trabado
     pairingRequests.delete(senderId);
     socks.ev.on('connection.update', async ({ connection }) => {
-      if (connection !== 'open' && connection !== 'connecting') return;
+      if (connection !== 'open') return;
       if (!commandFlags[senderId] || pairingRequests.has(senderId)) return;
       pairingRequests.add(senderId);
+      // Ya pedimos codigo, no volver a pedir aunque llegue otro evento open
       try {
 
         if (!commandFlags[senderId]) {
