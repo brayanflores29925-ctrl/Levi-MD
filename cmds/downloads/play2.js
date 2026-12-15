@@ -7,14 +7,15 @@ import { resolveYtdlpBinary } from "#lib/fastFetch";
 const execFileAsync = promisify(execFile);
 function fmtDur(s){ if(!s) return "—"; if(typeof s==="string" && s.includes(":")) return s; s=Number(s); if(isNaN(s)) return "—"; const m=Math.floor(s/60), ss=String(s%60).padStart(2,"0"), h=Math.floor(m/60); return h?`${h}:${String(m%60).padStart(2,"0")}:${ss}`:`${m}:${ss}`; }
 function fmtViews(v){ if(!v) return "—"; const n=Number(String(v).replace(/[^0-9]/g,"")); return isNaN(n)?String(v):n.toLocaleString("en-US"); }
+function cookiesArgs(){ const p = path.join(process.cwd(), "cookies.txt"); return fs.existsSync(p) ? ["--cookies", p] : []; }
 async function buscarVideoYtdlp(query){
   const bin = await resolveYtdlpBinary() || "yt-dlp";
-  const cookiesPath = path.join(process.cwd(), "cookies.txt");
   let stdout;
-  try{ const cArgs = fs.existsSync(cookiesPath) ? ["--cookies", cookiesPath] : []; ({ stdout } = await execFileAsync(bin, ["--no-warnings", ...cArgs, "--skip-download","--no-playlist","--dump-single-json", `ytsearch5:${query}`], { timeout: 45000, maxBuffer: 8*1024*1024, env: process.env })); }
-  catch{ ({ stdout } = await execFileAsync(bin, ["--no-warnings", "--skip-download","--no-playlist","--dump-single-json", `ytsearch5:${query}`], { timeout: 45000, maxBuffer: 8*1024*1024, env: process.env })); }
+  try{ ({ stdout } = await execFileAsync(bin, ["--no-warnings", ...cookiesArgs(), "--skip-download","--no-playlist","--dump-single-json", `ytsearch5:${query}`], { timeout: 45000, maxBuffer: 8*1024*1024, env: process.env })); }
+  catch(e){ ({ stdout } = await execFileAsync(bin, ["--no-warnings", "--skip-download","--no-playlist","--dump-single-json", `ytsearch5:${query}`], { timeout: 45000, maxBuffer: 8*1024*1024, env: process.env })); }
   const data = JSON.parse(stdout);
   const lista = data.entries?.filter(v=>v.id) || [data];
+  if(!lista.length) return null;
   const palabras = query.toLowerCase().split(/\s+/).filter(w=>w.length>2);
   let video = lista[0], mejor=-1;
   for(const v of lista){ const tit=(v.title||"").toLowerCase(); let puntos=0; for(const w of palabras) if(tit.includes(w)) puntos++; if((v.duration||0)>3600) puntos-=3; if(puntos>mejor){ mejor=puntos; video=v; } }
@@ -40,7 +41,16 @@ export default {
       if(!info.thumbnail && info.videoId) info.thumbnail = `https://i.ytimg.com/vi/${info.videoId}/hqdefault.jpg`;
       const titulo = info.title || q;
       const texto = `「✪」 ${titulo}\n\nⴵ Duración: ${fmtDur(info.duration)}\n✐ Canal: ${info.channel||info.uploader||"—"}\n👁 Vistas: ${fmtViews(info.views)}\n🜸 Link: ${url}\n\n📥 Descargando video...`;
-      const descargaPromise = (async()=>{ try{ return await descargarVideoApis(url); }catch(e1){ try{ const bin2 = await resolveYtdlpBinary()||"yt-dlp"; const { stdout } = await execFileAsync(bin2, ["--no-warnings","-f","18/best[height<=360][ext=mp4]/best[ext=mp4]/best","-o","-",url], { timeout: 120000, maxBuffer: 400*1024*1024, encoding: "buffer", env: process.env }); if(stdout?.length) return { buffer: Buffer.from(stdout), calidad: "360p" }; }catch{} throw e1; } })();
+      const descargaPromise = (async()=>{
+        // 1) Intentar con yt-dlp + cookies (igual que .play)
+        try{
+          const bin2 = await resolveYtdlpBinary()||"yt-dlp";
+          const { stdout } = await execFileAsync(bin2, ["--no-warnings", ...cookiesArgs(), "-f","18/best[height<=360][ext=mp4]/best[ext=mp4]/best","-o","-",url], { timeout: 120000, maxBuffer: 400*1024*1024, encoding: "buffer", env: process.env });
+          if(stdout?.length) return { buffer: Buffer.from(stdout), calidad: "360p" };
+        }catch(e){ console.log("[PLAY2] yt-dlp con cookies fallo, probando API", e.message); }
+        // 2) Fallback API
+        return await descargarVideoApis(url);
+      })();
       try{ if(info.thumbnail) await sock.sendMessage(ctx.chatId, { image: { url: info.thumbnail }, caption: texto }, { quoted: ctx.full }); else throw new Error("sin thumb"); }catch{ await sock.sendMessage(ctx.chatId, { text: texto }, { quoted: ctx.full }); }
       const resultado = await descargaPromise;
       const buffer = resultado?.buffer;
