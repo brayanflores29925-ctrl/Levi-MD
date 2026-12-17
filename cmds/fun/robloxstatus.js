@@ -1,6 +1,16 @@
 /** SPDX-License-Identifier: AGPL-3.0-only */
 import axios from 'axios';
-const RBX = axios.create({ timeout: 15000 });
+const RBX = axios.create({ timeout: 15000, headers: { 'User-Agent': 'Mozilla/5.0' } });
+RBX.interceptors.response.use(r => r, async e => {
+  const cfg = e.config;
+  if (e.response?.status === 429 && cfg && !cfg._retry) {
+    cfg._retry = true;
+    const espera = Number(e.response.headers?.['retry-after'] || 3) * 1000;
+    await new Promise(r => setTimeout(r, Math.min(espera, 8000)));
+    return RBX(cfg);
+  }
+  throw e;
+});
 export default {
   command: ['robloxstatus'],
   category: 'fun',
