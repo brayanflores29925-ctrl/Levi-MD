@@ -57,7 +57,7 @@ export async function descargarBuffer(url, timeoutMs = 5000) {
 
 
 // ── Caché de audio: RAM y disco ─────────────────────────────
-const MAX_MB_AUDIO = 50 * 1024 * 1024;
+const MAX_MB_AUDIO = 100 * 1024 * 1024;
 
 const MB = 1024 * 1024;
 
@@ -332,12 +332,13 @@ async function prepararAudioProcesado(job) {
 
   const audioDescargado = await descargarAudioSmart(job);
   const buffer = audioDescargado.buffer;
-  if (buffer.length > MAX_MB_AUDIO) throw new Error("Archivo muy grande (>50MB)");
+  if (buffer.length > MAX_MB_AUDIO) throw new Error("Archivo muy grande (>100MB)");
 
   let procesadoBuffer = buffer;
   let durSegundos = audioDescargado.seconds || parseDurationSeconds(job.duration);
 
   try {
+    if (durSegundos > 1200) throw new Error('largo: sin procesar');
     const p = await processMp3ForWhatsApp(
       buffer,
       title,

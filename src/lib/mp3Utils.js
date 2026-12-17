@@ -261,7 +261,7 @@ export async function processMp3ForWhatsApp(inputBuffer, titulo, artista = DEFAU
   const safeTitle = String(titulo || 'Audio').slice(0, 200);
 
   // ── Vía rápida: remux para audio limpio o CDN válido ──
-  if (origen === 'local' || origen === 'cdn' || origen === 'turbo-cdn' || isMp3Valid(inputBuffer)) {
+  if (origen === 'local' || origen === 'raw-local' || origen === 'soundcloud' || origen === 'cdn' || origen === 'turbo-cdn' || isMp3Valid(inputBuffer)) {
     const rapido = await remuxConPortada(inputBuffer, safeTitle, artista, coverPath, secondsHint);
     if (rapido) return rapido;
     log.info('[mp3Utils] remux no válido → recodificación completa de respaldo');
