@@ -12,7 +12,7 @@ import exif from '#core/exif';
 import db from '../../src/services/ginko-db.js';
 import { withLimit } from '#lib/limits';
 import { state } from '#lib/theme';
-const { writeExif } = exif;
+const { attachExifToWebp } = exif;
 
 export default {
   command: ['sticker', 's'],
@@ -54,11 +54,10 @@ export default {
         else if (effectArgs[arg]) effects.push({ type: 'effect', value: effectArgs[arg] });
       }
       const sendWebpWithExif = async (webpBuffer) => {
-        const media = { mimetype: 'webp', data: webpBuffer };
         const metadata = { packname: pack, author: author, categories: [''] };
-        const stickerPath = await writeExif(media, metadata);
-        await sock.sendMessage(msg.chat, { sticker: { url: stickerPath } }, { quoted: msg });
-        fs.unlinkSync(stickerPath);
+        let stickerBuf = webpBuffer;
+        try { stickerBuf = await attachExifToWebp(webpBuffer, metadata); } catch {}
+        await sock.sendMessage(msg.chat, { sticker: stickerBuf }, { quoted: msg });
       };
       const convertToGif = async (inputPath) => {
         const gifPath = `./tmp/conv-${Date.now()}.gif`;
@@ -131,7 +130,7 @@ export default {
         }
       } else if (/video/.test(mime)) {
         if ((quoted.msg || quoted).seconds > 20) {
-          return msg.reply('《✧》 El video no puede ser muy largo');
+          return sock.reply(msg.chat, '《✧》 El video no puede ser muy largo', msg);
         }
         let buffer = await quoted.download();
         const inputPath = `./tmp/video-${Date.now()}.mp4`;
@@ -164,7 +163,7 @@ export default {
         return sock.reply(msg.chat, `《✧》 Por favor, envía una imagen, video, sticker o URL para hacer un sticker.\n> Usa *${usedPrefix + command} -list* para ver formas y efectos`, msg);
       }
     } catch (e) {
-      return msg.reply(state('error', { detail: e.message }));
+      return sock.reply(msg.chat, state('error', { detail: e.message }), msg);
     }
     })
   }

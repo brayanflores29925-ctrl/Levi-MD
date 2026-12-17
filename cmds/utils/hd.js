@@ -25,25 +25,25 @@ export default {
       const q = msg.quoted || msg
       const mime = q?.mimetype || q?.msg?.mimetype || ''
       if (!mime)
-        return msg.reply(`《✧》 Responde a una *imagen* con:\n${usedPrefix + command}`)
+        return sock.reply(msg.chat, `《✧》 Responde a una *imagen* con:\n${usedPrefix + command}`, msg)
       if (!/^image\/(jpe?g|png|webp)$/i.test(mime))
-        return msg.reply(`《✧》 El formato *${mime}* no es compatible`)
+        return sock.reply(msg.chat, `《✧》 El formato *${mime}* no es compatible`, msg)
       const buffer = await q.download?.()
       if (!buffer || !Buffer.isBuffer(buffer) || buffer.length < 10)
-        return msg.reply('《✧》 No se pudo descargar la imagen')
+        return sock.reply(msg.chat, '《✧》 No se pudo descargar la imagen', msg)
       const ft = await safeFileType(buffer)
       const resolvedMime = ft?.mime || mime
       if (!/^image\/(jpe?g|png|webp)$/i.test(resolvedMime))
-        return msg.reply(`《✧》 El formato *${resolvedMime}* no es compatible`)
+        return sock.reply(msg.chat, `《✧》 El formato *${resolvedMime}* no es compatible`, msg)
       const result = await vectorinkEnhanceFromBuffer(buffer, resolvedMime)
       if (!result?.ok || !result?.buffer) {
-        const msg = result?.error?.code || result?.error?.step || result?.error?.message || 'error desconocido'
-        return msg.reply(`《✧》 No se pudo *mejorar* la imagen (${msg})`)
+        const errMsg = result?.error?.code || result?.error?.step || result?.error?.message || 'error desconocido'
+        return sock.reply(msg.chat, `《✧》 No se pudo *mejorar* la imagen (${errMsg})`, msg)
       }
       await sock.sendMessage(msg.chat, { image: result.buffer, caption: '' }, { quoted: msg })
     } catch (e) {
       log.error(e)
-      await msg.reply(`> Ocurrió un error inesperado ejecutando *${usedPrefix + command}*.\n> [Error: *${e?.message || String(e)}*]`)
+      await sock.reply(msg.chat, `> Ocurrió un error inesperado ejecutando *${usedPrefix + command}*.\n> [Error: *${e?.message || String(e)}*]`, msg)
     }
     })
   }

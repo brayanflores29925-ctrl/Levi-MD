@@ -131,4 +131,5 @@ export default {
   videoToWebp,
   writeExifImg,
   writeExifVid,
+  attachExifToWebp,
 };
