@@ -13,11 +13,11 @@ export default {
       const id = r.data[0].id;
       const [{ data: p }, { data: av }, { data: f1 }, { data: f2 }, { data: f3 }, { data: pr }] = await Promise.all([
         RBX.get(`https://users.roblox.com/v1/users/${id}`),
-        RBX.get(`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${id}&size=420x420&format=Png&isCircular=false`),
+        RBX.get(`https://thumbnails.roblox.com/v1/users/avatar?userIds=${id}&size=420x420&format=Png&isCircular=false`),
         RBX.get(`https://friends.roblox.com/v1/users/${id}/friends/count`),
         RBX.get(`https://friends.roblox.com/v1/users/${id}/followers/count`),
         RBX.get(`https://friends.roblox.com/v1/users/${id}/followings/count`),
-        RBX.post('https://presence.roblox.com/v1/presence/users', { userIds: [id] })
+        RBX.post('https://presence.roblox.com/v1/presence/users', { userIds: [id] }).catch(() => ({ data: { userPresences: [] } }))
       ]);
       const pres = pr.userPresences[0];
       const estado = { 0: '🔴 Offline', 1: '🟢 Online', 2: '🎮 Jugando', 3: '🛠️ En Studio' }[pres?.userPresenceType] || 'Desconocido';
