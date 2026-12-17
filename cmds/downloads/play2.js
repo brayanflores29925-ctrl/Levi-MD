@@ -11,8 +11,8 @@ function cookiesArgs(){ const p = path.join(process.cwd(), "cookies.txt"); retur
 async function buscarVideoYtdlp(query){
   const bin = await resolveYtdlpBinary() || "yt-dlp";
   let stdout;
-  try{ ({ stdout } = await execFileAsync(bin, ["--no-warnings", ...cookiesArgs(), "--skip-download","--no-playlist","--dump-single-json", `ytsearch5:${query}`], { timeout: 45000, maxBuffer: 8*1024*1024, env: process.env })); }
-  catch(e){ ({ stdout } = await execFileAsync(bin, ["--no-warnings", "--skip-download","--no-playlist","--dump-single-json", `ytsearch5:${query}`], { timeout: 45000, maxBuffer: 8*1024*1024, env: process.env })); }
+  try{ ({ stdout } = await execFileAsync(bin, ["--no-warnings", ...cookiesArgs(), "--skip-download","--no-playlist","--flat-playlist","--dump-single-json", `ytsearch5:${query}`], { timeout: 45000, maxBuffer: 8*1024*1024, env: process.env })); }
+  catch(e){ ({ stdout } = await execFileAsync(bin, ["--no-warnings", "--skip-download","--no-playlist","--flat-playlist","--dump-single-json", `ytsearch5:${query}`], { timeout: 45000, maxBuffer: 8*1024*1024, env: process.env })); }
   const data = JSON.parse(stdout);
   const lista = data.entries?.filter(v=>v.id) || [data];
   if(!lista.length) return null;
