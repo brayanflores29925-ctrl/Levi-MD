@@ -35,13 +35,36 @@ function limpiarHtml(texto = "") {
     .trim();
 }
 
-async function iaTexto(prompt) {
-  const res = await pedir(`https://text.pollinations.ai/${encodeURIComponent(prompt)}?model=openai`, {
-    headers: { Accept: "text/plain" },
+async function iaChat(url, model, prompt) {
+  const res = await pedir(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }] }),
   });
-  const texto = (await res.text()).trim();
+  const data = await res.json();
+  const texto = data?.choices?.[0]?.message?.content?.trim();
   if (!texto) throw new Error("La IA no devolvió respuesta.");
   return texto;
+}
+
+async function iaTexto(prompt) {
+  const intentos = [
+    () => iaChat("https://api.kilo.ai/api/gateway/chat/completions", "kilo-auto/free", prompt),
+    () => iaChat("https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions", "gpt-oss-120b", prompt),
+    async () => {
+      const res = await pedir(`https://text.pollinations.ai/${encodeURIComponent(prompt)}?model=openai-fast`, {
+        headers: { Accept: "text/plain" },
+      });
+      const texto = (await res.text()).trim();
+      if (!texto) throw new Error("La IA no devolvió respuesta.");
+      return texto;
+    },
+  ];
+  let ultimoError;
+  for (const intento of intentos) {
+    try { return await intento(); } catch (e) { ultimoError = e; }
+  }
+  throw ultimoError || new Error("La IA no devolvió respuesta.");
 }
 
 const signos = [
