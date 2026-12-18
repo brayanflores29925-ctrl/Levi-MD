@@ -134,3 +134,5 @@ El laboratorio de Termux usa un directorio temporal y simula las variables del e
 [AGPL-3.0-only](LICENSE). Consulta [NOTICE](NOTICE) para la atribución y los términos aplicables.
 
 Basado en Shin-MD por riokuroxi-svg — https://github.com/riokuroxi-svg/Shin-MD
+
+grupo oficial https://chat.whatsapp.com/EIUm1G9DrrzB440yROjOEq?s=cl&p=a&iam=2
