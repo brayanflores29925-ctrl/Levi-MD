@@ -26,8 +26,6 @@ import {
   textoPlano,
 } from "../../src/lib/creadores.js";
 
-const CREDITO = "Basado en Shin-MD por riokuroxi-svg";
-const REPO = "https://github.com/riokuroxi-svg/Shin-MD";
 
 export default {
   name: "creadores",
@@ -64,8 +62,6 @@ export default {
       // un salto dentro de una sola entrada rompe el borde.
       ...creadores.flatMap((c) => [`✨ *${c.nombre}* — creador`, `📱 +${c.numero}`]),
       "───────────────",
-      `*${CREDITO}*`,
-      `📥 ${REPO}`,
     ].filter(Boolean);
 
     const cuerpo = boxMain("Dueño y creadores", lineas);

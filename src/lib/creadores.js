@@ -154,7 +154,6 @@ export function leerCreadores({ env = process.env, base = process.cwd() } = {}) 
   // 4) Por defecto si no hay nada configurado
   if (!salida.length) {
     meter("50495939120", "Creador", "dueño");
-    meter("51900398874", "Colaborador", "colaborador");
     meter("50494874330", "Segundo dueño", "segundo dueño");
   }
 
