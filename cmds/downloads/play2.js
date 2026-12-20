@@ -1,4 +1,4 @@
-import { getVideoInfo, getVideoId, descargarVideoApis, prepararYtdlp, sanitizeFilename, esMp4Valido } from "#lib/play-fuentes";
+import { getVideoInfo, getVideoId, descargarVideoApis, prepararYtdlp, sanitizeFilename, esMp4Valido, descargarVideoYtdlp } from "#lib/play-fuentes";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import fs from "node:fs";
@@ -51,29 +51,8 @@ export default {
       const titulo = info.title || q;
       const texto = `「✪」 ${titulo}\n\nⴵ Duración: ${fmtDur(info.duration)}\n✐ Canal: ${info.channel||info.uploader||"—"}\n👁 Vistas: ${fmtViews(info.views)}\n🜸 Link: ${url}\n\n📥 Descargando video...`;
       const descargaPromise = (async()=>{
-        // 1) yt-dlp + cookies a archivo: WhatsApp admite documento hasta 2GB
-        const dir = path.join(process.cwd(), "cache", "play-video");
-        fs.mkdirSync(dir, { recursive: true });
-        const salida = path.join(dir, `${info.videoId || Date.now()}.%(ext)s`);
-        try{
-          const bin2 = await resolveYtdlpBinary()||"yt-dlp";
-          await execFileAsync(bin2, ["--no-warnings", ...cookiesArgs(), "--no-playlist",
-            "-f","bv*[height<=360][ext=mp4]+ba[ext=m4a]/18/bv*[height<=360]+ba/b[height<=360]/b",
-            "--merge-output-format","mp4","--max-filesize","2G","-o",salida,url],
-            { timeout: 30*60*1000, maxBuffer: 16*1024*1024, env: process.env });
-          const archivo = fs.readdirSync(dir).find(f => f.startsWith(info.videoId || "") && /\.(mp4|mkv|webm)$/i.test(f));
-          if(archivo){
-            const ruta = path.join(dir, archivo);
-            const peso = fs.statSync(ruta).size;
-            if(peso > 2*1024*1024*1024){ fs.rmSync(ruta,{force:true}); throw new Error(`Pesa ${(peso/1073741824).toFixed(2)} GB, pasa los 2 GB que admite WhatsApp como documento.`); }
-            return { ruta, peso, calidad: "360p" };
-          }
-          throw new Error("yt-dlp no dejo archivo");
-        }catch(e){
-          if(String(e.message).includes("2 GB")) throw e;
-          console.log("[PLAY2] yt-dlp con cookies fallo, probando API", e.message);
-        }
-        // 2) Fallback API, solo si yt-dlp fallo de verdad
+        const r = await descargarVideoYtdlp(url);
+        if (r?.buffer?.length) return { buffer: r.buffer, peso: r.buffer.length, calidad: r.calidad || "480p" };
         return await descargarVideoApis(url);
       })();
       try{ if(info.thumbnail) await sock.sendMessage(ctx.chatId, { image: { url: info.thumbnail }, caption: texto }, { quoted: ctx.full }); else throw new Error("sin thumb"); }catch{ await sock.sendMessage(ctx.chatId, { text: texto }, { quoted: ctx.full }); }
