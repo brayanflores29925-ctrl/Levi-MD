@@ -97,7 +97,11 @@ export function leerArchivo(base = process.cwd()) {
     const lista = Array.isArray(crudo) ? crudo : crudo?.creadores;
     if (!Array.isArray(lista)) return [];
     return lista
-      .map((x) => (typeof x === "string" ? parsearEntrada(x) : parsearEntrada(`${x?.numero}:${x?.nombre ?? ""}`)))
+      .map((x) => {
+        const e = typeof x === "string" ? parsearEntrada(x) : parsearEntrada(`${x?.numero}:${x?.nombre ?? ""}`);
+        if (e && typeof x === "object" && x?.rol) e.rol = x.rol;
+        return e;
+      })
       .filter(Boolean);
   } catch {
     return [];
@@ -145,7 +149,14 @@ export function leerCreadores({ env = process.env, base = process.cwd() } = {}) 
   for (const e of parsearLista(env.OWNERS || "")) meter(e.numero, e.nombre, "creador");
 
   // 3) Los añadidos con .addowner
-  for (const e of leerArchivo(base)) meter(e.numero, e.nombre, "creador");
+  for (const e of leerArchivo(base)) meter(e.numero, e.nombre, e.rol || "creador");
+
+  // 4) Por defecto si no hay nada configurado
+  if (!salida.length) {
+    meter("50495939120", "Creador", "dueño");
+    meter("51900398874", "Colaborador", "colaborador");
+    meter("50494874330", "Segundo dueño", "segundo dueño");
+  }
 
   return salida;
 }
