@@ -417,11 +417,21 @@ export default {
       let card;
       if (usarBotones) {
         let imgBuf = thumbnail ? await descargarBuffer(thumbnail, 5000) : null;
-        const esJpg = (b) => b?.length > 1000 && b[0] === 0xFF && b[1] === 0xD8;
-        if (!esJpg(imgBuf) && foundVid) {
-          // Respaldo: la miniatura simple de YouTube casi nunca falla
-          const fb = await descargarBuffer(`https://i.ytimg.com/vi/${foundVid}/hqdefault.jpg`, 8000).catch(() => null);
-          if (esJpg(fb)) imgBuf = fb;
+        const esImagenValida = (b) => {
+          if (!Buffer.isBuffer(b) || b.length < 1000) return false;
+          const jpg = b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF;
+          const png = b.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+          const webp = b.toString("ascii", 0, 4) === "RIFF" &&
+                       b.toString("ascii", 8, 12) === "WEBP";
+          return jpg || png || webp;
+        };
+
+        if (!esImagenValida(imgBuf) && foundVid) {
+          const fb = await descargarBuffer(
+            `https://i.ytimg.com/vi/${foundVid}/hqdefault.jpg`, 8000
+          ).catch(() => null);
+          if (esImagenValida(fb)) imgBuf = fb;
+          else imgBuf = null;
         }
         const r = await sendNativeQuickReply({
           sock,
