@@ -416,7 +416,11 @@ export default {
 
       let card;
       if (usarBotones) {
-        const imgBuf = thumbnail ? await descargarBuffer(thumbnail, 5000) : null;
+        let imgBuf = thumbnail ? await descargarBuffer(thumbnail, 5000) : null;
+        if (!imgBuf && foundVid) {
+          // Respaldo: la miniatura simple de YouTube casi nunca falla
+          imgBuf = await descargarBuffer(`https://i.ytimg.com/vi/${foundVid}/hqdefault.jpg`, 8000).catch(() => null);
+        }
         const r = await sendNativeQuickReply({
           sock,
           jid: ctx.chatId,
