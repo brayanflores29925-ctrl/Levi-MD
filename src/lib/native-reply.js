@@ -88,7 +88,8 @@ export async function sendNativeQuickReply({
             mediaMessage = prepared?.imageMessage || null;
           }
         }
-      } catch {
+      } catch (e) {
+        console.log('[NATIVE-REPLY] fallo imagen:', String(e?.message||e).slice(0,300));
         mediaMessage = null;
       }
     }
