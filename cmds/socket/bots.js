@@ -7,6 +7,7 @@
 import fs from 'fs';
 import path from 'path';
 import db from '../../src/services/ginko-db.js';
+import { conexionesDe, sesionSubbotExiste } from '../../src/lib/control-subbots.js';
 
 const sessionsPath = path.resolve(process.cwd(), 'Sessions');
 const subsPath = path.join(sessionsPath, 'Subs');
@@ -19,14 +20,14 @@ function ensureDir(dir) {
 function getBotsFromFolder(folderPath) {
   if (!fs.existsSync(folderPath)) return [];
   return fs.readdirSync(folderPath, { withFileTypes: true })
-    .filter((dir) => dir.isDirectory() && fs.existsSync(path.join(folderPath, dir.name, 'creds.json')))
+    .filter((dir) => dir.isDirectory() && sesionSubbotExiste(path.join(folderPath, dir.name)))
     .map((dir) => cleanNumber(dir.name))
     .filter(Boolean);
 }
 
 function getActiveBotNumbers() {
   const activeJids = new Set();
-  const lista = global.conns instanceof Map ? [...global.conns.values()] : Array.isArray(global.conns) ? global.conns : [];
+  const lista = conexionesDe(global.conns);
   for (const conn of lista) {
     const number = cleanNumber(conn?.user?.id || conn?.userId || '');
     if (number) activeJids.add(number);

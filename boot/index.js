@@ -464,6 +464,12 @@ async function main() {
       } catch (e) {
         log.error("Events registration: " + (e.message || e));
       }
+      try {
+        const { restaurarSubbots } = await import("../cmds/socket/subs.js");
+        await restaurarSubbots(s);
+      } catch (e) {
+        log.warn("Sub-bots: no se pudieron restaurar (" + (e.message || e) + ")");
+      }
       log.success("Bot listo ✓");
       console.log("");
       console.log(panelListo({

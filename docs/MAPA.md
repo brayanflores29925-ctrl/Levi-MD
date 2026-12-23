@@ -34,19 +34,19 @@ para y dice la orden exacta que hay que escribir.
 | `assets/` | 8 | Imágenes y sonidos que el bot envía (menús, avatares, portadas). |
 | `bin/` | — | Temporales de herramientas externas (`yt-dlp` y compañía). Vacía en el repositorio. |
 | `boot/` | 1 | El arranque: licencia, banner, vinculación y carga de servicios. Un solo archivo, en orden. |
-| `cmds/` | 308 | Los comandos de WhatsApp, uno por archivo. Se cargan en caliente: aquí no hay `import` que los una. |
+| `cmds/` | 314 | Los comandos de WhatsApp, uno por archivo. Se cargan en caliente: aquí no hay `import` que los una. |
 | `data/` | — | La base de datos del bot y su respaldo JSON. Se crea sola. |
 | `docs/` | 9 | Documentación para quien lee y para quien toca el código. |
 | `logs/` | — | El registro diario del bot. |
 | `media/` | — | Temporales de descargas y conversiones. Se vacían solos. |
 | `scripts/` | 20 | Herramientas de mantenimiento (arranque, publicación, pruebas, auditorías). No las usa el bot al correr. |
 | `Sessions/` | — | Las credenciales de WhatsApp. Nunca se comparte ni se sube. |
-| `src/` | 129 | El código del bot, por capas. Debajo va el desglose de cada subcarpeta. |
-| `test/` | 77 | Las pruebas. Una por tema; cada archivo corre solo. |
+| `src/` | 131 | El código del bot, por capas. Debajo va el desglose de cada subcarpeta. |
+| `test/` | 79 | Las pruebas. Una por tema; cada archivo corre solo. |
 | `tools/` | 11 | Utilidades de desarrollo: generadores de imágenes, vistas previas, este mapa. |
 | `src/commands/` | 8 | El motor de comandos: cargador, router, contexto de mensaje y permisos. |
 | `src/core/` | 5 | El conector: socket de WhatsApp, motor de estados, sesión y caché de metadatos. |
-| `src/lib/` | 92 | Utilidades sin estado: formato, JID, tiempo, APIs de respaldo, vinculación, idioma visual. |
+| `src/lib/` | 94 | Utilidades sin estado: formato, JID, tiempo, APIs de respaldo, vinculación, idioma visual. |
 | `src/network/` | 2 | Cola de salida y salud de la red (reintentos, cortes, presión). |
 | `src/services/` | 15 | Servicios con estado: base de datos del bot, economía, descargas, registro, vigía, consola. |
 | `src/storage/` | 5 | Dónde se guarda todo: SQLite, migraciones, caché y memoria de identidades. |
@@ -57,7 +57,7 @@ número a propósito: se llenan al correr el bot y al pasar las pruebas, así qu
 contarlas haría que este mapa dijera una cosa en una máquina con el bot arrancado
 y otra en un clon recién bajado. Su contenido no forma parte del proyecto.
 
-Son **308 archivos de comando**, **92 utilidades** en `src/lib`, **15 servicios** y **76 archivos de prueba**.
+Son **314 archivos de comando**, **94 utilidades** en `src/lib`, **15 servicios** y **78 archivos de prueba**.
 
 ## El viaje de un mensaje
 
@@ -130,6 +130,7 @@ WhatsApp
 | `grapheme-splitter` | Contar caracteres como los cuenta una persona (emojis, acentos). |
 | `human-readable` | Números grandes legibles (1.2 GB, 340 ms). |
 | `jimp` | Edición de imágenes en JavaScript puro (lo que `sharp` no puede en WASM). |
+| `jsqr` | _sin describir_ |
 | `mime-types` | El tipo por la extensión, cuando no hay bytes que mirar. |
 | `moment` | Lo que usa `moment-timezone` por debajo. |
 | `moment-timezone` | Fechas y horas en la zona del dueño. |
@@ -142,6 +143,7 @@ WhatsApp
 | `sharp` | Redimensionar y convertir imágenes rápido. |
 | `syntax-error` | Señalar la línea exacta cuando un comando no compila. |
 | `ws` | WebSocket del panel web. |
+| `yt-search` | _sin describir_ |
 
 ## Las pruebas, por área
 

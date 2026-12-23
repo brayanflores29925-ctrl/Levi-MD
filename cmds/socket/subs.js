@@ -14,15 +14,19 @@ import pino from 'pino';
 import fs from 'fs';
 import path from 'path';
 import chalk from 'chalk';
-import { smsg, patchGroupMetadata, getCachedMeta } from '#serialize';
+import { patchGroupMetadata, getCachedMeta } from '#serialize';
 import { sendNativeQuickReply } from '#lib/native-reply';
 import { tiempoLargo as msToTime } from "#lib/tiempo";
 import db from '../../src/services/ginko-db.js';
-import { activosDeConns, leerControl } from '../../src/lib/control-subbots.js';
+import { atenderMensajeSubbot } from '../../src/lib/entrada-subbot.js';
+import { resolverTelefonoPairing, telefonoEscrito } from '../../src/lib/pairing-telefono.js';
+import { activosDeConns, leerControl, conexionesDe, sesionSubbotRegistrada } from '../../src/lib/control-subbots.js';
 
 if (!global.conns) global.conns = new Map();
 const reintentos = {};
 const commandFlags = {};
+const restauracionesEnCurso = new Set();
+let restauracionActual = null;
 const pairingRequests = new Set();
 const reconnectTimers = new Map();
 
@@ -33,13 +37,13 @@ function cancelarReconexion(id) {
   reconnectTimers.delete(key);
 }
 
-function programarReconexion(id, callback, delay) {
+function programarReconexion(id, callback, delay, reservaId = id) {
   const key = String(id || '');
   cancelarReconexion(key);
   const timer = setTimeout(async () => {
     reconnectTimers.delete(key);
     try { await callback(); }
-    catch (e) { log.error('[SUBBOT RECONNECT]', e); }
+    catch (e) { restauracionesEnCurso.delete(reservaId); log.error('[SUBBOT RECONNECT]', e); }
   }, delay);
   reconnectTimers.set(key, timer);
 }
@@ -91,27 +95,21 @@ export function remove(sock) {
 }
 
 const logger = pino({ level: 'silent' });
-const versionCache = { value: null, expiresAt: 0 };
+const versionCache = { value: null, expiresAt: 0, pending: null };
 async function getVersion() {
   if (versionCache.value && Date.now() < versionCache.expiresAt) return versionCache.value;
-  try {
-    const latest = await fetchLatestBaileysVersion();
-    versionCache.value = latest.version;
-    versionCache.expiresAt = Date.now() + 60 * 60 * 1000;
-  } catch (e) {
-    if (!versionCache.value) versionCache.value = [2, 3000, 1033105955];
+  // Varios sub-bots pueden arrancar juntos: comparten una sola consulta.
+  if (!versionCache.pending) {
+    versionCache.pending = fetchLatestBaileysVersion()
+      .then((latest) => {
+        versionCache.value = latest.version;
+        versionCache.expiresAt = Date.now() + 60 * 60 * 1000;
+        return versionCache.value;
+      })
+      .catch(() => versionCache.value || [2, 3000, 1033105955])
+      .finally(() => { versionCache.pending = null; });
   }
-  return versionCache.value;
-}
-
-function normalizePhone(input) {
-  let s = String(input).replace(/\D/g, '');
-  if (!s) return '';
-  if (s.startsWith('0')) s = s.replace(/^0+/, '');
-  if (s.length === 10 && s.startsWith('3')) s = '57' + s;
-  if (s.startsWith('52') && !s.startsWith('521') && s.length >= 12) s = '521' + s.slice(2);
-  if (s.startsWith('54') && !s.startsWith('549') && s.length >= 11) s = '549' + s.slice(2);
-  return s;
+  return versionCache.pending;
 }
 
 function backoffDelay(attempt, baseMs = 4000, maxMs = 45000, jitterMs = 2000) {
@@ -133,18 +131,11 @@ function getBannerBuffer() {
   return null;
 }
 
-export async function startSubBot(msg, client, caption = '', isCode = false, phone = '', chatId = '', isCommand = false) {
-  const id = normalizePhone(phone || (msg?.sender || '').split('@')[0]);
-  if (!id) throw new Error('No se pudo obtener el número del Sub-Bot.');
+export async function startSubBot(msg, client, caption = '', isCode = false, phone = '', chatId = '', isCommand = false, restaurando = false) {
+  const id = restaurando ? String(phone) : telefonoEscrito(phone);
+  if (!/^\d+$/.test(id)) throw new Error('No se pudo obtener el número del Sub-Bot.');
   ensureDir(subsPath);
   const sessionFolder = path.join(subsPath, id);
-  try {
-    const cp = path.join(sessionFolder, 'creds.json');
-    if (fs.existsSync(cp)) {
-      const c = JSON.parse(fs.readFileSync(cp,'utf8'));
-      if (!c?.registered) { console.log('[CODE] Borrando sesion vieja sin registrar: '+id); fs.rmSync(sessionFolder,{recursive:true,force:true}); fs.mkdirSync(sessionFolder,{recursive:true}); }
-    }
-  } catch {}
   const senderId = msg?.sender;
   cancelarReconexion(id);
   const { state, saveCreds: saveCredsDB, close: closeAuthDB } = await useSQLiteAuthState(sessionFolder);
@@ -154,7 +145,6 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
   const msgRetryCounterCache = new NodeCache({ stdTTL: 3600, checkperiod: 600, useClones: false });
   const msgStore = new Map();
   const msgLimit = 500;
-  console.info = () => {};
   const socks = makeWASocket({
     version,
     logger,
@@ -176,7 +166,17 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
     getMessage: async (key) => msgStore.get(key.remoteJid + ':' + key.id),
   });
   patchGroupMetadata(socks);
-  console.log('[CODE DEBUG] isCode=' + String(isCode) + ' phone=' + String(phone) + ' chatId=' + String(chatId) + ' senderId=' + String(senderId));
+  // Solo ignorar mensajes emitidos por este socket, no los enviados por su dueño.
+  const enviados = new Set();
+  const sendOriginal = socks.sendMessage.bind(socks);
+  socks.sendMessage = async (...args) => {
+    const result = await sendOriginal(...args);
+    if (result?.key?.id) {
+      enviados.add(result.key.id);
+      if (enviados.size > 500) enviados.delete(enviados.values().next().value);
+    }
+    return result;
+  };
   // RAPIDO: pedir codigo apenas abre el WS, sin esperar 3s
   if (isCode && phone && chatId && senderId) {
     pairingRequests.delete(senderId);
@@ -281,16 +281,14 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
         if (msgStore.size > msgLimit) msgStore.delete(msgStore.keys().next().value);
       }
       try {
-        if (!raw?.message || raw.key?.remoteJid === 'status@broadcast') continue;
-        if ((raw.messageTimestamp * 1000) < bootTime - 15_000) continue;
-        if (raw.message.ephemeralMessage) raw.message = raw.message.ephemeralMessage.message;
-        await globalThis.__shinRouter?.handle(socks, raw);
+        await atenderMensajeSubbot(raw, { sock: socks, router: globalThis.__shinRouter, enviados, bootTime });
       } catch (e) { log.ui(e); }
     }
   });
   try { await events(socks, msg); } catch (err) { log.ui(chalk.gray(`[ EVENT ERROR  ]  → ${err}`)); }
   socks.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
     if (connection === 'open') {
+      restauracionesEnCurso.delete(id);
       closeHandled = false;
       cancelarReconexion(id);
       cancelarReconexion(socks.userId);
@@ -327,6 +325,7 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
       }
     }
     if (connection === 'close' && !closeHandled) {
+      restauracionesEnCurso.add(id);
       closeHandled = true;
       const botId = socks.userId || id;
       const reason = lastDisconnect?.error?.output?.statusCode || lastDisconnect?.reason || 0;
@@ -346,11 +345,10 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
       const loggedOut = reason === DisconnectReason.loggedOut;
 
       if (isRegistered) {
-        if (loggedOut) {
+        if (loggedOut || reason === 403) {
+          restauracionesEnCurso.delete(id);
           cancelarReconexion(botId);
-          log.ui(chalk.gray(`[ ✿ ] SUB-BOT ${botId}: sesión cerrada. Limpiando.`));
-          try { fs.rmSync(sessionFolder, { recursive: true, force: true }); }
-          catch (e) { log.warn('[SUBBOT CLEAN]', e?.message || e); }
+          log.warn(`[ ✿ ] SUB-BOT ${botId}: sesión rechazada (${reason}); se conserva y no se reintenta.`);
           delete reintentos[botId];
           return;
         }
@@ -358,7 +356,7 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
         reintentos[botId] = intentos + 1;
         log.ui(chalk.gray(`[ ✿ ] SUB-BOT ${botId}: desconexión temporal (${reason}). Reconectando en ${Math.round(delay / 1000)}s.`));
         programarReconexion(botId, () =>
-          startSubBot(msg, getClient(client), caption, isCode, phone, chatId, isCommand), delay);
+          startSubBot(msg, getClient(client), caption, isCode, phone, chatId, isCommand, restaurando), delay, id);
         return;
       }
 
@@ -367,11 +365,11 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
           reintentos[botId] = intentos + 1;
           log.ui(chalk.gray(`[ ✿ ] SUB-BOT ${botId}: pairing pendiente. Reintento ${intentos + 1}/5.`));
           programarReconexion(botId, () =>
-            startSubBot(msg, getClient(client), caption, isCode, phone, chatId, isCommand), delay);
+            startSubBot(msg, getClient(client), caption, isCode, phone, chatId, isCommand, restaurando), delay, id);
         } else {
+          restauracionesEnCurso.delete(id);
           cancelarReconexion(botId);
-          log.ui(chalk.gray(`[ ✿ ] SUB-BOT ${botId}: pairing expirado. Limpiando sesión temporal.`));
-          try { fs.rmSync(sessionFolder, { recursive: true, force: true }); } catch {}
+          log.ui(chalk.gray(`[ ✿ ] SUB-BOT ${botId}: pairing expirado. La sesión se conserva.`));
           delete reintentos[botId];
         }
         return;
@@ -380,7 +378,7 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
       reintentos[botId] = intentos + 1;
       log.ui(chalk.gray(`[ ✿ ] SUB-BOT ${botId}: desconectado (${reason}). Reconectando en ${Math.round(delay / 1000)}s.`));
       programarReconexion(botId, () =>
-        startSubBot(msg, getClient(client), caption, isCode, phone, chatId, isCommand), delay);
+        startSubBot(msg, getClient(client), caption, isCode, phone, chatId, isCommand, restaurando), delay, id);
     }
 
     // ── Envío de Código QR (TODO EN UN SOLO MENSAJE CON QR GENERADO) ──
@@ -414,6 +412,39 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
     }
   });
   return socks;
+}
+
+
+// Solo se recuperan sesiones ya vinculadas; no se toca ninguna credencial.
+export function restaurarSubbots(client, opciones = {}) {
+  if (restauracionActual) return restauracionActual;
+  const { raiz = subsPath, iniciar = startSubBot, pendientes = restauracionesEnCurso, control = leerControl(), conexiones = global.conns } = opciones;
+  restauracionActual = (async () => {
+    if (!control.enabled || !fs.existsSync(raiz)) return 0;
+    const carpetas = fs.readdirSync(raiz, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && /^\d+$/.test(d.name));
+    const ocupados = new Set(conexionesDe(conexiones)
+      .map((c) => cleanJid(String(c?.user?.id || c?.userId || ''))).filter(Boolean));
+    for (const id of pendientes) ocupados.add(id);
+    let iniciados = 0;
+    for (const carpeta of carpetas) {
+      if (ocupados.size >= control.limit) break;
+      const id = carpeta.name;
+      if (!id || ocupados.has(id) || !sesionSubbotRegistrada(path.join(raiz, carpeta.name))) continue;
+      ocupados.add(id);
+      pendientes.add(id);
+      try {
+        await iniciar(null, client, '', false, carpeta.name, '', false, true);
+        iniciados++;
+      } catch (e) {
+        pendientes.delete(id);
+        ocupados.delete(id);
+        log.warn(`Sub-bot ${id}: no se pudo restaurar (${e.message || e}).`);
+      }
+    }
+    return iniciados;
+  })().finally(() => { restauracionActual = null; });
+  return restauracionActual;
 }
 
 
@@ -452,33 +483,24 @@ export default {
     if (activeSubs.length >= 50) {
       return sock.sendMessage(msg.chat, {text: '✐ No se han encontrado espacios disponibles para registrar un `Sub-Bot`.'});
     }
-    commandFlags[msg.sender] = true;
     const textoCmd = (msg?.text || msg?.body || '').trim().split(' ')[0].replace(/^[./!#]/, '').toLowerCase();
     const cmdReal = textoCmd || command;
-    console.log('[CODE DEBUG] command variable=' + String(command) + ' | textoCmd=' + textoCmd + ' | cmdReal=' + cmdReal);
     const isCode = /^(code|serbot|jadibot)$/.test(cmdReal);
+    if (isCode && (msg.isGroup || String(msg.chat || '').endsWith('@g.us'))) {
+      return sock.sendMessage(msg.chat, { text: '🔒 Solicita el código por privado al bot.' });
+    }
     const fullArgs = args.join(' ');
     const separatorIndex = fullArgs.search(/[|•/]/);
     const rawPhone = separatorIndex === -1 ? fullArgs.trim() : fullArgs.slice(separatorIndex + 1).trim();
-    const phone = normalizePhone(rawPhone || msg.sender.split('@')[0]);
+    const { telefono: phone } = await resolverTelefonoPairing({ key: msg.key, sender: msg.sender, sock, escrito: rawPhone });
+    if (!phone) return sock.sendMessage(msg.chat, { text: '⚠️ No pude detectar un teléfono válido. En privado usa .code seguido de tu número completo con código de país.' });
+    commandFlags[msg.sender] = true;
     // Vigilante: si en 25s no llegó código, avisar y liberar
     let yaAviso = false;
-    let timerFallo = setTimeout(async () => {
+    const timerFallo = setTimeout(async () => {
       if (commandFlags[msg.sender] && !yaAviso) {
         yaAviso = true;
         delete commandFlags[msg.sender];
-        // Si no se vinculo, borrar la sesion fantasma para que pueda intentar de nuevo
-        try {
-          const idTmp = normalizePhone(phone || msg.sender.split('@')[0]);
-          const carpeta = path.join(subsPath, idTmp);
-          const credsP = path.join(carpeta, 'creds.json');
-          let registrado = false;
-          try { registrado = JSON.parse(fs.readFileSync(credsP,'utf8'))?.registered === true; } catch {}
-          if (!registrado && fs.existsSync(carpeta)) {
-            console.log('[CODE] Borrando sesion fantasma no vinculada: ' + idTmp);
-            fs.rmSync(carpeta, { recursive: true, force: true });
-          }
-        } catch {}
         // No borramos tu bot que ya tenes, solo liberamos el intento
         try { await sock.sendMessage(msg.chat, {text: '⏳ WhatsApp está tardando más de 30s en dar el código. No se borró tu bot. Esperá un toque y poné .code de nuevo.'}); } catch {}
       }

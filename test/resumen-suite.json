@@ -1,8 +1,8 @@
 {
- "pasan": 737,
- "total": 737,
- "archivos": 76,
- "fallos": 0,
- "omitidas": 0,
- "fecha": "2026-12-14"
+ "pasan": 741,
+ "total": 747,
+ "archivos": 78,
+ "fallos": 3,
+ "omitidas": 3,
+ "fecha": "2026-12-23"
 }
