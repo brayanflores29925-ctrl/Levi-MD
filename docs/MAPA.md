@@ -42,7 +42,7 @@ para y dice la orden exacta que hay que escribir.
 | `scripts/` | 21 | Herramientas de mantenimiento (arranque, publicación, pruebas, auditorías). No las usa el bot al correr. |
 | `Sessions/` | — | Las credenciales de WhatsApp. Nunca se comparte ni se sube. |
 | `src/` | 132 | El código del bot, por capas. Debajo va el desglose de cada subcarpeta. |
-| `test/` | 80 | Las pruebas. Una por tema; cada archivo corre solo. |
+| `test/` | 81 | Las pruebas. Una por tema; cada archivo corre solo. |
 | `tools/` | 11 | Utilidades de desarrollo: generadores de imágenes, vistas previas, este mapa. |
 | `src/commands/` | 8 | El motor de comandos: cargador, router, contexto de mensaje y permisos. |
 | `src/core/` | 5 | El conector: socket de WhatsApp, motor de estados, sesión y caché de metadatos. |
@@ -57,7 +57,7 @@ número a propósito: se llenan al correr el bot y al pasar las pruebas, así qu
 contarlas haría que este mapa dijera una cosa en una máquina con el bot arrancado
 y otra en un clon recién bajado. Su contenido no forma parte del proyecto.
 
-Son **320 archivos de comando**, **95 utilidades** en `src/lib`, **15 servicios** y **79 archivos de prueba**.
+Son **320 archivos de comando**, **95 utilidades** en `src/lib`, **15 servicios** y **80 archivos de prueba**.
 
 ## El viaje de un mensaje
 

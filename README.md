@@ -132,6 +132,13 @@ La sesión vive en la carpeta `Sessions/`. Si la borras o tu hosting la reinicia
 </details>
 
 <details>
+<summary>¿Por qué hay una capa de compatibilidad en <code>postinstall</code> y no una versión nueva de cheerio?</summary>
+
+Porque **no existe una versión más nueva que instalar**: `cheerio@1.2.0` y `cheerio-select@2.1.0` son las últimas publicadas y arrastran avisos altos en sus dependencias. La corrección ya está fusionada en upstream ([PR #1210](https://github.com/cheeriojs/cheerio-select/pull/1210)), pero **todavía no sale en ninguna release** ([cheerio#5852](https://github.com/cheeriojs/cheerio/issues/5852), [cheerio-select#1305](https://github.com/cheeriojs/cheerio-select/issues/1305)). La fijación exacta y la capa de compatibilidad de `postinstall` aplican por adelantado esos mismos tres cambios en los dos builds, con `npm audit` en 0, prueba dedicada y fallo explícito si upstream cambia. Es un backport controlado de una corrección ya aceptada aguas arriba, no un fork ni un cambio improvisado; el fundamento y el criterio de retirada están en [docs/SEGURIDAD.md](docs/SEGURIDAD.md).
+
+</details>
+
+<details>
 <summary>¿Necesito comprar una API key para que descargue música?</summary>
 
 **No.** Las variables `YT_API_URL`, `YT_API_KEY`, `GINKO_API_KEY` y similares en `.env.example` son **opcionales** (servicios de terceros con cuota). La ruta gratis es `yt-dlp` + tu `cookies.txt` con `YTDL_ENABLED=1`. Déjalas vacías y no se usan.

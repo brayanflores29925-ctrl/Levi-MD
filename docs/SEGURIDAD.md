@@ -20,6 +20,10 @@ Después de los avisos publicados en diciembre de 2026, `npm audit --omit=dev --
 
 Bajar `cheerio` a `0.22.0`, que era lo que sugería `npm audit fix --force`, no servía: dejaba 7 avisos abiertos y rompía la API `cheerio.load`.
 
+## Fundamento: por qué no basta con «actualizar cheerio»
+
+No existe una versión más nueva que se pueda instalar: `cheerio@1.2.0` y `cheerio-select@2.1.0` son las últimas publicadas, y la corrección ya fusionada en upstream aún no sale en ninguna release ([cheerio#5852](https://github.com/cheeriojs/cheerio/issues/5852), [cheerio-select#1305](https://github.com/cheeriojs/cheerio-select/issues/1305), [PR #1210](https://github.com/cheeriojs/cheerio-select/pull/1210)). El detalle completo y el criterio de retirada están en la sección de compatibilidad más abajo.
+
 ## La solución
 
 ### 1. Versiones parcheadas en `overrides` (`package.json`)
@@ -34,17 +38,22 @@ Bajar `cheerio` a `0.22.0`, que era lo que sugería `npm audit fix --force`, no 
 | `domutils` | `^4.1.2` | Fuera del rango afectado |
 | `css-select` | `^7.0.0` | Fuera del rango afectado |
 | `css-what` | `^8.1.0` | Fuera del rango afectado |
+| `cheerio-select` | `2.1.0` | Fijación exacta del objetivo de la capa de compatibilidad |
 | `minimatch` dentro de `redstar` | `^11.0.22` | Cierra la cadena de `yt-search` sin tocar las demás dependencias |
 
-### 2. Adaptación de `cheerio-select` (`scripts/patch-cheerio-select.cjs`)
+### Capa de compatibilidad de `cheerio-select`
 
-`cheerio@1.2.0` y `cheerio-select@2.1.0` fueron escritos para la generación anterior de esas librerías. Al forzar las versiones parcheadas, `cheerio-select` dejaba de cargar por tres cambios de API. El script `scripts/patch-cheerio-select.cjs`, ejecutado desde `postinstall`, adapta esos tres puntos:
+`cheerio-select@2.1.0` se fija de forma exacta en `overrides` y `scripts/patch-cheerio-select.cjs` (ejecutado en `postinstall`) adapta **los dos builds, ESM y CommonJS**, a la generación de dependencias fijada en `package.json`:
 
-1. `css-select` cambió `_compileToken` por `_compileUnsafe`: se actualiza el import en `cheerio-select/lib/esm/index.js`.
-2. `css-select` ya no exporta `filters`, `pseudos` ni `aliases`: se sustituyen por objetos vacíos locales (los selectores y pseudo-selectores del bot siguen funcionando con la implementación propia de `cheerio-select`).
-3. `domutils` 4.x ya no exporta `isTag`: se sustituye por la comprobación equivalente sobre `node.type` (`tag`, `script`, `style`).
+1. `_compileToken` → `_compileUnsafe` (nuevo punto de entrada de `css-select@7`).
+2. `filters`, `pseudos` y `aliases`: tablas de extensión retiradas de `css-select`, provistas como objetos vacíos.
+3. `DomUtils.isTag` (retirado en `domutils@4`): sustituido por `esTag`, comprobación equivalente sobre `node.type`, tanto en llamadas como en referencias `.filter(...)`.
 
-El parche es idempotente, valida la sintaxis del archivo en un temporal antes de reemplazarlo y falla con un mensaje claro si la estructura de `cheerio-select` cambia, en vez de dejar una instalación rota en silencio.
+**Por qué existe y por qué no basta con «actualizar cheerio»:** `cheerio@1.2.0` (23-ene-2026) y `cheerio-select@2.1.0` son las últimas versiones publicadas. Los avisos de la cadena siguen abiertos en upstream sin release: [cheerio#5852](https://github.com/cheeriojs/cheerio/issues/5852), [cheerio#5650](https://github.com/cheeriojs/cheerio/issues/5650), [cheerio-select#1305](https://github.com/cheeriojs/cheerio-select/issues/1305) y [cheerio-select#1307](https://github.com/cheeriojs/cheerio-select/issues/1307). El [PR #1210](https://github.com/cheeriojs/cheerio-select/pull/1210) (mergeado el 10-oct-2026) ya contiene **exactamente estos tres cambios** en `main`, pero todavía no se ha publicado. Esta capa es un **backport controlado de una corrección ya aceptada aguas arriba**, no un cambio improvisado ni un fork de `cheerio-select`.
+
+**Controles y verificación:** es idempotente, valida la sintaxis de cada build en un archivo temporal con extensión `.mjs`/`.cjs` antes de reemplazarlo y falla con un mensaje explícito si upstream modifica las referencias esperadas (*fail-closed*). La prueba dedicada `test/cheerio-compat.test.js` comprueba tras `npm ci` la versión fijada, los dos builds, la idempotencia y el funcionamiento real de selectores en CommonJS y ESM; el CI añade `npm audit --omit=dev --audit-level=high` en 0 y la suite completa.
+
+**Criterio de retirada:** cuando upstream publique una release con #1210 y las dependencias corregidas de #5852, se retiran el override exacto de `cheerio-select`, los overrides de la cadena HTML/CSS que dejen de ser necesarios y este script de `postinstall`.
 
 ### 3. Verificación
 
