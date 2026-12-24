@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 220" width="900" height="220" role="img" aria-label="Tres pasos para empezar con Levi-MD: instalar Termux, pegar un comando y escribir el código en WhatsApp">
+  <title>Empieza con Levi-MD en 3 pasos</title>
+  <defs>
+    <linearGradient id="fondo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#08090C"/>
+      <stop offset="55%" stop-color="#0B1512"/>
+      <stop offset="100%" stop-color="#150B14"/>
+    </linearGradient>
+    <linearGradient id="borde" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#25D366" stop-opacity=".75"/>
+      <stop offset="100%" stop-color="#EE3D86" stop-opacity=".75"/>
+    </linearGradient>
+    <linearGradient id="tarjeta" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#15201B"/>
+      <stop offset="100%" stop-color="#101418"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="220" rx="18" fill="url(#fondo)"/>
+  <rect x="1" y="1" width="898" height="218" rx="17" fill="none" stroke="url(#borde)" stroke-width="2"/>
+  <text x="450" y="34" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="700" letter-spacing="2.2" fill="#8CE6AE">EMPIEZA EN 3 PASOS · SIN SABER PROGRAMAR</text>
+
+  <!-- Paso 1 -->
+  <g transform="translate(28 54)">
+    <rect width="255" height="138" rx="14" fill="url(#tarjeta)" stroke="#25D366" stroke-opacity=".45"/>
+    <circle cx="34" cy="34" r="18" fill="#25D366" fill-opacity=".18" stroke="#25D366"/>
+    <text x="34" y="40" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="17" font-weight="800" fill="#4ADE80">1</text>
+    <text x="62" y="40" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="16" font-weight="800" fill="#F2F6F4">Instala Termux</text>
+    <text x="22" y="76" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="13" fill="#A9BFB3">APK oficial v0.118.3</text>
+    <text x="22" y="96" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="13" fill="#A9BFB3">desde GitHub Releases</text>
+    <rect x="22" y="109" width="150" height="20" rx="6" fill="#25D366" fill-opacity=".14"/>
+    <text x="97" y="123" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="11" font-weight="700" fill="#4ADE80">NO desde Google Play</text>
+  </g>
+
+  <!-- Flecha 1 -->
+  <path d="M295 123 h26 m-8 -8 l8 8 l-8 8" fill="none" stroke="#EE3D86" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Paso 2 -->
+  <g transform="translate(333 54)">
+    <rect width="255" height="138" rx="14" fill="url(#tarjeta)" stroke="#EE3D86" stroke-opacity=".45"/>
+    <circle cx="34" cy="34" r="18" fill="#EE3D86" fill-opacity=".18" stroke="#EE3D86"/>
+    <text x="34" y="40" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="17" font-weight="800" fill="#FF7AB2">2</text>
+    <text x="62" y="40" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="16" font-weight="800" fill="#F2F6F4">Pega una línea</text>
+    <rect x="20" y="62" width="215" height="34" rx="8" fill="#080B0E" stroke="#33423C"/>
+    <text x="32" y="83" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="10.5" fill="#4ADE80">curl -fsSL …/shin.sh | sh</text>
+    <text x="22" y="120" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="12.5" fill="#A9BFB3">Descarga, huella y dependencias</text>
+  </g>
+
+  <!-- Flecha 2 -->
+  <path d="M600 123 h26 m-8 -8 l8 8 l-8 8" fill="none" stroke="#25D366" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Paso 3 -->
+  <g transform="translate(638 54)">
+    <rect width="234" height="138" rx="14" fill="url(#tarjeta)" stroke="#25D366" stroke-opacity=".45"/>
+    <circle cx="34" cy="34" r="18" fill="#25D366" fill-opacity=".18" stroke="#25D366"/>
+    <text x="34" y="40" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="17" font-weight="800" fill="#4ADE80">3</text>
+    <text x="62" y="40" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="16" font-weight="800" fill="#F2F6F4">Vincula</text>
+    <text x="22" y="76" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="13" fill="#A9BFB3">Escribes tu número secundario</text>
+    <rect x="22" y="90" width="128" height="30" rx="8" fill="#25D366" fill-opacity=".14" stroke="#25D366" stroke-opacity=".5"/>
+    <text x="86" y="110" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="15" font-weight="800" letter-spacing="2" fill="#4ADE80">AB12-CD34</text>
+    <text x="158" y="110" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="12" fill="#A9BFB3">en WhatsApp</text>
+  </g>
+</svg>

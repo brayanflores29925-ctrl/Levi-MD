@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 132" width="900" height="132" role="img" aria-label="Con Levi-MD puedes descargar música, crear stickers, moderar grupos y mantenerlo activo 24/7 en modo Lite">
+  <title>Lo que puedes hacer con Levi-MD</title>
+  <defs>
+    <linearGradient id="f" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0A100D"/><stop offset="100%" stop-color="#120C15"/></linearGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#25D366" stop-opacity=".55"/><stop offset="100%" stop-color="#EE3D86" stop-opacity=".55"/></linearGradient>
+  </defs>
+  <rect width="900" height="132" rx="16" fill="url(#f)"/>
+  <rect x="1" y="1" width="898" height="130" rx="15" fill="none" stroke="url(#b)" stroke-width="1.5"/>
+  <text x="450" y="26" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="11.5" font-weight="700" letter-spacing="2.4" fill="#8CE6AE">TODO EN UN SOLO CHAT DE WHATSAPP</text>
+
+  <!-- Música -->
+  <g transform="translate(22 40)">
+    <rect width="200" height="74" rx="12" fill="#13201A" stroke="#25D366" stroke-opacity=".35"/>
+    <circle cx="32" cy="37" r="18" fill="#25D366" fill-opacity=".16"/>
+    <path d="M30 45 V28 l12 -3 v17" fill="none" stroke="#4ADE80" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="27" cy="46" r="4" fill="#4ADE80"/><circle cx="39" cy="43" r="4" fill="#4ADE80"/>
+    <text x="62" y="33" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="800" fill="#F2F6F4">Música y videos</text>
+    <text x="62" y="53" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="11.5" fill="#A9BFB3">YouTube, TikTok y más</text>
+  </g>
+
+  <!-- Stickers -->
+  <g transform="translate(240 40)">
+    <rect width="200" height="74" rx="12" fill="#1F1320" stroke="#EE3D86" stroke-opacity=".35"/>
+    <circle cx="32" cy="37" r="18" fill="#EE3D86" fill-opacity=".16"/>
+    <rect x="23" y="27" width="18" height="20" rx="4" fill="none" stroke="#FF7AB2" stroke-width="2.2"/>
+    <path d="M23 38 l6 -5 l5 5 l4 -3 l3 3" fill="none" stroke="#FF7AB2" stroke-width="1.8" stroke-linejoin="round"/>
+    <text x="62" y="33" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="800" fill="#F2F6F4">Stickers y reacciones</text>
+    <text x="62" y="53" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="11.5" fill="#A9BFB3">Anime, fotos y audio</text>
+  </g>
+
+  <!-- Grupos -->
+  <g transform="translate(458 40)">
+    <rect width="200" height="74" rx="12" fill="#13201A" stroke="#25D366" stroke-opacity=".35"/>
+    <circle cx="32" cy="37" r="18" fill="#25D366" fill-opacity=".16"/>
+    <path d="M32 26 l10 4 v8 c0 6 -4 10 -10 13 c-6 -3 -10 -7 -10 -13 v-8 z" fill="none" stroke="#4ADE80" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M28 37 l3 3 l6 -6" fill="none" stroke="#4ADE80" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="62" y="33" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="800" fill="#F2F6F4">Grupos seguros</text>
+    <text x="62" y="53" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="11.5" fill="#A9BFB3">Antispam, horarios, juegos</text>
+  </g>
+
+  <!-- Lite 24/7 -->
+  <g transform="translate(676 40)">
+    <rect width="202" height="74" rx="12" fill="#1F1320" stroke="#EE3D86" stroke-opacity=".35"/>
+    <circle cx="32" cy="37" r="18" fill="#EE3D86" fill-opacity=".16"/>
+    <path d="M34 25 l-8 13 h6 l-2 11 l9 -14 h-6 z" fill="#FF7AB2"/>
+    <text x="62" y="33" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="800" fill="#F2F6F4">Activo 24/7</text>
+    <text x="62" y="53" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif" font-size="11.5" fill="#A9BFB3">Modo Lite en celular o VPS</text>
+  </g>
+</svg>
