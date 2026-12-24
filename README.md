@@ -12,11 +12,11 @@
 ![comandos](https://img.shields.io/badge/comandos-253-EE3D86?style=for-the-badge)
 ![licencia](https://img.shields.io/badge/licencia-AGPL--3.0-7C3AED?style=for-the-badge)
 
-<img src="docs/assets/que-hace-levi.svg" alt="Música y videos, stickers, grupos seguros y activo 24/7" width="100%">
+[![Música y videos, stickers, grupos seguros y activo 24/7](docs/assets/que-hace-levi.svg)](#menú-y-comandos)
 
 [▶ Empieza aquí](#empieza-aquí) · [⬇ Descargar Termux](#paso-1-instala-termux-actualizado) · [A mano](#instalación-manual) · [Primeros comandos](#primeros-comandos) · [Ayuda](#preguntas-frecuentes) · [Documentación](docs/INDICE.md)
 
-<img src="docs/assets/inicio-rapido.svg" alt="Tres pasos: instalar Termux, pegar una línea, escribir el código en WhatsApp" width="100%">
+[![Tres pasos: instalar Termux, pegar una línea, escribir el código en WhatsApp](docs/assets/inicio-rapido.svg)](#paso-1-instala-termux-actualizado)
 
 </div>
 
@@ -28,7 +28,7 @@
 
 ### Paso 1: instala Termux actualizado
 
-<img src="docs/assets/termux-apk.svg" alt="Termux v0.118.3: descarga el APK oficial desde GitHub Releases, no desde Google Play" width="100%">
+[![Descargar Termux v0.118.3 — APK oficial](docs/assets/termux-apk.svg)](https://github.com/termux/termux-app/releases/download/v0.118.3/termux-app_v0.118.3%2Bgithub-debug_universal.apk)
 
 📱 **Descarga el APK oficial de Termux `v0.118.3` desde GitHub Releases** (el enlace directo, sin tiendas):
 
