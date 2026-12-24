@@ -32,7 +32,7 @@ const recoger = (dir, acc = []) => {
 // Estos dos no son comandos y no deben salir en el informe:
 //   events.js         — engancha bienvenidas y despedidas
 //   gachareserved.js  — tarea de fondo que limpia las tiradas
-const NO_SON_COMANDOS = new Set(["cmds/events.js", "cmds/gachareserved.js"]);
+const NO_SON_COMANDOS = new Set(["cmds/events.js", "cmds/gachareserved.js", "cmds/renta/alquiler-lib.js"]);
 
 const ficheros = recoger("cmds").filter((f) => !NO_SON_COMANDOS.has(f));
 const problemas = [];

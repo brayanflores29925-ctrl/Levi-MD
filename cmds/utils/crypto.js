@@ -23,7 +23,7 @@ const ALIAS = {
 };
 
 export default {
-  command: ['btc', 'crypto', 'precio'],
+  command: ['btc', 'crypto'],
   category: 'utils',
   description: 'Precio de criptomonedas (BTC, ETH, SOL...).',
   run: async ({ msg, args, usedPrefix, command }) => {

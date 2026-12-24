@@ -39,7 +39,7 @@ para y dice la orden exacta que hay que escribir.
 | `docs/` | 9 | Documentación para quien lee y para quien toca el código. |
 | `logs/` | — | El registro diario del bot. |
 | `media/` | — | Temporales de descargas y conversiones. Se vacían solos. |
-| `scripts/` | 20 | Herramientas de mantenimiento (arranque, publicación, pruebas, auditorías). No las usa el bot al correr. |
+| `scripts/` | 21 | Herramientas de mantenimiento (arranque, publicación, pruebas, auditorías). No las usa el bot al correr. |
 | `Sessions/` | — | Las credenciales de WhatsApp. Nunca se comparte ni se sube. |
 | `src/` | 131 | El código del bot, por capas. Debajo va el desglose de cada subcarpeta. |
 | `test/` | 79 | Las pruebas. Una por tema; cada archivo corre solo. |
@@ -130,7 +130,7 @@ WhatsApp
 | `grapheme-splitter` | Contar caracteres como los cuenta una persona (emojis, acentos). |
 | `human-readable` | Números grandes legibles (1.2 GB, 340 ms). |
 | `jimp` | Edición de imágenes en JavaScript puro (lo que `sharp` no puede en WASM). |
-| `jsqr` | _sin describir_ |
+| `jsqr` | Leer códigos QR desde imágenes en el navegador o en archivos. |
 | `mime-types` | El tipo por la extensión, cuando no hay bytes que mirar. |
 | `moment` | Lo que usa `moment-timezone` por debajo. |
 | `moment-timezone` | Fechas y horas en la zona del dueño. |
@@ -143,7 +143,7 @@ WhatsApp
 | `sharp` | Redimensionar y convertir imágenes rápido. |
 | `syntax-error` | Señalar la línea exacta cuando un comando no compila. |
 | `ws` | WebSocket del panel web. |
-| `yt-search` | _sin describir_ |
+| `yt-search` | Buscar videos y listas de YouTube desde los comandos de búsqueda. |
 
 ## Las pruebas, por área
 

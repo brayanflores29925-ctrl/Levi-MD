@@ -1,3 +1,9 @@
+/**
+ * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
+ * Copyright (C) 2026 riokuroxi-svg
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
+ */
 import { getVideoInfo, getVideoId, descargarVideoApis, prepararYtdlp, sanitizeFilename, esMp4Valido, descargarVideoYtdlp } from "#lib/play-fuentes";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";

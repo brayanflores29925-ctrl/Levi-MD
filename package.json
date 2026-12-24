@@ -22,7 +22,7 @@
     "typecheck": "tsc",
     "test:pairing": "node scripts/verificar-pairing.js",
     "mapa": "node tools/mapa.mjs",
-    "postinstall": "node scripts/patch-baileys.cjs && node scripts/patch-baileys-retry.cjs",
+    "postinstall": "node scripts/patch-baileys.cjs && node scripts/patch-baileys-retry.cjs && node scripts/patch-cheerio-select.cjs",
     "firma": "node scripts/firma-instalador.mjs",
     "publicar": "node scripts/publicar.mjs",
     "release": "node scripts/publicar.mjs",
@@ -78,7 +78,7 @@
     "@img/sharp-wasm32": "^0.35.4",
     "@traceryn/pinto": "^1.0.0-pre.12",
     "awesome-phonenumber": "^7.8.0",
-    "axios": "^1.20.0",
+    "axios": "^1.23.0",
     "baileys": "npm:@whiskeysockets/baileys@7.0.2",
     "chalk": "4.1.2",
     "cheerio": "^1.2.0",
@@ -107,7 +107,18 @@
   "overrides": {
     "libsignal": "npm:libsignal@6.0.1",
     "qs": "^6.16.0",
-    "zod": "^4.6.6"
+    "zod": "^4.6.6",
+    "axios": "$axios",
+    "parse5": "^8.1.1",
+    "parse5-parser-stream": "^8.1.1",
+    "parse5-htmlparser2-tree-adapter": "^8.0.2",
+    "htmlparser2": "^12.0.0",
+    "domutils": "^4.1.2",
+    "css-select": "^7.0.0",
+    "css-what": "^8.1.0",
+    "redstar": {
+      "minimatch": "^11.0.22"
+    }
   },
   "repository": {
     "type": "git",

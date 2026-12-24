@@ -73,6 +73,8 @@ const DEPENDENCIAS = {
   "grapheme-splitter": "Contar caracteres como los cuenta una persona (emojis, acentos).",
   "human-readable": "Números grandes legibles (1.2 GB, 340 ms).",
   jimp: "Edición de imágenes en JavaScript puro (lo que `sharp` no puede en WASM).",
+  jsqr: "Leer códigos QR desde imágenes en el navegador o en archivos.",
+  "yt-search": "Buscar videos y listas de YouTube desde los comandos de búsqueda.",
   sharp: "Redimensionar y convertir imágenes rápido.",
   "@ffmpeg-installer/ffmpeg": "Binario de ffmpeg para conversión de animaciones.",
   "@img/sharp-wasm32": "El `sharp` de respaldo para Android/Termux, donde no hay binario nativo. No se importa: lo usa `sharp`.",
