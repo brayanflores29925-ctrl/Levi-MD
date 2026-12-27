@@ -244,7 +244,7 @@ export async function sendInteractive(sock, jid, opts = {}) {
   // con los nodos binarios puestos. Si algo falla, más abajo está el
   // respaldo de texto de siempre, así que nadie se queda sin respuesta.
   const esCanal = typeof jid === "string" && jid.endsWith("@newsletter");
-  const soloTexto = esCanal || process.env.SHIN_BOTONES_GRUPO === "0";
+  const soloTexto = esCanal || opts.soloTexto || process.env.SHIN_BOTONES_GRUPO === "0";
 
   if (soloTexto) {
     const safeQuoted = (opts.quoted && (opts.quoted.message || opts.quoted.key)) ? (opts.quoted.full || opts.quoted) : undefined;
@@ -352,7 +352,7 @@ export async function sendCarousel(sock, jid, opts = {}) {
   const cards = opts.cards || [];
   const contextInfo = opts.contextInfo || {};
   const esCanal = typeof jid === "string" && jid.endsWith("@newsletter");
-  const soloTexto = esCanal || process.env.SHIN_BOTONES_GRUPO === "0";
+  const soloTexto = esCanal || opts.soloTexto || process.env.SHIN_BOTONES_GRUPO === "0";
 
   if (soloTexto || !cards.length) {
     let fallback = opts.text || "✨ *SHOWCASE*\n\n";

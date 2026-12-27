@@ -57,6 +57,7 @@ export async function sendAiResponse(sock, chatId, {
   buttons.push(quickReply("🗑️ Limpiar Memoria", "ai reset"));
 
   return await sendInteractive(sock, chatId, {
+    soloTexto: true,
     title: "⚡ SHIN-MD AI",
     body: bodyText,
     footer: `Shin-MD Intelligence • github.com/riokuroxi-svg/Shin-MD`,
