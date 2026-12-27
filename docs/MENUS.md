@@ -10,13 +10,13 @@ Esta página es la referencia para no volver a caer en eso.
 
 | número | nombre | cómo se ve | se pinta en |
 |---|---|---|---|
-| **1** | Menú desplegable | el menú completo con su portada y, debajo, la lista de categorías. Al elegir una, su hoja con los comandos | Web, Android, iPhone y Mac |
+| **1** | Menú de una pieza | una sola burbuja: portada, etiqueta de la oferta, el texto del menú y un botón que abre las categorías **dentro del mismo mensaje**. Al elegir una, su hoja con los comandos | Android sí · Web pide abrir el teléfono · iPhone y Mac no |
 | **2** | Menú de botones | el menú completo con hasta tres botones de respuesta. Sin desplegable: los comandos van escritos en el texto | Web, Android, iPhone y Mac |
 
 El **1** es el que viene puesto. Se cambia con el comando del dueño:
 
 ```
-.menu 1        deja el desplegable de dos hojas
+.menu 1        deja el menú de una pieza (una sola burbuja)
 .menu 2        deja los botones clásicos
 .menu estilos  enseña las opciones y cuál está puesta
 ```
@@ -50,7 +50,17 @@ de enviar.
 **Las dos reglas de oro:**
 
 1. **No mezclar** respuestas rápidas con botones de acción en el mismo mensaje.
-2. **Para un menú, una lista**, no un botón `single_select`.
+2. Si quieres que el menú se vea **en todos los teléfonos**, la lista va como
+   `listMessage` en su propio mensaje. Si quieres **una sola burbuja** con la
+   portada y la etiqueta de la oferta, el desplegable va dentro como
+   `single_select` y entonces iPhone y Mac no lo pintan.
+
+Esa es la elección de fondo, y no hay forma de tener las dos cosas a la vez:
+un `listMessage` es siempre un mensaje aparte. El estilo **1** escogió una sola
+burbuja (es lo que se veía en las capturas del bot de antes); el **2** deja los
+botones, que se pintan en todos. Si algún día hace falta, el respaldo automático
+del estilo 1 vuelve a mandar el texto y la lista aparte cuando la tarjeta no
+sale.
 
 ---
 
@@ -84,6 +94,33 @@ Para comprobarlo sin enviar nada:
 
 ```bash
 node --test test/reglas-render.test.js test/estilos-menu.test.js
+```
+
+### El nodo que va al lado (y que no se ve)
+
+Una lista o una tarjeta no basta con que estén bien armadas por dentro: viajan
+con un nodo `<biz>` pegado al lado, y desde el cambio de protocolo del
+17-dic-2026 el receptor **tira el mensaje si falta**. Ni error, ni aviso: el
+texto de alrededor llega y el botón no. Es el fallo más silencioso que hay.
+
+Esto se rompió de verdad en la 4.1.0: la lista del menú se manda con
+`relayMessage`, que **no** añade el nodo solo (el que lo añade es `sendMessage`,
+y el menú no puede usarlo porque necesita su propio `messageSecret`). El
+protobuf estaba perfecto y el desplegable no salía.
+
+La regla, entonces:
+
+- todo lo que se mande con `relayMessage` y lleve lista, tarjeta, evento o
+  encuesta pasa `additionalNodes: nodosDeContenido(jid, armado.message)`
+  (de `src/lib/wa-nodes.js`), que elige la forma mirando el contenido;
+- nunca se escribe un `<biz>` a mano en otro sitio: dos `<biz>` en la misma
+  stanza se aceptan y no se pintan;
+- lo que no es interactivo (texto, audio, imagen) devuelve `[]` y no cambia.
+
+Para comprobarlo:
+
+```bash
+node --test test/menu-lista.test.js
 ```
 
 ---

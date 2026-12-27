@@ -26,6 +26,7 @@
 
 import { generateWAMessageFromContent, proto } from "baileys";
 import log from "#logger";
+import { nodosDeContenido } from "#lib/wa-nodes";
 
 /** Estados del plan (enum del proto). */
 export const PASO = Object.freeze({
@@ -81,7 +82,10 @@ export async function enviarProgreso(sock, jid, pasos, { descripcion, cita = nul
       userJid: sock.user?.id,
       quoted: cita || undefined,
     });
-    await sock.relayMessage(jid, armado.message, { messageId: armado.key.id });
+    await sock.relayMessage(jid, armado.message, {
+      messageId: armado.key.id,
+      additionalNodes: nodosDeContenido(jid, armado.message),
+    });
     return armado.key;
   } catch (err) {
     log.warn("progreso: el cliente no aceptó el indicador (" + (err.message || err) + ")");

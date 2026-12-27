@@ -166,6 +166,9 @@ export default {
     };
 
     const sub = (ctx.arg || "").toLowerCase().trim();
+    // `.menu pagina 2` pasa de hoja en el menú de una pieza (la hoja nativa
+    // solo admite diez filas, así que las categorías van de ocho en ocho).
+    const pedidoPagina = sub.match(/^pagina\s+(\d+)$/);
     // ── Estilo del menú: sólo el dueño ──────────────────────────────
     // `.menu 1` deja el desplegable de dos hojas; `.menu 2`, los botones
     // clásicos. En desarrollo: pronto habrá más de dos.
@@ -288,7 +291,7 @@ export default {
     }
 
     // ── Submenú específico si se pasa argumento (.menu descargas) ──
-    if (sub && !esModoEspecial) {
+    if (sub && !esModoEspecial && !pedidoPagina) {
       const matchedCat = Object.keys(CAT_LABELS).find(c => c === sub || sub.startsWith(c) || c.startsWith(sub)) || sub;
       const list = cats.get(matchedCat) || [];
 
@@ -350,7 +353,10 @@ export default {
     const isOwnerNow = typeof ctx.isOwner === "function" ? !!ctx.isOwner(engine?.getOwnerJid?.()) : !!ctx.isOwner;
     const isAdminNow = !!ctx._facts?.isAdmins || (typeof ctx.isAdmin === "boolean" && ctx.isAdmin);
     const userRole = isOwnerNow ? "👑 Creador / Owner" : (isAdminNow ? "🛡️ Administrador" : "👤 Usuario");
-    const pushName = ctx.pushName || "Usuario";
+    // Hay gente que se pone el nombre en vertical (un salto de línea entre
+    // letra y letra). En una línea del menú eso rompe la caja y deja el
+    // mensaje hecho un desastre: se aplana a una sola línea.
+    const pushName = String(ctx.pushName || "Usuario").replace(/\s+/g, " ").trim() || "Usuario";
     const senderNumber = (ctx.senderId || "").split("@")[0].split(":")[0];
 
     let headerText = `${greeting}\n\n`;
@@ -450,9 +456,16 @@ export default {
     // una fila por categoría, el 👍 delante y el comando escrito al lado.
     // Es el formato de las capturas, el que no dispara avisos de
     // «actualiza WhatsApp» y el que funciona en cualquier cliente.
-    if (estiloPuesto === "lista") {
-      // Primero el menú completo, como siempre: la portada con el texto
-      // (guía rápida y canal). Después, debajo, la lista de categorías.
+    if (estiloPuesto === "lista" || pedidoPagina) {
+      // ── UNA sola burbuja ──────────────────────────────────────────
+      // Antes esto eran dos mensajes: la portada (con el texto de pie de
+      // foto, que se corta a 1024 caracteres) y, debajo, la lista suelta.
+      // Se veía como si el menú se mandara dos veces, y la etiqueta de la
+      // oferta se había quedado por el camino.
+      //
+      // Ahora sale como en las capturas de siempre: una tarjeta con la
+      // portada, la etiqueta `limited_time_offer`, el texto del menú y un
+      // botón que abre las categorías dentro del mismo mensaje.
       const textoMenu = headerText +
         `╭──〔 📌 *GUÍA RÁPIDA* 〕──⬣\n` +
         `│ 🅞 Dueño • 🅟 Premium • 🅐 Admin\n` +
@@ -460,27 +473,65 @@ export default {
         `╰─────────────────────────⬣\n\n` +
         `_Toca el botón y elige una categoría._\n\n` +
         `📢 *Canal:* ${channelUrl}`;
+
+      const todas = catOrder.filter((c) => cats.has(c));
+      // La hoja nativa admite 10 filas: ocho categorías, la de «todos los
+      // comandos» y, si hay más, la de pasar de página.
+      const POR_HOJA = 8;
+      const totalPaginas = Math.max(1, Math.ceil(todas.length / POR_HOJA));
+      const paginaHoja = Math.max(1, Math.min(totalPaginas, Number(pedidoPagina?.[1]) || 1));
+      const trozo = todas.slice((paginaHoja - 1) * POR_HOJA, paginaHoja * POR_HOJA);
+      const filas = trozo.map((c) => ({
+        title: `${CATEGORY_EMOJIS[c] || "📁"} ${CAT_LABELS[c] || c}`,
+        description: cats.get(c).length === 1 ? "1 comando" : `${cats.get(c).length} comandos`,
+        id: `${prefix}menu ${c}`,
+      }));
+      if (paginaHoja < totalPaginas) {
+        filas.push({ title: "Página siguiente →", description: `de ${totalPaginas}`, id: `${prefix}menu pagina ${paginaHoja + 1}` });
+      }
+      filas.push({ title: "📜 Todos los comandos", description: "la lista entera", id: `${prefix}allmenu` });
+
+      let enviado = null;
       try {
-        const banner = getMenuBanner();
-        if (banner) {
-          await sock.sendMessage(ctx.chatId, { image: banner, caption: textoMenu }, { quoted: ctx.full });
-        } else {
-          await sock.sendMessage(ctx.chatId, { text: textoMenu }, { quoted: ctx.full });
-        }
+        enviado = await enviarMenu(sock, ctx.chatId, {
+          cuerpo: textoMenu,
+          pie: `${attribution} · Levi-MD v${version} • Levi`,
+          imagen: portadaPrincipalDelMenu()?.buffer || getMenuBanner(),
+          oferta: ofertaMenu,
+          tituloHoja: totalPaginas > 1 ? `Categorías · página ${paginaHoja} de ${totalPaginas}` : "Categorías",
+          botonHoja: "☰ Ver categorías",
+          limiteEnHilo: 1,
+          botones: [
+            {
+              text: "☰ Ver categorías",
+              icon: "DEFAULT",
+              sections: [{ title: "Categorías", rows: filas }],
+            },
+          ],
+          cita: ctx.full,
+          prefijo: prefix,
+          notaDeVoz: String(process.env.MENU_AUDIO || "").trim().toLowerCase() === "on",
+        });
       } catch (err) {
-        log.warn("menu: la portada no salió, va sólo la lista (" + (err.message || err) + ")");
+        log.warn("menu: la tarjeta de la lista no salió (" + (err.message || err) + ")");
       }
 
-      const enviado = await mandarMenuPrincipal(sock, ctx.chatId, {
-        categorias: catOrder
-          .filter((c) => cats.has(c))
-          .map((c) => ({ id: c, titulo: CAT_LABELS[c] || c, comandos: cats.get(c).length, emoji: CATEGORY_EMOJIS[c] || "📁" })),
-        texto: `*Elige una categoría*\n> ${catOrder.filter((c) => cats.has(c)).length} categorías`,
+      if (enviado) return null;
+
+      // Si la tarjeta no salió (MENU_BOTONES=off, sin assets…), lo de antes:
+      // el texto y, debajo, la lista como mensaje aparte.
+      try {
+        await sock.sendMessage(ctx.chatId, { text: textoMenu }, { quoted: ctx.full });
+      } catch (err) {
+        log.warn("menu: el texto del menú no salió (" + (err.message || err) + ")");
+      }
+      const listaAparte = await mandarMenuPrincipal(sock, ctx.chatId, {
+        categorias: todas.map((c) => ({ id: c, titulo: CAT_LABELS[c] || c, comandos: cats.get(c).length, emoji: CATEGORY_EMOJIS[c] || "📁" })),
+        texto: `*Elige una categoría*\n> ${todas.length} categorías`,
         pie: `${attribution} · Levi-MD v${version} • Levi`,
         prefijo: prefix,
       }, { cita: ctx.full });
-      if (enviado) return null;
-      // Si el cliente no aceptó la lista, sigue con el menú de botones.
+      if (listaAparte) return null;
     }
 
     // ── MENÚ ÚNICO (menu-kit) ─────────────────────────────────────
