@@ -176,6 +176,12 @@ export function createRouter(engine, opts) {
       const chatRaw = msg?.key?.remoteJid || "";
       if (chatRaw === "status@broadcast") return;
 
+      // Estados dentro de grupos (Baileys 7.2+). Llegan como un mensaje del
+      // grupo marcado con `isGroupStatus`, así que no los filtra el corte de
+      // `status@broadcast`: si no se paran aquí, el texto del estado se
+      // procesa como si alguien lo hubiera escrito y puede disparar comandos.
+      if (msg?.isGroupStatus || msg?.statusKind === "group") return;
+
       // Capturar reacciones ✅ / 🎉 para sorteos activos (!sorteio / !giveaway)
       if (msg?.message?.reactionMessage) {
         const ctxRx = serializeMessage(msg, sock);
