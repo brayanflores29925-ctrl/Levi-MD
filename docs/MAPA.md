@@ -109,7 +109,7 @@ WhatsApp
 | `npm run test:cobertura` | La suite con cobertura de líneas y ramas. |
 | `npm run test:termux` | Simula la instalación y arranque en un entorno aislado. |
 | `npm run security:avisos` | Audita el lockfile contra los avisos publicados de Baileys y libsignal. Falla si queda alguno abierto. |
-| `npm run vigilancia` | _sin describir_ |
+| `npm run vigilancia` | Dice si algún parche propio sigue puesto aunque la librería ya lo traiga, y si hay versión nueva de Baileys. |
 
 ## Las dependencias, una por una
 
