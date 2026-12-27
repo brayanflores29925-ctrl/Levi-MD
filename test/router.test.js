@@ -110,10 +110,14 @@ test("router carga .menu con formato", async () => {
   const sock = makeFakeSock();
 
   await router.handle(sock, makeMessage(".menu"));
-  assert.equal(sock.sent.length, 1, "menu debe enviar");
+  // El menú sale en dos partes: la portada con el texto y, debajo, la lista
+  // de categorías. Por eso puede haber más de un mensaje.
+  assert.ok(sock.sent.length >= 1, "menu debe enviar");
   const text = sock.sent[0].content.caption || sock.sent[0].content.text || "";
   assert.ok(text.includes("LEVI-MD"), "menu contiene nombre");
-  assert.ok(text.includes("ping"), "menu lista comandos");
+  // Los comandos ya no van en el texto: van en la hoja de categorías que se
+  // manda debajo (`.menu <categoría>`). El texto anuncia cuántos hay.
+  assert.ok(text.includes("Comandos"), "menu dice cuántos comandos hay");
 });
 
 test("router responde a comandos en grupos modernos y con guiones", async () => {

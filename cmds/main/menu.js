@@ -35,6 +35,7 @@ import {
 } from "#menu-media";
 import { enviarFotoLive } from "#menu-kit/fotolive";
 import { mandarMenuPrincipal, mandarMenuCategoria } from "#menu-kit/menu-lista";
+import { estiloActual, estiloPorNumero, numeroDeEstilo, fichaEstilos } from "#menu-kit/estilos";
 import { enviarEvento } from "#menu-kit/evento";
 import db from "../../src/services/ginko-db.js";
 import { pickBanner } from "#lib/theme";
@@ -145,7 +146,42 @@ export default {
       "economy", "gacha", "games", "clan", "navidad", "fun", "group", "profile", "socket", "nsfw", "owner", "otros"
     ];
 
+    // El estilo del menú lo pone el dueño; quien escribe al bot no lo toca.
+    const ajustesBot = (() => {
+      try {
+        return db.getSettings(sock?.user?.id || "default") || null;
+      } catch {
+        return null;
+      }
+    })();
+    const estiloPuesto = estiloActual({ ajustes: ajustesBot });
+    const esDueno = () => {
+      try {
+        if (ctx?._facts?.isOwner) return true;
+        if (typeof ctx?.isOwner === "function") return !!ctx.isOwner(engine?.getOwnerJid?.());
+        return !!ctx?.isOwner || !!ctx?.fromMe;
+      } catch {
+        return false;
+      }
+    };
+
     const sub = (ctx.arg || "").toLowerCase().trim();
+    // ── Estilo del menú: sólo el dueño ──────────────────────────────
+    // `.menu 1` deja el desplegable de dos hojas; `.menu 2`, los botones
+    // clásicos. En desarrollo: pronto habrá más de dos.
+    if (sub === "estilos" && esDueno()) return fichaEstilos(prefix, estiloPuesto);
+
+    const estiloPedido = estiloPorNumero(sub);
+    if (estiloPedido) {
+      if (!esDueno()) return "🔒 Sólo el dueño puede cambiar el menú.";
+      try {
+        db.setSettings(sock?.user?.id || "default", "menu_estilo", numeroDeEstilo(estiloPedido));
+        return `${fichaEstilos(prefix, estiloPedido)}\n\n✅ *Listo.* El menú ahora es el *${estiloPedido}*.`;
+      } catch (err) {
+        return `⚠️ No se pudo guardar el estilo: ${err.message || err}`;
+      }
+    }
+
     const pideFotoLive = ["live", "fotolive", "livephoto"].includes(sub);
     const pideVideo = ["video", "vídeo", "gif"].includes(sub);
     const pideViewOnce = ["vo", "viewonce"].includes(sub);
@@ -260,10 +296,9 @@ export default {
         return `❌ La categoría *${sub}* no existe o está vacía.\n\n💡 *Categorías disponibles:*\n> ${catOrder.filter(c => cats.has(c)).join(", ")}`;
       }
 
-      // Con MENU_MODO=lista (o MENU_LISTA=on), el submenú sale como
-      // lista desplegable clásica.
-      const modoLista = String(process.env.MENU_MODO || "").toLowerCase() === "lista"
-        || String(process.env.MENU_LISTA || "").toLowerCase() === "on";
+      // El submenú sale como lista desplegable si ese es el estilo puesto
+      // (por defecto lo es) o si el entorno lo fuerza con MENU_MODO=lista.
+      const modoLista = estiloPuesto === "lista";
       if (modoLista) {
         const enviado = await mandarMenuCategoria(sock, ctx.chatId, {
           categoria: { id: matchedCat, titulo: CAT_LABELS[matchedCat] || matchedCat, emoji: CATEGORY_EMOJIS[matchedCat] || "📁" },
@@ -415,19 +450,32 @@ export default {
     // una fila por categoría, el 👍 delante y el comando escrito al lado.
     // Es el formato de las capturas, el que no dispara avisos de
     // «actualiza WhatsApp» y el que funciona en cualquier cliente.
-    if (String(process.env.MENU_MODO || "").toLowerCase() === "lista"
-      || String(process.env.MENU_LISTA || "").toLowerCase() === "on") {
+    if (estiloPuesto === "lista") {
+      // Primero el menú completo, como siempre: la portada con el texto
+      // (guía rápida y canal). Después, debajo, la lista de categorías.
+      const textoMenu = headerText +
+        `╭──〔 📌 *GUÍA RÁPIDA* 〕──⬣\n` +
+        `│ 🅞 Dueño • 🅟 Premium • 🅐 Admin\n` +
+        `│ 🅖 Grupos • 🅛 Límite\n` +
+        `╰─────────────────────────⬣\n\n` +
+        `_Toca el botón y elige una categoría._\n\n` +
+        `📢 *Canal:* ${channelUrl}`;
+      try {
+        const banner = getMenuBanner();
+        if (banner) {
+          await sock.sendMessage(ctx.chatId, { image: banner, caption: textoMenu }, { quoted: ctx.full });
+        } else {
+          await sock.sendMessage(ctx.chatId, { text: textoMenu }, { quoted: ctx.full });
+        }
+      } catch (err) {
+        log.warn("menu: la portada no salió, va sólo la lista (" + (err.message || err) + ")");
+      }
+
       const enviado = await mandarMenuPrincipal(sock, ctx.chatId, {
         categorias: catOrder
           .filter((c) => cats.has(c))
           .map((c) => ({ id: c, titulo: CAT_LABELS[c] || c, comandos: cats.get(c).length, emoji: CATEGORY_EMOJIS[c] || "📁" })),
-        texto: headerText +
-          `╭──〔 📌 *GUÍA RÁPIDA* 〕──⬣\n` +
-          `│ 🅞 Dueño • 🅟 Premium • 🅐 Admin\n` +
-          `│ 🅖 Grupos • 🅛 Límite\n` +
-          `╰─────────────────────────⬣\n\n` +
-          `_Toca el botón y elige una categoría._\n\n` +
-          `📢 *Canal:* ${channelUrl}`,
+        texto: `*Elige una categoría*\n> ${catOrder.filter((c) => cats.has(c)).length} categorías`,
         pie: `${attribution} · Levi-MD v${version} • Levi`,
         prefijo: prefix,
       }, { cita: ctx.full });
