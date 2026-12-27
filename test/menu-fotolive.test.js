@@ -88,7 +88,9 @@ test("enviar-menu: modoMenu reconoce fotolive / livephoto / live", () => {
     process.env.MENU_MODO = "live";
     assert.equal(modoMenu(), "fotolive");
     delete process.env.MENU_MODO;
-    assert.equal(modoMenu(), "moderno");
+    // Sin nada puesto, el menú sale como lista desplegable: es el único
+    // formato que se pinta en todos los teléfonos (`.menu 2` pone botones).
+    assert.equal(modoMenu(), "lista");
   } finally {
     if (previo === undefined) delete process.env.MENU_MODO;
     else process.env.MENU_MODO = previo;

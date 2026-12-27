@@ -22,6 +22,7 @@ import assert from "node:assert/strict";
 import { proto } from "baileys";
 import {
   armarPayload,
+  repartirBotones,
   armarBotones,
   textoDeRespaldo,
   paramsHoja,
@@ -50,15 +51,20 @@ test("menú: el payload pasa por el protobuf y vuelve con sus botones", () => {
   assert.ok(im, "tiene que ser un interactiveMessage");
   assert.equal(im.body.text, "Cuerpo del menú");
   assert.equal(im.footer.text, "Shin-MD v3.7.9");
+  // La tarjeta se queda con las acciones; la respuesta rápida no se mezcla
+  // con ellas (Web descarta el mensaje cuando van juntas) y baja a la lista.
   assert.deepEqual(
     im.nativeFlowMessage.buttons.map((b) => b.name),
-    ["quick_reply", "cta_url", "cta_copy"],
+    ["cta_url", "cta_copy"],
   );
   // El secreto de 32 bytes es lo que deja al teléfono resolver el toque.
   assert.equal(dec.messageContextInfo.messageSecret.length, 32);
 });
 
-test("menú: el selector de categorías entra como lista desplegable", () => {
+test("menú: el selector de categorías no viaja dentro de la tarjeta", () => {
+  // Antes entraba como primer botón `single_select`, y eso es justo lo que
+  // no se pinta en iPhone ni Mac. Ahora sale como lista aparte, con las
+  // mismas filas y los mismos ids.
   const payload = armarPayload({
     cuerpo: "x",
     selector: {
@@ -66,10 +72,15 @@ test("menú: el selector de categorías entra como lista desplegable", () => {
       sections: [{ title: "Info", rows: [{ id: "menucat:info", title: "INFO", description: "3" }] }],
     },
   });
-  const b = viaje(payload).interactiveMessage.nativeFlowMessage.buttons[0];
-  assert.equal(b.name, "single_select");
-  const params = JSON.parse(b.buttonParamsJson);
-  assert.equal(params.sections[0].rows[0].id, "menucat:info");
+  const botones = viaje(payload).interactiveMessage.nativeFlowMessage.buttons;
+  assert.equal(botones.length, 0, "la tarjeta no lleva botones si sólo había selector");
+
+  const { secciones } = repartirBotones([], {
+    title: "📂 Categorías",
+    sections: [{ title: "Info", rows: [{ id: "menucat:info", title: "INFO", description: "3" }] }],
+  });
+  assert.equal(secciones[0].titulo, "Info");
+  assert.deepEqual(secciones[0].filas[0], { titulo: "INFO", descripcion: "3", comando: "menucat:info" });
 });
 
 test("menú: con más de 3 botones se pide la hoja inferior", () => {
