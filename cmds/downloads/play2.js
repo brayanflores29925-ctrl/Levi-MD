@@ -8,17 +8,47 @@ import { getVideoInfo, getVideoId, descargarVideoApis, prepararYtdlp, sanitizeFi
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import fs from "node:fs";
-import path from "node:path";
 import { resolveYtdlpBinary } from "#lib/fastFetch";
+import { getYtdlpEnv } from "#lib/ytdlp";
+import { argsClienteYtdlp } from "#lib/ytdlp-cliente";
 const execFileAsync = promisify(execFile);
 function fmtDur(s){ if(!s) return "—"; if(typeof s==="string" && s.includes(":")) return s; s=Number(s); if(isNaN(s)) return "—"; const m=Math.floor(s/60), ss=String(s%60).padStart(2,"0"), h=Math.floor(m/60); return h?`${h}:${String(m%60).padStart(2,"0")}:${ss}`:`${m}:${ss}`; }
 function fmtViews(v){ if(!v) return "—"; const n=Number(String(v).replace(/[^0-9]/g,"")); return isNaN(n)?String(v):n.toLocaleString("en-US"); }
-function cookiesArgs(){ const p = path.join(process.cwd(), "cookies.txt"); return fs.existsSync(p) ? ["--cookies", p] : []; }
+/**
+ * Argumentos comunes de yt-dlp: cookies centrales (y `--js-runtimes node`, que
+ * argsClienteYtdlp ya mete cuando hay cookies.txt) sin duplicar la opción si la
+ * versión instalada la escribió ya.
+ *
+ * Antes esto era `cookiesArgs()`, una copia a mano que solo ponía `--cookies`:
+ * sin `--js-runtimes node` y sin `YTDLP_PLAYER_CLIENTS`, la búsqueda se quedaba
+ * sin resolver en servidores donde el cliente por defecto de YouTube pide JS.
+ */
+function argsYtdlp(){
+  const args = [...argsClienteYtdlp()];
+  if (!args.includes("--js-runtimes") && process.execPath) args.push("--js-runtimes", "node");
+  return args;
+}
 async function buscarVideoYtdlp(query){
   const bin = await resolveYtdlpBinary() || "yt-dlp";
+  // `getYtdlpEnv()` fija TMPDIR/TMP/TEMP en bin/.tmp: el yt-dlp estático es un
+  // one-file de PyInstaller que se autoextrae, y en un contenedor el /tmp del
+  // sistema suele ser pequeño, noexec o limpiarse entre procesos (PYI-180).
+  // Con `process.env` la extracción falla y la búsqueda vuelve null → el
+  // comando decía «No se encontró el video» sin que YouTube tuviera la culpa.
+  const env = getYtdlpEnv();
   let stdout;
-  try{ ({ stdout } = await execFileAsync(bin, ["--no-warnings", ...cookiesArgs(), "--skip-download","--no-playlist","--flat-playlist","--dump-single-json", `ytsearch5:${query}`], { timeout: 45000, maxBuffer: 8*1024*1024, env: process.env })); }
-  catch(e){ ({ stdout } = await execFileAsync(bin, ["--no-warnings", "--skip-download","--no-playlist","--flat-playlist","--dump-single-json", `ytsearch5:${query}`], { timeout: 45000, maxBuffer: 8*1024*1024, env: process.env })); }
+  let errorConCookies = null;
+  try{ ({ stdout } = await execFileAsync(bin, ["--no-warnings", ...argsYtdlp(), "--skip-download","--no-playlist","--flat-playlist","--dump-single-json", `ytsearch5:${query}`], { timeout: 45000, maxBuffer: 8*1024*1024, env })); }
+  catch(e){
+    // Reintento sin cookies: cookies caducadas no deben tumbar la búsqueda.
+    errorConCookies = e;
+    try{
+      ({ stdout } = await execFileAsync(bin, ["--no-warnings", "--skip-download","--no-playlist","--flat-playlist","--dump-single-json", `ytsearch5:${query}`], { timeout: 45000, maxBuffer: 8*1024*1024, env }));
+    }catch(e2){
+      console.log("[PLAY2] búsqueda yt-dlp falló · con cookies:", String(errorConCookies?.stderr || errorConCookies?.message || errorConCookies).replace(/\s+/g," ").slice(0,300), "· sin cookies:", String(e2?.stderr || e2?.message || e2).replace(/\s+/g," ").slice(0,300));
+      throw e2;
+    }
+  }
   const data = JSON.parse(stdout);
   const lista = data.entries?.filter(v=>v.id) || [data];
   if(!lista.length) return null;
@@ -44,7 +74,7 @@ export default {
         info = await getVideoInfo(q, videoId).catch(()=>null);
         try{
           const bin = await resolveYtdlpBinary() || "yt-dlp";
-          const { stdout } = await execFileAsync(bin, ["--no-warnings", ...cookiesArgs(), "--skip-download","--no-playlist","--dump-single-json", `https://youtube.com/watch?v=${videoId}`], { timeout: 45000, maxBuffer: 16*1024*1024, env: process.env });
+          const { stdout } = await execFileAsync(bin, ["--no-warnings", ...argsYtdlp(), "--skip-download","--no-playlist","--dump-single-json", `https://youtube.com/watch?v=${videoId}`], { timeout: 45000, maxBuffer: 16*1024*1024, env: getYtdlpEnv() });
           const v = JSON.parse(stdout);
           info = { ...(info||{}), videoId, url: `https://youtube.com/watch?v=${videoId}`, title: v.title || info?.title, duration: v.duration, channel: v.channel || v.uploader, views: v.view_count, thumbnail: v.thumbnail || info?.thumbnail };
         }catch(e){ console.log("[PLAY2] info yt-dlp fallo", e.message); }
