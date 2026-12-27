@@ -22,7 +22,7 @@ export default {
     const botSettings = db.getSettings(botId);
     const monedas = botSettings.currency;
     try {
-      const chatUsers = db.getChatUser(chatId, null, { limit: 1000 });
+      const chatUsers = db.getChatUsers(chatId, 1000);
       const users = [];
       for (const userData of chatUsers || []) {
         const total = (userData.coins || 0) + (userData.bank || 0);

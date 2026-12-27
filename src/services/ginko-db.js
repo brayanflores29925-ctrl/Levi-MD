@@ -212,6 +212,10 @@ const gdb = {
     if (cu && cu.stats && typeof cu.stats === 'string') try { cu.stats = pj(cu.stats, {}); } catch {}
     sC(key, cu); return cu;
   },
+  getChatUsers(chatId, limit = 1000) {
+    if (!chatId) return [];
+    return db().prepare('SELECT * FROM g_chat_users WHERE chat_id = ? ORDER BY (COALESCE(coins,0) + COALESCE(bank,0)) DESC LIMIT ?').all(chatId, limit);
+  },
   setChatUser(chatId, userId, field, val) { assertCol(field); const uid = claveUsuario(userId); dC(ck('cu', chatId + ':' + uid)); r('INSERT OR IGNORE INTO g_chat_users (chat_id, user_id) VALUES (?, ?)', chatId, uid); return r('UPDATE g_chat_users SET ' + field + ' = ? WHERE chat_id = ? AND user_id = ?', sv(val), chatId, uid); },
   getSettings(id) {
     if (!id) {
