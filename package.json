@@ -29,7 +29,8 @@
     "firma:check": "node scripts/firma-instalador.mjs --check",
     "test:cobertura": "node --test --experimental-test-coverage",
     "test:termux": "node scripts/laboratorio-termux.mjs",
-    "security:avisos": "node security/avisos-baileys.mjs --estricto"
+    "security:avisos": "node security/avisos-baileys.mjs --estricto",
+    "vigilancia": "node scripts/vigilancia-baileys.mjs"
   },
   "imports": {
     "#engine": "./src/core/engine.js",
@@ -79,7 +80,7 @@
     "@traceryn/pinto": "^1.0.0-pre.12",
     "awesome-phonenumber": "^7.8.0",
     "axios": "^1.23.0",
-    "baileys": "npm:@whiskeysockets/baileys@7.0.2",
+    "baileys": "npm:@whiskeysockets/baileys@7.3.1",
     "chalk": "4.1.2",
     "cheerio": "^1.2.0",
     "dotenv": "16.4.7",
@@ -111,7 +112,6 @@
     "css-what": "^8.1.0",
     "domutils": "^4.1.2",
     "htmlparser2": "^12.0.0",
-    "libsignal": "npm:libsignal@6.0.1",
     "parse5": "^8.1.1",
     "parse5-htmlparser2-tree-adapter": "^8.0.2",
     "parse5-parser-stream": "^8.1.1",
