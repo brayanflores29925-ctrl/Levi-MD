@@ -110,10 +110,13 @@ async function convertirVideo(url) {
   const out = `./tmp/ig-out-${id}.mp4`
   try {
     fs.writeFileSync(inp, original)
-    await execFileAsync('ffmpeg', ['-y', '-i', inp, '-c:v', 'libx264', '-profile:v', 'high', '-level', '4.0', '-pix_fmt', 'yuv420p', '-preset', 'veryfast', '-crf', '23', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', out], { timeout: 120000 })
-    return fs.readFileSync(out)
-  } catch {
-    return original
+    await execFileAsync('ffmpeg', ['-y', '-i', inp, '-c:v', 'libx264', '-vf', "scale='min(720,iw)':-2", '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-preset', 'veryfast', '-crf', '23', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', out], { timeout: 120000 })
+    const convertido = fs.readFileSync(out)
+    console.log('[IG] original', original.length, 'convertido', convertido.length)
+    return convertido
+  } catch (e) {
+    console.error('[IG ffmpeg]', e.message)
+    throw new Error('ffmpeg no pudo convertir el video: ' + e.message.slice(-200))
   } finally {
     try { fs.unlinkSync(inp) } catch {}
     try { fs.unlinkSync(out) } catch {}
