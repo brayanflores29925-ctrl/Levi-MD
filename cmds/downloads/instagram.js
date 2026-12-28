@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 import fetch from 'node-fetch'
+import fs from 'fs'
 import { execFile } from 'child_process'
 import { promisify } from 'util'
 const execFileAsync = promisify(execFile);
@@ -24,7 +25,8 @@ export default {
       if (!data || !data.url) return msg.reply('《✧》 No se pudo obtener el contenido. Instagram bloqueó la descarga, intentá con otro link.')
       const caption = `ㅤ۟∩　ׅ　★ ໌　ׅ　🅘𝖦 🅓ownload　ׄᰙ\n\n${data.title ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Usuario* › ${data.title}\n` : ''}${data.caption ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Descripción* › ${data.caption}\n` : ''}${data.like ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Likes* › ${data.like}\n` : ''}${data.views ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Vistas* › ${data.views}\n` : ''}${data.duration ? `𖣣ֶㅤ֯⌗ ❀  ⬭ *Duración* › ${data.duration}\n` : ''}𖣣ֶㅤ֯⌗ ❀  ⬭ *Enlace* › ${args[0]}`
       if (data.type === 'video') {
-        await sock.sendMessage(msg.chat, { video: { url: data.url }, caption, mimetype: 'video/mp4', fileName: 'ig.mp4' }, { quoted: msg })
+        const buffer = await convertirVideo(data.url)
+        await sock.sendMessage(msg.chat, { video: buffer, caption, mimetype: 'video/mp4', fileName: 'ig.mp4' }, { quoted: msg })
       } else if (data.type === 'image') {
         await sock.sendMessage(msg.chat, { image: { url: data.url }, caption }, { quoted: msg })
       } else {
@@ -98,4 +100,22 @@ async function getInstagramMedia(url) {
     if (u && u.startsWith('http')) return { type: 'video', format: 'mp4', url: u };
   } catch {}
   return null
+}
+
+async function convertirVideo(url) {
+  const res = await fetch(url)
+  const original = Buffer.from(await res.arrayBuffer())
+  const id = Date.now() + '-' + Math.random().toString(36).slice(2)
+  const inp = `./tmp/ig-in-${id}.mp4`
+  const out = `./tmp/ig-out-${id}.mp4`
+  try {
+    fs.writeFileSync(inp, original)
+    await execFileAsync('ffmpeg', ['-y', '-i', inp, '-c:v', 'libx264', '-profile:v', 'high', '-level', '4.0', '-pix_fmt', 'yuv420p', '-preset', 'veryfast', '-crf', '23', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', out], { timeout: 120000 })
+    return fs.readFileSync(out)
+  } catch {
+    return original
+  } finally {
+    try { fs.unlinkSync(inp) } catch {}
+    try { fs.unlinkSync(out) } catch {}
+  }
 }
