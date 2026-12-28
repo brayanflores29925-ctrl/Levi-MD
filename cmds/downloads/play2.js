@@ -28,6 +28,44 @@ function argsYtdlp(){
   if (!args.includes("--js-runtimes") && process.execPath) args.push("--js-runtimes", "node");
   return args;
 }
+async function buscarVideoGura(query) {
+  const endpoint = "https://api-gura-test.onrender.com/search/youtube?q=";
+  const res = await fetch(endpoint + encodeURIComponent(query), {
+    signal: AbortSignal.timeout(20000),
+    headers: { "User-Agent": "Levi-MD/1.0" }
+  });
+
+  if (!res.ok) throw new Error(`Gura HTTP ${res.status}`);
+
+  const data = await res.json();
+  if (data?.status !== true || !Array.isArray(data.result)) return null;
+
+  const palabras = query.toLowerCase().split(/\s+/).filter(w => w.length > 2);
+  const lista = data.result.filter(v => v?.videoId || v?.link);
+  if (!lista.length) return null;
+
+  lista.sort((a, b) => {
+    const score = v => palabras.filter(w =>
+      String(v.title || "").toLowerCase().includes(w)
+    ).length;
+    return score(b) - score(a);
+  });
+
+  const v = lista[0];
+  const id = v.videoId || getVideoId(v.link || "");
+  if (!id) return null;
+
+  return {
+    videoId: id,
+    url: v.link || `https://youtube.com/watch?v=${id}`,
+    title: v.title || query,
+    duration: v.duration || "—",
+    channel: v.channel || "—",
+    views: v.views || "—",
+    thumbnail: v.imageUrl || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
+  };
+}
+
 async function buscarVideoYtdlp(query){
   const bin = await resolveYtdlpBinary() || "yt-dlp";
   // `getYtdlpEnv()` fija TMPDIR/TMP/TEMP en bin/.tmp: el yt-dlp estático es un
@@ -80,7 +118,13 @@ export default {
         }catch(e){ console.log("[PLAY2] info yt-dlp fallo", e.message); }
         if(!info?.title) info = await buscarVideoYtdlp(q).catch(()=>null);
       }
-      else info = await buscarVideoYtdlp(q).catch(()=>null);
+      else {
+        info = await buscarVideoGura(q).catch(e => {
+          console.log("[PLAY2] Gura búsqueda:", e.message);
+          return null;
+        });
+        if (!info) info = await buscarVideoYtdlp(q).catch(()=>null);
+      }
       if(!info) throw new Error("No se encontró el video.");
       const url = info.url || (info.videoId ? `https://youtube.com/watch?v=${info.videoId}` : "");
       if(!info.thumbnail && info.videoId) info.thumbnail = `https://i.ytimg.com/vi/${info.videoId}/hqdefault.jpg`;
