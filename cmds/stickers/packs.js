@@ -31,6 +31,19 @@ async function aWebp(buffer, ext) {
   }
 }
 
+async function procesar(obj) {
+  const mime = obj.mimetype || obj.msg?.mimetype || '';
+  if (!/image|webp|video/i.test(mime)) return null;
+  if (/video/i.test(mime) && (obj.msg?.seconds || 0) > 10) return null;
+  let buffer = await obj.download();
+  if (!buffer) return null;
+  if (!Buffer.isBuffer(buffer)) buffer = Buffer.from(buffer);
+  if (!buffer.length) return null;
+  if (/webp/i.test(mime)) return buffer.toString('base64');
+  const ext = /video/i.test(mime) ? 'mp4' : /png/i.test(mime) ? 'png' : 'jpg';
+  return (await aWebp(buffer, ext)).toString('base64');
+}
+
 export default {
   command: ['packs', 'packmasivo'],
   category: 'stickers',
@@ -39,27 +52,15 @@ export default {
     const s = global.packSessions.get(clave(msg));
     if (!s) return;
     if (Date.now() > s.expira) { global.packSessions.delete(clave(msg)); return; }
-    const mime = msg.mimetype || msg.msg?.mimetype || '';
-    console.log('[PACKS] mime=', mime, 'keys=', Object.keys(msg.msg || {}));
-    if (!/image|webp|video/i.test(mime)) return;
     if (/^\s*[./#!]packs\b/i.test(msg.text || '')) return;
     if (s.stickers.length >= s.max) return;
     try {
-      let buffer = await msg.download();
-      if (!buffer) return;
-      if (!Buffer.isBuffer(buffer)) buffer = Buffer.from(buffer);
-      if (!buffer.length) return;
-      let webp;
-      if (/webp/i.test(mime)) webp = buffer;
-      else if (/video/i.test(mime)) {
-        if ((msg.msg?.seconds || 0) > 10) return;
-        webp = await aWebp(buffer, 'mp4');
-      } else webp = await aWebp(buffer, /png/i.test(mime) ? 'png' : 'jpg');
-      const b64 = webp.toString('base64');
+      const b64 = await procesar(msg);
+      if (!b64) return;
       if (!s.stickers.includes(b64)) s.stickers.push(b64);
       s.expira = Date.now() + 5 * 60 * 1000;
       try { await msg.react('📥'); } catch {}
-    } catch (e) { console.error('[PACKS]', mime, e.message); }
+    } catch (e) { console.error('[PACKS]', e.message); }
   },
   run: async ({ msg, args, usedPrefix }) => {
     try {
@@ -86,10 +87,10 @@ export default {
         global.packSessions.delete(clave(msg));
         return msg.reply('《✧》Sesión cancelada.');
       }
-      const nombre = args.join(' ').trim();
-      if (!nombre || nombre.length < 4 || nombre.length > 64) {
-        return msg.reply(`《✧》Uso: *${usedPrefix}packs nombre del pack*\n> Luego mandas las fotos y cierras con *${usedPrefix}packs listo*`);
-      }
+      let nombre = args.join(' ').trim();
+      if (!nombre) nombre = 'Pack ' + (msg.pushName || msg.sender.split('@')[0]).slice(0, 40);
+      if (nombre.length < 4) nombre = 'Pack ' + nombre;
+      if (nombre.length > 64) nombre = nombre.slice(0, 64);
       const data = db.getStickersPack(msg.sender);
       const packs = data.packs || [];
       let pack = packs.find(p => p.name.toLowerCase() === nombre.toLowerCase());
@@ -101,8 +102,16 @@ export default {
       }
       const max = 50 - pack.stickers.length;
       if (max <= 0) return msg.reply(`《✧》El pack \`${pack.name}\` ya está lleno (50/50).`);
-      global.packSessions.set(clave(msg), { nombre: pack.name, stickers: [], max, expira: Date.now() + 5 * 60 * 1000 });
-      return msg.reply(`《✧》Sesión abierta para el pack \`${pack.name}\` (${pack.stickers.length}/50).\n> Manda ahora las fotos, stickers o videos cortos (máx ${max}), te reacciono 📥 por cada uno que agarre.\n> Cuando termines escribe *${usedPrefix}packs listo*`);
+      const sesion = { nombre: pack.name, stickers: [], max, expira: Date.now() + 5 * 60 * 1000 };
+      global.packSessions.set(clave(msg), sesion);
+      let extra = '';
+      if (msg.quoted) {
+        try {
+          const b64 = await procesar(msg.quoted);
+          if (b64 && !sesion.stickers.includes(b64)) { sesion.stickers.push(b64); extra = '\n> Ya agarré la foto que respondiste 📥'; }
+        } catch (e) { console.error('[PACKS quoted]', e.message); }
+      }
+      return msg.reply(`《✧》Sesión abierta para el pack \`${pack.name}\` (${pack.stickers.length}/50).${extra}\n> Manda ahora las demás fotos o stickers, te reacciono 📥 por cada uno.\n> Cuando termines escribe *${usedPrefix}packs listo*`);
     } catch (e) {
       await msg.reply(state('error', { detail: e.message }));
     }
