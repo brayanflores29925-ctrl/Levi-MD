@@ -40,6 +40,7 @@ export default {
     if (!s) return;
     if (Date.now() > s.expira) { global.packSessions.delete(clave(msg)); return; }
     const mime = msg.mimetype || msg.msg?.mimetype || '';
+    console.log('[PACKS] mime=', mime, 'keys=', Object.keys(msg.msg || {}));
     if (!/image|webp|video/i.test(mime)) return;
     if (/^\s*[./#!]packs\b/i.test(msg.text || '')) return;
     if (s.stickers.length >= s.max) return;
@@ -58,7 +59,7 @@ export default {
       if (!s.stickers.includes(b64)) s.stickers.push(b64);
       s.expira = Date.now() + 5 * 60 * 1000;
       try { await msg.react('📥'); } catch {}
-    } catch {}
+    } catch (e) { console.error('[PACKS]', mime, e.message); }
   },
   run: async ({ msg, args, usedPrefix }) => {
     try {
