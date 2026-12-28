@@ -10,6 +10,7 @@ import db from '../../src/services/ginko-db.js';
 import { state } from '#lib/theme';
 
 global.packSessions = global.packSessions || new Map();
+global.packRecientes = global.packRecientes || [];
 const clave = (msg) => msg.chat + '|' + msg.sender;
 
 async function aWebp(buffer, ext) {
@@ -32,6 +33,7 @@ async function aWebp(buffer, ext) {
 }
 
 async function procesar(obj) {
+  if (!obj) return null;
   const mime = obj.mimetype || obj.msg?.mimetype || '';
   if (!/image|webp|video/i.test(mime)) return null;
   if (/video/i.test(mime) && (obj.msg?.seconds || 0) > 10) return null;
@@ -49,20 +51,24 @@ export default {
   category: 'stickers',
   description: 'Meter muchas fotos a un pack de stickers de una vez.',
   before: async ({ msg }) => {
-    const s = global.packSessions.get(clave(msg));
-    if (!s) return;
-    if (Date.now() > s.expira) { global.packSessions.delete(clave(msg)); return; }
+    const mime = msg.mimetype || msg.msg?.mimetype || '';
+    if (!/image|webp|video/i.test(mime)) return;
     if (/^\s*[./#!]packs\b/i.test(msg.text || '')) return;
-    if (s.stickers.length >= s.max) return;
+    const ahora = Date.now();
+    global.packRecientes = global.packRecientes.filter(r => ahora - r.t < 90000);
+    global.packRecientes.push({ chat: msg.chat, sender: msg.sender, t: ahora, msg });
+    if (global.packRecientes.length > 100) global.packRecientes.splice(0, global.packRecientes.length - 100);
+    const s = global.packSessions.get(clave(msg));
+    if (!s || ahora > s.expira || s.stickers.length >= s.max) return;
     try {
       const b64 = await procesar(msg);
       if (!b64) return;
       if (!s.stickers.includes(b64)) s.stickers.push(b64);
-      s.expira = Date.now() + 5 * 60 * 1000;
+      s.expira = ahora + 5 * 60 * 1000;
       try { await msg.react('📥'); } catch {}
     } catch (e) { console.error('[PACKS]', e.message); }
   },
-  run: async ({ msg, args, usedPrefix }) => {
+  run: async ({ msg, sock, args, usedPrefix }) => {
     try {
       const accion = (args[0] || '').toLowerCase();
       if (['listo', 'fin', 'terminar'].includes(accion)) {
@@ -81,7 +87,11 @@ export default {
         }
         pack.lastModified = Date.now().toString();
         db.setStickersPack(msg.sender, 'packs', packs);
-        return msg.reply(`《✧》Listo, agregué *${agregados}* stickers al pack \`${pack.name}\` (total: ${pack.stickers.length}/50).\n> Bájalo con *${usedPrefix}getpack ${pack.name}*`);
+        const buffers = pack.stickers.map(b => Buffer.from(b, 'base64')).filter(b => b.length);
+        try {
+          await sock.sendMessage(msg.chat, { stickerPack: { name: pack.name, publisher: pack.author, description: pack.desc, cover: buffers[0], stickers: buffers.map(b => ({ sticker: b, isAnimated: false, isLottie: false, emojis: ['🎭'] })) } }, { quoted: msg });
+        } catch (e) { console.error('[PACKS enviar]', e.message); }
+        return msg.reply(`《✧》Listo, agregué *${agregados}* stickers al pack \`${pack.name}\` (total: ${pack.stickers.length}/50).`);
       }
       if (['cancelar', 'cancel'].includes(accion)) {
         global.packSessions.delete(clave(msg));
@@ -104,14 +114,17 @@ export default {
       if (max <= 0) return msg.reply(`《✧》El pack \`${pack.name}\` ya está lleno (50/50).`);
       const sesion = { nombre: pack.name, stickers: [], max, expira: Date.now() + 5 * 60 * 1000 };
       global.packSessions.set(clave(msg), sesion);
-      let extra = '';
-      if (msg.quoted) {
+      const candidatos = [msg, msg.quoted, ...global.packRecientes.filter(r => r.chat === msg.chat && r.sender === msg.sender).map(r => r.msg)];
+      for (const c of candidatos) {
+        if (sesion.stickers.length >= max) break;
         try {
-          const b64 = await procesar(msg.quoted);
-          if (b64 && !sesion.stickers.includes(b64)) { sesion.stickers.push(b64); extra = '\n> Ya agarré la foto que respondiste 📥'; }
-        } catch (e) { console.error('[PACKS quoted]', e.message); }
+          const b64 = await procesar(c);
+          if (b64 && !sesion.stickers.includes(b64) && !pack.stickers.includes(b64)) sesion.stickers.push(b64);
+        } catch (e) { console.error('[PACKS inicial]', e.message); }
       }
-      return msg.reply(`《✧》Sesión abierta para el pack \`${pack.name}\` (${pack.stickers.length}/50).${extra}\n> Manda ahora las demás fotos o stickers, te reacciono 📥 por cada uno.\n> Cuando termines escribe *${usedPrefix}packs listo*`);
+      global.packRecientes = global.packRecientes.filter(r => !(r.chat === msg.chat && r.sender === msg.sender));
+      const extra = sesion.stickers.length ? `\n> Ya agarré *${sesion.stickers.length}* foto(s) 📥` : '';
+      return msg.reply(`《✧》Sesión abierta para el pack \`${pack.name}\` (${pack.stickers.length}/50).${extra}\n> Manda las demás fotos si faltan y al final escribe *${usedPrefix}packs listo* y te envío el pack.`);
     } catch (e) {
       await msg.reply(state('error', { detail: e.message }));
     }
