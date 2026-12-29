@@ -497,16 +497,17 @@ export default {
       // tarjeta no sale, el respaldo de abajo las manda como lista aparte.
       const todas = catOrder.filter((c) => cats.has(c));
 
-      // Una entrada por categoría. La hoja nativa admite diez filas: se mandan
-      // nueve comandos y, si hay más, una fila que abre la categoría entera en
-      // su propio mensaje.
+      // Una entrada por categoría con TODOS sus comandos: la segunda hoja
+      // los manda por tramos de nueve por sección (una sola sección muy
+      // larga la corta el cliente en silencio). Así se ve todo dentro de la
+      // misma hoja, sin fila de desborde «Ver los N» (truco de Shin-MD).
       const botonesHoja = todas
         .filter((c) => cats.get(c).length > 0)
         .map((c) => {
           const emoji = CATEGORY_EMOJIS[c] || "📁";
           const label = CAT_LABELS[c] || c.toUpperCase();
           const lista = cats.get(c);
-          const filasCat = lista.slice(0, 9).map((cmd) => {
+          const todasLasFilas = lista.map((cmd) => {
             const nombreLimpio = String(cmd.name || "").replace(/:/g, "");
             return {
               title: `${prefix}${nombreLimpio}`,
@@ -514,18 +515,15 @@ export default {
               id: `${prefix}${nombreLimpio}`,
             };
           });
-          if (lista.length > 9) {
-            filasCat.push({
-              title: `📜 Ver los ${lista.length}`,
-              description: "la categoría entera",
-              id: `${prefix}menu ${c}`,
+          const secciones = [];
+          for (let k = 0; k < todasLasFilas.length; k += 9) {
+            secciones.push({
+              title: k === 0 ? `${emoji} ${label} (${lista.length})` : `${emoji} ${label}`,
+              ...(k === 0 ? { highlight_label: `Levi-MD v${version}` } : {}),
+              rows: todasLasFilas.slice(k, k + 9),
             });
           }
-          return {
-            text: `${emoji} ${label}`,
-            icon: "REVIEW",
-            sections: [{ title: `${emoji} ${label} (${lista.length})`, rows: filasCat }],
-          };
+          return { text: `${emoji} ${label}`, icon: "REVIEW", sections: secciones };
         });
 
       // Los extras, en su propia hoja: así no queda ni un enlace ni una
@@ -602,24 +600,23 @@ export default {
             const emoji = CATEGORY_EMOJIS[catKey] || "📁";
             const label = CAT_LABELS[catKey] || catKey.toUpperCase();
             const listaCmds = cats.get(catKey);
-            return {
-              text: `${emoji} ${label} Menú`,
-              icon: "REVIEW",
-              sections: [
-                {
-                  title: `${emoji} ${label} (${listaCmds.length})`,
-                  highlight_label: `Levi-MD v${version}`,
-                  rows: listaCmds.map((c) => {
-                    const nombreLimpio = String(c.name || "").replace(/:/g, "");
-                    return {
-                      title: `${prefix}${nombreLimpio}`,
-                      description: recortarDesc(c.description || `Ejecutar ${prefix}${nombreLimpio}`),
-                      id: `${prefix}${nombreLimpio}`,
-                    };
-                  }),
-                },
-              ],
-            };
+            const todasLasFilas = listaCmds.map((c) => {
+              const nombreLimpio = String(c.name || "").replace(/:/g, "");
+              return {
+                title: `${prefix}${nombreLimpio}`,
+                description: recortarDesc(c.description || `Ejecutar ${prefix}${nombreLimpio}`),
+                id: `${prefix}${nombreLimpio}`,
+              };
+            });
+            const secciones = [];
+            for (let k = 0; k < todasLasFilas.length; k += 9) {
+              secciones.push({
+                title: k === 0 ? `${emoji} ${label} (${listaCmds.length})` : `${emoji} ${label}`,
+                ...(k === 0 ? { highlight_label: `Levi-MD v${version}` } : {}),
+                rows: todasLasFilas.slice(k, k + 9),
+              });
+            }
+            return { text: `${emoji} ${label} Menú`, icon: "REVIEW", sections: secciones };
           }),
         { text: "📋 Copiar canal oficial", copy: channelUrl, icon: "PROMOTION" },
         { text: "👤 Mi perfil", id: `${prefix}perfil`, icon: "DEFAULT" },

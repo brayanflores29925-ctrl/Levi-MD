@@ -108,6 +108,8 @@ function init(d) {
       ["lang", "TEXT DEFAULT 'es'"], ["timezone", "TEXT DEFAULT ''"],
       ["disabledCmds", "TEXT DEFAULT '[]'"],
     ["antiLinks2", "TEXT DEFAULT '{}'"],
+    ["kanshi", "INTEGER DEFAULT 0"],
+    ["kanshi", "INTEGER DEFAULT 0"],
     ],
     g_settings: [
       ["lang", "TEXT DEFAULT 'es'"], ["timezone", "TEXT DEFAULT ''"],

@@ -48,7 +48,8 @@
 # ═══════════════════════════════════════════════════════════════════
 set -eu
 
-VERSION="${SHIN_VERSION:-v5.0.0}"
+VERSION="${SHIN_VERSION:-main}"
+ETIQUETA_VERSION="v5.0.0"
 REPO="${SHIN_REPO:-brayanflores29925-ctrl/Levi-MD}"
 
 # ─────────────────────────── salida ───────────────────────────
@@ -77,11 +78,11 @@ ayuda() {
   cat <<AYUDA
 Shin-MD — instalación y arranque en un comando.
 
-  curl -fsSL https://raw.githubusercontent.com/brayanflores29925-ctrl/Levi-MD/${VERSION}/shin.sh | sh
+  curl -fsSL https://raw.githubusercontent.com/brayanflores29925-ctrl/Levi-MD/${ETIQUETA_VERSION}/shin.sh | sh
 
 Opciones que entiende este archivo:
   -h, --help            esta ayuda
-  --version vX.Y.Z      usar otra etiqueta (por defecto, la de este archivo)
+  --version vX.Y.Z      usar otra etiqueta (por defecto, main: la actualización que corre)
   --dry-run             comprobar la huella y decir qué haría, sin ejecutar
 
 Cualquier otra opción se pasa al instalador: --dir RUTA, --code,
@@ -338,10 +339,10 @@ done
 
 if [ -z "$INSTALADOR" ]; then
   morir "No pude descargar un instalador que cuadre con su huella.
-  Probé $VERSION en:
+  Probé con ${VERSION} en:
 $(espejos | sed 's/^/    /')
 
-  Si la etiqueta no existe, mira las que hay:
+  Si una etiqueta no existe, mira las que hay:
     git ls-remote --tags https://github.com/$REPO
 
   Si el problema es la red, vuelve a intentarlo: los cortes a medias se

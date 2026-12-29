@@ -223,6 +223,8 @@ export function createRouter(engine, opts) {
       try {
         const kanshi = engine?.getKanshi?.();
         if (kanshi) {
+          let grupoHabilitado = false;
+          try { grupoHabilitado = db.getChat(ctx.chatId)?.kanshi === 1; } catch {}
           await kanshi.filtrarMensaje(sock, {
             chatId: ctx.chatId,
             senderId: ctx.senderId,
@@ -230,6 +232,7 @@ export function createRouter(engine, opts) {
             mensajeCrudo: msg,
             esGrupo: ctx.isGroup,
             esAdminOPropio: ctx.fromMe || ctx.isOwner?.(engine.getOwnerJid?.()),
+            grupoHabilitado,
           });
         }
       } catch (e) {

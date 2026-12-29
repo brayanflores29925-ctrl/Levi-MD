@@ -79,6 +79,7 @@
     "@ffmpeg-installer/ffmpeg": "^1.1.0",
     "@img/sharp-wasm32": "^0.35.4",
     "@traceryn/pinto": "^1.0.0-pre.12",
+    "akinator-client": "^1.5.0",
     "awesome-phonenumber": "^7.8.0",
     "axios": "^1.23.0",
     "baileys": "npm:@whiskeysockets/baileys@7.3.1",

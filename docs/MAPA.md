@@ -34,7 +34,7 @@ para y dice la orden exacta que hay que escribir.
 | `assets/` | 8 | Imágenes y sonidos que el bot envía (menús, avatares, portadas). |
 | `bin/` | — | Temporales de herramientas externas (`yt-dlp` y compañía). Vacía en el repositorio. |
 | `boot/` | 1 | El arranque: licencia, banner, vinculación y carga de servicios. Un solo archivo, en orden. |
-| `cmds/` | 322 | Los comandos de WhatsApp, uno por archivo. Se cargan en caliente: aquí no hay `import` que los una. |
+| `cmds/` | 323 | Los comandos de WhatsApp, uno por archivo. Se cargan en caliente: aquí no hay `import` que los una. |
 | `data/` | — | La base de datos del bot y su respaldo JSON. Se crea sola. |
 | `docs/` | 47 | Documentación para quien lee y para quien toca el código. |
 | `logs/` | — | El registro diario del bot. |
@@ -42,7 +42,7 @@ para y dice la orden exacta que hay que escribir.
 | `scripts/` | 23 | Herramientas de mantenimiento (arranque, publicación, pruebas, auditorías). No las usa el bot al correr. |
 | `Sessions/` | — | Las credenciales de WhatsApp. Nunca se comparte ni se sube. |
 | `src/` | 155 | El código del bot, por capas. Debajo va el desglose de cada subcarpeta. |
-| `test/` | 89 | Las pruebas. Una por tema; cada archivo corre solo. |
+| `test/` | 90 | Las pruebas. Una por tema; cada archivo corre solo. |
 | `tools/` | 11 | Utilidades de desarrollo: generadores de imágenes, vistas previas, este mapa. |
 | `src/commands/` | 8 | El motor de comandos: cargador, router, contexto de mensaje y permisos. |
 | `src/core/` | 5 | El conector: socket de WhatsApp, motor de estados, sesión y caché de metadatos. |
@@ -58,7 +58,7 @@ número a propósito: se llenan al correr el bot y al pasar las pruebas, así qu
 contarlas haría que este mapa dijera una cosa en una máquina con el bot arrancado
 y otra en un clon recién bajado. Su contenido no forma parte del proyecto.
 
-Son **322 archivos de comando**, **97 utilidades** en `src/lib`, **15 servicios** y **88 archivos de prueba**.
+Son **323 archivos de comando**, **97 utilidades** en `src/lib`, **15 servicios** y **89 archivos de prueba**.
 
 ## El viaje de un mensaje
 
@@ -120,6 +120,7 @@ WhatsApp
 | `@ffmpeg-installer/ffmpeg` | Binario de ffmpeg para conversión de animaciones. |
 | `@img/sharp-wasm32` | El `sharp` de respaldo para Android/Termux, donde no hay binario nativo. No se importa: lo usa `sharp`. |
 | `@traceryn/pinto` | Cliente de Pinterest: busca portadas y álbumes para los comandos de descarga. |
+| `akinator-client` | Cliente del Akinator en línea (`.akinator`): transporte web con huella TLS de navegador, porque el servicio bloquea los clientes HTTP planos. |
 | `awesome-phonenumber` | Validar y formatear teléfonos en `.wastalk` (se carga solo cuando se usa). |
 | `axios` | Peticiones HTTP de los comandos. |
 | `baileys` | El conector de WhatsApp Multi-Device (paquete parcheado, ver `postinstall`). |

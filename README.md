@@ -7,7 +7,7 @@
 
 **Tu primer bot de WhatsApp: se instala con una línea y funciona 24/7 sin gastar casi memoria.**
 
-![versión](https://img.shields.io/badge/versión-v4.0.0-25D366?style=for-the-badge)
+![versión](https://img.shields.io/badge/versión-v5.0.0-25D366?style=for-the-badge)
 ![node](https://img.shields.io/badge/Node.js-%3E%3D22.5-339933?style=for-the-badge&logo=node.js&logoColor=white)
 ![comandos](https://img.shields.io/badge/comandos-326-EE3D86?style=for-the-badge)
 ![licencia](https://img.shields.io/badge/licencia-AGPL--3.0-7C3AED?style=for-the-badge)
@@ -39,7 +39,7 @@
 ### Paso 2: pega una sola línea en Termux
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/brayanflores29925-ctrl/Levi-MD/v4.0.0/shin.sh | sh
+curl -fsSL https://raw.githubusercontent.com/brayanflores29925-ctrl/Levi-MD/main/shin.sh | sh
 ```
 
 Descarga el bot, instala lo necesario y te guía para vincularlo.

@@ -13,6 +13,8 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { enviarEstadoIntegrado, tabla, texto } from "../../src/lib/menu-kit/rich.js";
+import db from "../../src/services/ginko-db.js";
+import { quickReply, sendInteractive } from "#interactive";
 import { getVerifiedQuoted } from "../../src/lib/contextBuilder.js";
 
 const RAIZ = path.resolve(import.meta.dirname, "..", "..");
@@ -41,9 +43,9 @@ export default {
   aliases: ["監視"],
   category: "owner",
   description: "Panel interno de Kanshi: estado, bitácora, operaciones y pruebas",
-    usage: ".kanshi estado | metricas | bitacora [n] | limpiar | probar <texto> | reset @user | feedback <si|no> <texto> | reentrenar | autoloop [on|off|estado] | on | off",
+    usage: ".kanshi estado | metricas | bitacora [n] | limpiar | probar <texto> | reset @user | feedback <si|no> <texto> | reentrenar | autoloop [on|off|estado] | on|off (en grupo: solo ese grupo · en privado: maestro, solo dueño)",
   cooldown: 3,
-  ownerOnly: true,
+  ownerOnly: false,
   groupOnly: false,
   adminOnly: false,
 
@@ -51,9 +53,55 @@ export default {
     const kanshi = engine?.getKanshi?.() ?? globalThis.__kanshi;
     if (!kanshi) return "Kanshi no está inicializado en este arranque.";
 
-    const sub = (ctx.args[0] || "estado").toLowerCase();
+    const subRaw = String(ctx.args[0] || "estado").toLowerCase();
+    const sub = subRaw.startsWith(":") ? subRaw.slice(1) : subRaw;
+    const soloDigits = (v) => String(v || "").replace(/\D/g, "");
+    const yoDigits = soloDigits(ctx.senderId || ctx.sender);
+    const esDueno = ctx.isOwner === true ||
+      (!!yoDigits && soloDigits(engine?.getOwnerJid?.()) === yoDigits);
+    const esAdminGrupo = async () => {
+      if (!ctx.isGroup) return false;
+      try {
+        const md = await sock.groupMetadata(ctx.chatId);
+        return (md.participants || []).some((pp) =>
+          (soloDigits(pp.id) === yoDigits || soloDigits(pp.phoneNumber) === yoDigits) &&
+          (pp.admin === "admin" || pp.admin === "superadmin"));
+      } catch { return false; }
+    };
+    const kanshiEnEsteGrupo = () => {
+      try { return db.getChat(ctx.chatId)?.kanshi === 1; } catch { return false; }
+    };
+    // Subcomandos internos: solo el dueño. on/off/estado en grupo: admins del
+    // grupo o el dueño (los revisa cada bloque).
+    if (!esDueno && ["metricas", "bitacora", "limpiar", "probar", "feedback", "reentrenar", "autoloop", "reset"].includes(sub)) {
+      return "🔒 Ese subcomando de Kanshi es solo del dueño del bot.";
+    }
+    // En el grupo, `.kanshi` sin argumentos abre el menú con botones.
+    if (!ctx.args[0] && ctx.isGroup && (esDueno || await esAdminGrupo())) {
+      const activoAqui = kanshiEnEsteGrupo();
+      try {
+        await sendInteractive(sock, ctx.chatId, {
+          body: `🛡️ *Kanshi en este grupo*\n\nEstado aquí: *${activoAqui ? "ACTIVADO 🟢" : "APAGADO ⚪"}* (por defecto viene apagado)\n\nAl activarlo solo borra en silencio los enlaces malos: Telegram, TikTok, cripto/estafa y acortadores raros. Sin strikes ni expulsiones.\n\nInterruptor maestro del bot: *${kanshi.cfg.filtros.activos ? "encendido" : "apagado"}*`,
+          footer: "Kanshi · interruptor por grupo",
+          buttons: [
+            quickReply("🟢 Activar aquí", "kanshi:on"),
+            quickReply("🔴 Desactivar aquí", "kanshi:off"),
+            quickReply("📊 Estado", "kanshi:estado"),
+          ],
+          hoja: { titulo: "Kanshi en este grupo", boton: "Ver opciones", divisiones: [3] },
+          quoted: ctx.full,
+        });
+        return null;
+      } catch { /* si el interactivo no sale, sigue el estado en texto */ }
+    }
 
     if (sub === "estado") {
+      if (ctx.isGroup && !esDueno) {
+        const activoAqui = kanshiEnEsteGrupo();
+        return `🛡️ *Kanshi en este grupo:* ${activoAqui ? "*ACTIVADO 🟢*" : "*APAGADO ⚪*"}
+Solo borra enlaces malos (Telegram, TikTok, cripto/estafa y acortadores raros), en silencio y sin expulsar a nadie.
+${activoAqui ? "Un admin puede apagarlo con *.kanshi off*." : "Un admin puede activarlo con *.kanshi on*."}`;
+      }
       const e = kanshi.estado();
       const r = kanshi.ops.ultimoResumen?.();
       await enviarEstadoIntegrado(
@@ -66,6 +114,7 @@ export default {
             ["Motor", `${e.motor} · modelo v${e.versionModelo ?? "?"}`],
             ["Tareas", e.tareas.join(", ") || "-"],
             ["Filtros silenciosos", `${e.filtros} (strikes máx ${kanshi.cfg.filtros.maxWarns}, kicks máx ${kanshi.cfg.filtros.maxKicksPorHoraGrupo}/h por grupo)`],
+            ...(ctx.isGroup ? [["Kanshi en este grupo", kanshiEnEsteGrupo() ? "ACTIVADO 🟢" : "APAGADO ⚪"]] : []),
             ["Operaciones", `${e.ops} cada ${kanshi.cfg.ops.intervaloMin} min · válvula purga ${kanshi.cfg.ops.maxBorradosPorCiclo}/ciclo`],
             ["Instancia", e.instancia],
             ["Caché de decisiones", `${e.cache} entradas`],
@@ -213,6 +262,20 @@ export default {
 
     if (sub === "on" || sub === "off") {
       const activar = sub === "on";
+      if (ctx.isGroup) {
+        // En el grupo: interruptor SOLO de este grupo (admins del grupo o dueño).
+        if (!esDueno && !(await esAdminGrupo())) {
+          return "🔒 Solo un admin de este grupo o el dueño del bot puede cambiar Kanshi aquí.";
+        }
+        db.setChat(ctx.chatId, "kanshi", activar ? 1 : 0);
+        kanshi.bitacora.log("nucleo", "toggle_grupo", ctx.chatId, 1, "auto",
+          `Kanshi ${activar ? "ACTIVADO" : "DESACTIVADO"} en este grupo por ${ctx.senderId || ctx.sender}`, true);
+        return activar
+          ? "🟢 *Kanshi ACTIVADO en este grupo.*\nSolo borrará en silencio los enlaces malos (Telegram, TikTok, cripto/estafa y acortadores raros). Sin strikes ni expulsiones. Apágalo con *.kanshi off*."
+          : "🔴 *Kanshi DESACTIVADO en este grupo.* No filtrará mensajes aquí. Enciéndelo con *.kanshi on*.";
+      }
+      // En privado: interruptor maestro (solo el dueño).
+      if (!esDueno) return "🔒 El interruptor maestro de Kanshi es solo del dueño (en privado).";
       kanshi.cfg.filtros.activos = activar;
       kanshi.cfg.ops.activas = activar;
       kanshi.bitacora.log("nucleo", "toggle", "filtros+ops", 1, "auto",
