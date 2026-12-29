@@ -36,6 +36,7 @@ import { installAntiCrash } from "../src/services/anti-crash.js";
 import { createTempCleaner } from "../src/services/temp-cleaner.js";
 import { createMemoryMonitor } from "../src/services/memory-monitor.js";
 import { createDiskGuard } from "../src/services/disk-guard.js";
+import { crearKanshi } from "../src/kanshi/index.js";
 import { startGroupPlanWatcher } from "../src/lib/group-plans.js";
 import { isLiteMode, liteLimits } from "../src/lib/lite-mode.js";
 import { iniciarProgramador, detenerProgramador, getBotTimeZone } from "../src/lib/scheduler.js";
@@ -380,6 +381,19 @@ async function main() {
   if (process.env.LEVI_DISK_GUARD !== "0") {
     createDiskGuard().start();
   }
+
+  // ── Kanshi: motor interno de decisiones y autogestión ──────────
+  // No habla con usuarios: filtra mensajes silenciosos y corre el ciclo de
+  // operaciones por dentro. Si el modelo falta o está corrupto, opera las
+  // políticas internas y lo registra; jamás tumba al bot (degradación).
+  const kanshi = crearKanshi({
+    raizBot: process.cwd(),
+    dirModelos: "./data/kanshi/modelos",
+    config: { filtros: { maxWarns: 3 }, ops: { dryRun: false } },
+  });
+  await kanshi.iniciar();
+  engine.getKanshi = () => kanshi;
+  kanshi.instalarApagado();
 
   // Resolver dueño principal desde .env (OWNER_NUMBER) o el guardado en SQLite
   // (/admin_set). Así nunca queda "undefined@s.whatsapp.net" ni se pierde al reiniciar.

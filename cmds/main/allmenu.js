@@ -83,18 +83,28 @@ export default {
     const channelCtx = getChannelContext({ mentionedJid: [ctx.senderId] });
 
     const cats = new Map();
-    const seenNames = new Set();
+    const vistos = new Set();
+    const pintados = new Set();
+    const canonicos = new Set();
     for (const [key, cmd] of commands || []) {
-      if (!cmd || seenNames.has(key) || key === "menu") continue;
-      seenNames.add(key);
+      if (!cmd || key === "menu" || vistos.has(cmd)) continue;
+      vistos.add(cmd);
       const c = (cmd.category || "otros").toLowerCase();
-      const cmdConNombre = { ...cmd, name: key };
       if (!cats.has(c)) cats.set(c, []);
-      if ((Array.isArray(cmd.command) && cmd.command.length > 1) || (Array.isArray(cmd.aliases) && cmd.aliases.length > 0) || (Array.isArray(cmd.alias) && cmd.alias.length > 0)) {
-        for (const alias of (cmd.command || cmd.aliases || cmd.alias || [])) {
-          if (!seenNames.has(alias)) { seenNames.add(alias); cats.get(c).push({ ...cmd, name: alias, command: [alias] }); }
-        }
-      } else cats.get(c).push(cmdConNombre);
+      const canon = String(cmd.name || key);
+      if (!pintados.has(canon)) {
+        pintados.add(canon);
+        canonicos.add(canon);
+        cats.get(c).push({ ...cmd, name: canon, command: [canon] });
+      }
+      const alias = (Array.isArray(cmd.command) && cmd.command.length > 1) ? cmd.command
+        : (Array.isArray(cmd.aliases) && cmd.aliases.length > 0) ? cmd.aliases
+        : (Array.isArray(cmd.alias) && cmd.alias.length > 0) ? cmd.alias : null;
+      if (!alias) continue;
+      for (const a of alias) {
+        const n = String(a).toLowerCase();
+        if (!pintados.has(n)) { pintados.add(n); cats.get(c).push({ ...cmd, name: n, command: [n] }); }
+      }
     }
 
     const catOrder = [
@@ -104,7 +114,7 @@ export default {
 
     let header = `${greeting} *${ctx.pushName || "Usuario"}* 👋\n\n`;
     header += `╭┈┈⫹⫺ *CATÁLOGO GENERAL* ⫹⫺┈┈╮\n`;
-    header += `│ ◈ Total Comandos: *${seenNames.size}*\n`;
+    header += `│ ◈ Comandos: *${canonicos.size}* · Entradas: *${pintados.size}*\n`;
     header += `│ ◈ Categorías: *${cats.size}*\n`;
     header += `│ ◈ Uptime: *${uptimeFormatted}*\n`;
     header += `│ ◈ Prefijo: \`${prefix}\`\n`;

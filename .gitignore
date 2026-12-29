@@ -59,3 +59,15 @@ __pycache__/
 *.bak*
 *.bak-video
 cookies/tiktok_cookies.txt
+
+# ── Estado en tiempo de ejecución de Kanshi ────────────────────────────────
+# Se crea al arrancar; los modelos de data/kanshi/modelos sí se versionan.
+data/kanshi/metricas.json
+data/kanshi/metricas.json.*
+data/kanshi/ops_log.jsonl
+data/kanshi/strikes.json
+data/kanshi/kanshi.lock
+data/kanshi/modelos-backup-*/
+data/feedback.jsonl
+data/kanshi/models_staging/
+data/kanshi/models_prev/

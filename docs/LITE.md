@@ -1,6 +1,6 @@
 # Levi-MD · Edición Lite y registro de cambios (`v4.0.0`)
 
-Esta guía documenta la **Edición Lite** de Levi-MD (base Shin-MD v4.1.3): cómo funciona el perfil de bajo consumo `LITE_MODE`, las correcciones de estabilidad 24/7, la unificación de dueño, los **111 comandos** integrados/verificados y la limpieza de archivos multimedia.
+Esta guía documenta la **Edición Lite** de Levi-MD (base Shin-MD v5.0.0): cómo funciona el perfil de bajo consumo `LITE_MODE`, las correcciones de estabilidad 24/7, la unificación de dueño, los **111 comandos** integrados/verificados y la limpieza de archivos multimedia.
 
 ---
 
@@ -73,7 +73,7 @@ Los módulos `src/lib/owner-check.js`, `src/lib/owners.js`, `src/serialize.js`, 
 
 ## 4. Catálogo de los 111 comandos integrados y verificados
 
-Total en el bot: **253 comandos únicos** (`36` Shin + `217` Ginko), **912 entradas con aliases** y **6 hooks `before`**.
+Total en el bot: **326 comandos únicos** (`85` Shin + `241` Ginko), **1048 entradas con aliases** y **9 hooks `before`**.
 
 ### Reacciones anime (`44` — GIF→MP4 con respaldo de 3 fuentes)
 
@@ -155,7 +155,7 @@ conserva tres copias; sus rotaciones no cuentan para el presupuesto de
 
 ## 7. Cambios de la versión 4.0.0
 
-Versión alineada con la base Shin-MD v4.1.3. Los cambios de esta línea son los
+Versión alineada con la base Shin-MD v5.0.0. Los cambios de esta línea son los
 siguientes y están todos en el código del repositorio:
 
 ### El bot ya no se queda «escribiendo…» sin contestar

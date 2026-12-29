@@ -5,3 +5,4 @@
 - [Seguridad](SEGURIDAD.md) — cierre de los avisos de `npm audit`, `overrides`, parche de `cheerio-select` y cuidado de cookies.
 - [Menús](MENUS.md) — qué se pinta en cada teléfono, cómo se cambia de estilo (`.menu 1` / `.menu 2`) y cómo se añade uno nuevo.
 - [Mapa](MAPA.md) — estructura, scripts y dependencias del proyecto (generado automáticamente).
+- [Kanshi](KANSHI.md) — el motor interno de decisiones y autogestión: modelos, reentreno en JS y el comando `.kanshi` de dueño.

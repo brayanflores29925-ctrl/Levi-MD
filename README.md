@@ -9,7 +9,7 @@
 
 ![versión](https://img.shields.io/badge/versión-v4.0.0-25D366?style=for-the-badge)
 ![node](https://img.shields.io/badge/Node.js-%3E%3D22.5-339933?style=for-the-badge&logo=node.js&logoColor=white)
-![comandos](https://img.shields.io/badge/comandos-253-EE3D86?style=for-the-badge)
+![comandos](https://img.shields.io/badge/comandos-326-EE3D86?style=for-the-badge)
 ![licencia](https://img.shields.io/badge/licencia-AGPL--3.0-7C3AED?style=for-the-badge)
 
 [![Música y videos, stickers, grupos seguros y activo 24/7](docs/assets/que-hace-levi.svg)](#menú-y-comandos)
@@ -237,7 +237,7 @@ LITE_MODE=1 MENU_VIDEO=0 WEB_PANEL=0 YTDLP_AUTO_UPDATE=0 node --max-old-space-si
 <details>
 <summary>Datos técnicos y verificación</summary>
 
-Levi-MD (`v4.0.0`) está basado en Shin-MD (`v4.0.0`): **253** comandos únicos · **912** entradas con aliases · **0** colisiones · árbol rastreado **~7.2 MiB** (`-62.7 %` tras limpiar assets sin uso) · cachés LRU acotadas, GC cada `180 s`, planificador SQLite único (`15 s`). Requiere **Node.js >= 22.5** y **npm >= 10**; licencia `AGPL-3.0-only`.
+Levi-MD (`v5.0.0`) está basado en Shin-MD (`v5.0.0`): **326** comandos únicos (`85` Shin + `241` Ginko) · **1048** entradas con aliases · **0** colisiones · **9** hooks `before` · árbol rastreado **~13.4 MiB** (sin los modelos de Kanshi, **~3.7 MiB**) · cachés LRU acotadas, GC cada `180 s`, planificador SQLite único (`15 s`). Requiere **Node.js >= 22.5** y **npm >= 10**; licencia `AGPL-3.0-only`.
 
 ```sh
 npm test              # Suite completa (Node 22+)
@@ -260,3 +260,9 @@ El laboratorio de Termux usa una carpeta temporal y simula variables del entorno
 Grupo oficial: [chat.whatsapp.com/EIUm1G9DrrzB440yROjOEq](https://chat.whatsapp.com/EIUm1G9DrrzB440yROjOEq?s=cl&p=a&iam=2)
 
 </div>
+
+---
+
+> **Nota de mantenimiento.** A partir de esta versión Levi-MD queda en
+> mantenimiento: recibe correcciones de errores y de seguridad, y no añade
+> funciones nuevas.

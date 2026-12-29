@@ -210,6 +210,58 @@ export async function enviarRich(sock, jid, submessages, { cita = null, sello = 
 }
 
 /**
+ * Estado integrado: UNA sola respuesta con encabezado, datos y botones.
+ *
+ * Es la variante de una respuesta: el comando no manda dos mensajes ni foto
+ * de portada ni hoja de opciones. El cuerpo sale del mismo `comoTexto` que usa
+ * el respaldo AIRich, así que si el relay falla se manda ese texto por
+ * `sendMessage`.
+ *
+ * @param {object} sock
+ * @param {string} jid
+ * @param {Array} submessages
+ * @param {{cita?:object, botones?:Array, pie?:string}} [op]
+ * @returns {Promise<boolean>} true si salió como interactivo
+ */
+export async function enviarEstadoIntegrado(
+  sock,
+  jid,
+  submessages,
+  { cita = null, botones = [], pie = null } = {},
+) {
+  const cuerpo = comoTexto(submessages)
+    .split("\n")
+    .filter((l) => l.trim() !== "Campo  │  Valor")
+    .join("\n");
+  try {
+    const { botonesDeclarativos, messageContextInfo } = await import("./nucleo.js");
+    const contenido = {
+      interactiveMessage: {
+        body: { text: cuerpo },
+        ...(pie ? { footer: { text: pie } } : {}),
+        nativeFlowMessage: { buttons: botonesDeclarativos(botones), messageVersion: 1 },
+      },
+      messageContextInfo: messageContextInfo(),
+    };
+    const armado = generateWAMessageFromContent(jid, contenido, {
+      userJid: sock.user?.id,
+      quoted: cita || undefined,
+    });
+    await sock.relayMessage(jid, armado.message, {
+      messageId: armado.key.id,
+      additionalNodes: nodosDeContenido(jid, armado.message),
+    });
+    return true;
+  } catch (err) {
+    log.warn("rich: el estado integrado no salió, va el texto (" + (err?.message || err) + ")");
+    try {
+      await sock.sendMessage(jid, { text: cuerpo }, cita ? { quoted: cita } : {});
+    } catch {}
+    return false;
+  }
+}
+
+/**
  * Versión que se puede probar sin red: arma y codifica el mensaje con el
  * proto real. Devuelve los bytes y el payload decodificado.
  */
@@ -219,4 +271,4 @@ export function armarBytes(submessages, jid = "5210000000000@s.whatsapp.net") {
   return { bytes, decodificado: proto.Message.decode(bytes) };
 }
 
-export default { enviarRich, armarRich, armarProducto, armarBytes, comoTexto, texto, tabla, codigo, latex, SUB };
+export default { enviarRich, enviarEstadoIntegrado, armarRich, armarProducto, armarBytes, comoTexto, texto, tabla, codigo, latex, SUB };

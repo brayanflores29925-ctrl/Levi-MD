@@ -122,23 +122,34 @@ export default {
     const channelUrl = globalThis.links?.channel || "https://whatsapp.com/channel/0029VbDBJk4BfxoCBx5ov41y";
 
     // ── Clasificación de Comandos ──
+    // Un comando se dibuja una sola vez: primero su nombre canónico y después
+    // sus alias. El loader guarda el MISMO objeto para el nombre y para cada
+    // alias, así que la deduplicación va por identidad de objeto. Antes se
+    // enseñaban solo los alias y el comando principal quedaba escondido.
     const cats = new Map();
-    const seenNames = new Set();
+    const vistos = new Set();
+    const pintados = new Set();
+    const canonicos = new Set();
     for (const [key, cmd] of commands || []) {
-      if (!cmd || seenNames.has(key) || key === "menu") continue;
-      seenNames.add(key);
+      if (!cmd || key === "menu" || vistos.has(cmd)) continue;
+      vistos.add(cmd);
       const c = (cmd.category || "otros").toLowerCase();
-      const cmdConNombre = { ...cmd, name: key };
-      // Expandir command[] para que ANIME muestre hug, kiss, pat... como filas separadas
-      if ((Array.isArray(cmd.command) && cmd.command.length > 1) || (Array.isArray(cmd.aliases) && cmd.aliases.length > 0) || (Array.isArray(cmd.alias) && cmd.alias.length > 0)) {
-        for (const alias of (cmd.command || cmd.aliases || cmd.alias || [])) {
-          if (!cats.has(c)) cats.set(c, []);
-          if (!seenNames.has(alias)) { seenNames.add(alias); cats.get(c).push({ ...cmd, name: alias, command: [alias] }); }
-        }
-        continue;
-      }
       if (!cats.has(c)) cats.set(c, []);
-      cats.get(c).push(cmdConNombre);
+      const canon = String(cmd.name || key);
+      if (!pintados.has(canon)) {
+        pintados.add(canon);
+        canonicos.add(canon);
+        cats.get(c).push({ ...cmd, name: canon, command: [canon] });
+      }
+      // Expandir command[] para que ANIME muestre hug, kiss, pat... como filas separadas
+      const alias = (Array.isArray(cmd.command) && cmd.command.length > 1) ? cmd.command
+        : (Array.isArray(cmd.aliases) && cmd.aliases.length > 0) ? cmd.aliases
+        : (Array.isArray(cmd.alias) && cmd.alias.length > 0) ? cmd.alias : null;
+      if (!alias) continue;
+      for (const a of alias) {
+        const n = String(a).toLowerCase();
+        if (!pintados.has(n)) { pintados.add(n); cats.get(c).push({ ...cmd, name: n, command: [n] }); }
+      }
     }
 
     const catOrder = [
@@ -367,7 +378,7 @@ export default {
     headerText += `│ ◈ *Motor* : \`Baileys Multi-Device\`\n`;
     headerText += `│ ◈ *Uptime* : *${uptimeFormatted}*\n`;
     headerText += `│ ◈ *Clima* : ${weather}\n`;
-    headerText += `│ ◈ *Comandos* : *${seenNames.size} únicos*\n`;
+    headerText += `│ ◈ *Comandos* : *${canonicos.size} únicos*\n`;
     headerText += `╰┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈╯\n\n`;
 
     headerText += `╭┈┈⫹⫺ *INFORMACIÓN USUARIO* ⫹⫺┈┈╮\n`;
