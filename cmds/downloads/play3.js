@@ -380,7 +380,7 @@ export default {
       if (thumbnail && /^https?:\/\//i.test(thumbnail)) {
         try {
           const imageResponse = await fetch(thumbnail, {
-            signal: AbortSignal.timeout(4000)
+            signal: AbortSignal.timeout(1500)
           });
           if (imageResponse.ok) {
             const image = Buffer.from(await imageResponse.arrayBuffer());
