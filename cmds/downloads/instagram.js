@@ -104,7 +104,10 @@ async function getInstagramMedia(url) {
 
 async function convertirVideo(url) {
   const res = await fetch(url)
+  if (!res.ok) throw new Error('Instagram devolvió ' + res.status + ' al bajar el video.')
   const original = Buffer.from(await res.arrayBuffer())
+  if (original.length < 10000) throw new Error('El video bajó vacío o bloqueado.')
+  fs.mkdirSync('./tmp', { recursive: true })
   const id = Date.now() + '-' + Math.random().toString(36).slice(2)
   const inp = `./tmp/ig-in-${id}.mp4`
   const out = `./tmp/ig-out-${id}.mp4`
@@ -116,7 +119,7 @@ async function convertirVideo(url) {
     return convertido
   } catch (e) {
     console.error('[IG ffmpeg]', e.message)
-    throw new Error('ffmpeg no pudo convertir el video: ' + e.message.slice(-200))
+    return original
   } finally {
     try { fs.unlinkSync(inp) } catch {}
     try { fs.unlinkSync(out) } catch {}
