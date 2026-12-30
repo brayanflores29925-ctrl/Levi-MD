@@ -5,6 +5,7 @@ import { promisify } from 'util';
 import { getSelectedResponse } from '#lib/interactive-response';
 import { sendNativeQuickReply } from '#lib/native-reply';
 import { buildBottomSheet, buildMessageParams } from '#lib/native-params';
+import { createProgress } from '#lib/progress';
 
 const execFileAsync = promisify(execFile);
 const BASE = 'https://gus-api-sioo.onrender.com/v1';
@@ -172,14 +173,28 @@ function registrarListener(sock) {
   });
 }
 
+
 async function ejecutar(sock, job, tipo, m) {
   if (job.processing || job.completed) return;
   job.processing = true;
 
+  const prog = createProgress(sock, job.chat, {
+    quoted: m,
+    minGapMs: 1000,
+    descripcion: job.title,
+    pasos: [
+      { titulo: 'Preparando descarga', detalle: job.title },
+      { titulo: `Descargando ${tipo}` },
+      { titulo: 'Enviando archivo' }
+    ]
+  });
+
   try {
-    await sock.sendMessage(job.chat, {
-      react: { text: '⏳', key: m.key }
-    }).catch(() => {});
+    await prog.start({
+      title: `Descargando ${tipo}`,
+      detail: job.title,
+      pct: 10
+    });
 
     let result;
     let url;
@@ -189,7 +204,6 @@ async function ejecutar(sock, job, tipo, m) {
         tipo === 'audio' ? '/ytmp3' : '/ytmp4',
         { url: job.source }
       );
-
       url = obtenerUrl(result);
     } else {
       url = job.mediaUrl;
@@ -198,13 +212,30 @@ async function ejecutar(sock, job, tipo, m) {
 
     if (!url) throw new Error('No se encontró el enlace de descarga.');
 
+    await prog.update({
+      title: 'Descargando archivo',
+      detail: job.title,
+      pct: 50
+    });
+
     let buffer = await descargarBuffer(url);
     const titulo = limpiarNombre(result?.title || job.title);
 
     if (tipo === 'audio') {
       if (job.red !== 'YouTube') {
+        await prog.update({
+          title: 'Preparando audio MP3',
+          detail: 'Procesando archivo con FFmpeg',
+          pct: 70
+        });
         buffer = await convertirAudio(buffer);
       }
+
+      await prog.update({
+        title: 'Enviando audio',
+        detail: titulo,
+        pct: 90
+      });
 
       await sock.sendMessage(job.chat, {
         audio: buffer,
@@ -218,15 +249,29 @@ async function ejecutar(sock, job, tipo, m) {
         throw new Error('El video supera el límite de 100 MB.');
       }
 
+      await prog.update({
+        title: 'Enviando video',
+        detail: titulo,
+        pct: 90
+      });
+
       await sock.sendMessage(job.chat, {
         video: buffer,
         mimetype: 'video/mp4',
         fileName: `${titulo}.mp4`,
-        caption: `🎬 *${titulo}*\n\n📥 Descargado con Levi Bot`
+        caption: `🎬 *${titulo}*
+
+📥 Descargado con Levi Bot`
       }, { quoted: m });
     }
 
     job.completed = true;
+
+    await prog.finish({
+      title: `Descarga completada · ${titulo}`,
+      detail: tipo === 'audio' ? 'Audio MP3 enviado' : 'Video MP4 enviado',
+      pct: 100
+    });
 
     await sock.sendMessage(job.chat, {
       react: { text: '✅', key: job.commandKey }
@@ -239,14 +284,11 @@ async function ejecutar(sock, job, tipo, m) {
 
   } catch (error) {
     job.processing = false;
+    await prog.fail(error.message || error);
 
     await sock.sendMessage(job.chat, {
       react: { text: '❌', key: job.commandKey }
     }).catch(() => {});
-
-    await sock.sendMessage(job.chat, {
-      text: `❌ No se pudo descargar.\n\n${error.message || error}`
-    }, { quoted: m }).catch(() => {});
   }
 }
 
