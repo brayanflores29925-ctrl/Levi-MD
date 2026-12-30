@@ -20,7 +20,7 @@ import db from '../../src/services/ginko-db.js';
 import { mismaPersona } from '#lib/lid';
 
 const recientes = new Map();
-const MAXIMO = 100;
+const MAXIMO = 1000;
 
 export function before({ msg }) {
   if (!msg?.isGroup || msg.fromMe || !msg.key?.id) return;
@@ -32,7 +32,7 @@ export function before({ msg }) {
 
 async function borrarClaves(sock, chat, claves) {
   let borradas = 0;
-  for (const entrada of claves.slice(0, 50)) {
+  for (const entrada of claves) {
     try {
       await sock.sendMessage(chat, {
         delete: {

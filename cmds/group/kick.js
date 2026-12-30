@@ -102,13 +102,13 @@ export default {
     if (realJid === ownerGroup) return msg.reply('《✧》 No puedo eliminar al *propietario* del grupo');
     if (isOwnerBot(realJid))    return msg.reply('《✧》 No puedo eliminar al *propietario* del bot');
     try {
-      await intentarBorrarDe(msg.chat, realJid, sock);
+      const borrados = await intentarBorrarDe(msg.chat, realJid, sock);
       await sock.groupParticipantsUpdate(msg.chat, [realJid], 'remove');
       const tarjeta =
         '╭━━〔 🚫 USUARIO EXPULSADO 〕━━╮\n\n' +
         `│ 👤 Usuario: @${userBase}\n` +
         '│ ⚙️ Acción: BAN\n' +
-        '│ 🧹 Limpieza: mensajes disponibles\n' +
+        '│ 🧹 Mensajes borrados: ' + borrados + '\n' +
         `│ 👮 Administrador: @${msg.sender.split('@')[0]}\n` +
         '│\n' +
         '│ ✅ El usuario fue expulsado.\n' +

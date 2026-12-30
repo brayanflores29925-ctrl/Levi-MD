@@ -158,6 +158,9 @@ export async function loadCommands(opts = {}) {
       if (typeof mod.before === "function") {
         befores.push({ name: path.basename(filePath, ".js"), fn: mod.before });
       }
+      if (cmd && typeof cmd.before === "function") {
+        befores.push({ name: path.basename(filePath, ".js"), fn: cmd.before });
+      }
 
       if (!cmd) continue;
       registrarModulo(cmd, filePath, commands, contadores);
