@@ -35,8 +35,8 @@ export default {
       if (scraped.sinDirecto || (scraped.sizeBytes||0) > 100*1024*1024) {
         return sendFicha(sock, msg.chat, {
           titulo: 'MediaFire - Link directo no disponible',
-          filas: [['Nombre', title], ['Peso', scraped.size || '-'], ['Nota', 'Archivo muy pesado para WhatsApp (1.7 GB), bajalo del navegador']],
-          nota: 'MediaFire no permite descarga directa de este archivo (Error 45).',
+          filas: [['Nombre', title], ['Peso', scraped.size || '-'], ['Nota', 'Archivo muy pesado para WhatsApp (' + (scraped.size || 'más de 100 MB') + '), bajalo del navegador']],
+          nota: scraped.sinDirecto ? 'MediaFire no permite descarga directa de este archivo (Error 45).' : 'El enlace directo sigue siendo válido.',
           botones: [enlace('⬇️ Abrir en MediaFire', scraped.downloadLink), copiar('📋 Copiar enlace', scraped.downloadLink)],
           quoted: msg.full || msg,
         })
@@ -111,6 +111,14 @@ async function mediafireDl(url, timeout = 45000) {
   const quickKey = m?.[1]
   if (!quickKey) throw new Error('No se pudo sacar el ID del link')
   const headers = { 'User-Agent': UA, 'Accept': 'application/json' }
+  // 0. API de Gus: da el link directo de downloadXXXX.mediafire.com
+  try {
+    const gus = await axios.get('https://gus-api-sioo.onrender.com/api/download/mediafire', { params: { url: mediafireUrl }, timeout, headers, validateStatus: () => true })
+    const r = gus.data?.result
+    if (gus.data?.status && r?.url) {
+      return { downloadLink: r.url, filename: r.filename || r.title, filetype: null, size: r.size || null, uploaded: null, type: r.extension || pickTypeFromFilename(r.filename), sinDirecto: false, sizeBytes: Number(r.size_bytes || 0) }
+    }
+  } catch(e){ console.log('[mf] Gus fallo:', e.message) }
   // 1. API oficial: info del archivo (no da 403 como el HTML)
   try {
     const infoRes = await axios.get(`https://www.mediafire.com/api/1.5/file/get_info.php?quick_key=${quickKey}&response_format=json`, { timeout, headers, validateStatus: () => true })
