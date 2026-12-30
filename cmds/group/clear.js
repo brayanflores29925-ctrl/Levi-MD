@@ -1,116 +1,118 @@
 /**
- * Shin-MD - https://github.com/riokuroxi-svg/Shin-MD
- * Copyright (C) 2026 riokuroxi-svg
+ * Levi-MD - clear/fantasmas con actividad real
  * SPDX-License-Identifier: AGPL-3.0-only
- * Parte de Shin-MD. Mantener este header es obligatorio por AGPL.
  */
+import fs from 'fs';
 import { botJid } from "#serialize";
 import db from '../../src/services/ginko-db.js';
-import { tiempoCorto as formatTime } from "#lib/tiempo";
-const getLastActive = (usedTime) => {
-  if (!usedTime) return 0;
-  if (typeof usedTime === 'number') return usedTime;
-  if (usedTime instanceof Date) return usedTime.getTime();
-  if (typeof usedTime === 'string') {
-    try { return new Date(JSON.parse(usedTime)).getTime(); } catch { return new Date(usedTime).getTime(); }
-  }
-  return 0;
-};
-
-
 import { esOwner } from "#lib/owner-check";
-const getDuration = start => { const ms = Date.now() - start; return ms < 1 ? 1 : ms; };
-const normalizeNumber = jid => String(jid).replace(/\D/g, '');
 
-const isPrivileged = (jid, sender) => {
-  if (!jid) return false;
-  if (normalizeNumber(jid) === normalizeNumber(sender)) return true;
-  return esOwner({ senderId: jid });
+const ARCHIVO = './data/actividad.json';
+let datos = { actividad: {}, auto: {}, base: {} };
+try { datos = { ...datos, ...JSON.parse(fs.readFileSync(ARCHIVO, 'utf8')) }; } catch {}
+let guardando = false;
+function guardar() {
+  if (guardando) return;
+  guardando = true;
+  setTimeout(() => {
+    guardando = false;
+    try { fs.mkdirSync('./data', { recursive: true }); fs.writeFileSync(ARCHIVO, JSON.stringify(datos)); } catch (e) { console.error('[CLEAR guardar]', e.message); }
+  }, 15000);
+}
+const num = jid => String(jid).replace(/\D/g, '');
+function parseTiempo(t) {
+  const m = String(t || '').toLowerCase().match(/^(\d+)\s*(m|min|h|hora|horas|d|dia|dias|día|días)?$/);
+  if (!m) return null;
+  const n = parseInt(m[1]);
+  const u = m[2] || 'd';
+  if (u.startsWith('m')) return n * 60000;
+  if (u.startsWith('h')) return n * 3600000;
+  return n * 86400000;
+}
+const fmt = ms => {
+  const m = Math.floor(ms / 60000);
+  if (m < 60) return m + ' min';
+  const h = Math.floor(m / 60);
+  if (h < 48) return h + ' h';
+  return Math.floor(h / 24) + ' días';
 };
-
+async function fantasmas(sock, chat, limite) {
+  const meta = await sock.groupMetadata(chat);
+  const ahora = Date.now();
+  const lista = [];
+  for (const p of meta.participants) {
+    const jid = p.id;
+    if (p.admin) continue;
+    if (num(jid) === num(botJid(sock))) continue;
+    if (esOwner({ senderId: jid })) continue;
+    const ultimo = datos.actividad[chat]?.[jid] || datos.base[chat]?.[jid];
+    if (!ultimo) {
+      datos.base[chat] = datos.base[chat] || {};
+      datos.base[chat][jid] = ahora;
+      guardar();
+      continue;
+    }
+    if (ahora - ultimo > limite) lista.push({ jid, hace: ahora - ultimo });
+  }
+  return lista.sort((a, b) => b.hace - a.hace);
+}
+async function sacar(sock, chat, lista) {
+  let n = 0;
+  for (const f of lista) {
+    try { await sock.groupParticipantsUpdate(chat, [f.jid], 'remove'); n++; } catch {}
+    await new Promise(r => setTimeout(r, 1500));
+  }
+  return n;
+}
+if (!global.clearIntervalo) {
+  global.clearIntervalo = setInterval(async () => {
+    const sock = global.clearSock;
+    if (!sock) return;
+    for (const [chat, limite] of Object.entries(datos.auto)) {
+      try {
+        const lista = await fantasmas(sock, chat, limite);
+        if (!lista.length) continue;
+        const n = await sacar(sock, chat, lista);
+        if (n) await sock.sendMessage(chat, { text: `ꕥ *Clear automático:* saqué ${n} fantasma(s) por no hablar en ${fmt(limite)}.` });
+      } catch (e) { console.error('[CLEAR auto]', e.message); }
+    }
+  }, 5 * 60 * 1000);
+}
 export default {
-  command: ['clear'],
+  command: ['clear', 'fantasmas'],
   category: 'group',
-  description: 'Limpiar usuarios inactivos del grupo.',
+  description: 'Ver y sacar usuarios inactivos. Ej: .clear 24h, .clear auto 24h',
   isAdmin: true,
-  run: async ({ msg, sock }) => {
-    const start = Date.now();
-    const chat = db.getChat(msg.chat);
-    const textLower = (msg.text || '').toLowerCase();
-    const isViewMode = textLower.includes('view') || textLower.includes('views');
-    const isFullDeleteMode = textLower.includes('full') || textLower.includes('complete');
-    const isDeleteMode = textLower.includes('delete') || textLower.includes('del');
-    const usersObj = chat?.users || {};
-    const allChatUsers = Object.entries(usersObj).map(([jid, u]) => ({ ...u, user_id: jid }));
-    const LIMITE = 30 * 24 * 60 * 60 * 1000;
-    const now = Date.now();
-    let userList = [], mentions = [], eliminados = 0, waifus = 0, dinero = 0, deletedUsers = [];
-    for (const u of allChatUsers) {
-      if (isPrivileged(u.user_id, msg.sender)) continue;
-      const lastActive = getLastActive(u.usedTime) || (typeof u.lastCmd === 'number' ? u.lastCmd : 0);
-      const delta = now - lastActive;
-      const userData = db.getUser(u.user_id);
-      const displayName = userData?.name || u.user_id.split('@')[0];
-      let characters = u.characters;
-      if (typeof characters === 'string') { try { characters = JSON.parse(characters); } catch { characters = []; } }
-      if (!Array.isArray(characters)) characters = [];
-      const coins = typeof u.coins === 'number' ? u.coins : 0;
-      const bank = typeof u.bank === 'number' ? u.bank : 0;
-      const totalCoins = coins + bank;
-      const isValidTime = lastActive > 0;
-      const isInactive = isValidTime && delta > LIMITE;
-      if (isViewMode && isValidTime) {
-        userList.push(`*${displayName} [${characters.length}]* - hace ${formatTime(delta)}`);
-        mentions.push(u.user_id); waifus += characters.length; dinero += totalCoins;
-        continue;
-      }
-      if (!isInactive) continue;
-      userList.push(`*${displayName} [${characters.length}]* - hace ${formatTime(delta)}`);
-      mentions.push(u.user_id); waifus += characters.length; dinero += totalCoins;
-      if (isDeleteMode && !isViewMode) {
-        for (const id of characters) {
-          let character = db.getCharacter(id);
-          if (character && character.user === u.user_id) {
-            delete character.user; delete character.claimedAt;
-            db.setCharacter(id, character);
-          }
-          if (chat.sales && chat.sales[id]?.user === u.user_id) delete chat.sales[id];
-          if (u.favorite === id) {
-            db.setChatUser(msg.chat, u.user_id, 'favorite', '');
-            if (db.getUser(u.user_id)) db.setUser(u.user_id, 'favorite', '');
-          }
-        }
-        if (isFullDeleteMode) {
-          db.deletedb('chatuser', msg.chat, u.user_id);
-          deletedUsers.push({ jid: u.user_id, name: displayName });
-        } else {
-          db.setChatUser(msg.chat, u.user_id, 'characters', []);
-          db.setChatUser(msg.chat, u.user_id, 'coins', 0);
-          db.setChatUser(msg.chat, u.user_id, 'bank', 0);
-        }
-        eliminados++;
-      } else if (!isViewMode) { eliminados++; }
-    }
-    if (chat.sales && isDeleteMode && !isViewMode) db.setChat(msg.chat, 'sales', chat.sales);
-    if (userList.length === 0) {
-      return msg.reply(isViewMode ? 'ꕥ No hay usuarios con actividad registrada en este grupo.' : 'ꕥ No se encontraron usuarios inactivos.\n> ⴵ Tiempo limite: 30 dias');
-    }
-    const botId = botJid(sock);
-    const currency = db.getSettings(botId)?.currency || '⛁';
-    let report = '';
-    if (isDeleteMode && !isViewMode) {
-      const title = isFullDeleteMode ? '✰ *Delete Users Completos*' : '✰ *Delete Users Inactivos*';
-      report = [title, `> ✿ Claims eliminadas: ${waifus.toLocaleString()}`, `> ${currency} eliminados: ${dinero.toLocaleString()}`, `> ✩ Usuarios: ${eliminados.toLocaleString()}`, `> ❒ Tiempo límite: 30 días`, `> ❏ Ejecutado en ${getDuration(start)}ms`, '', ...userList].join('\n');
-    } else if (isViewMode) {
-      report = ['✰ *Users Info*', `> ✿ Claims: ${waifus.toLocaleString()}`, `> ${currency}: ${dinero.toLocaleString()}`, `> ❒ Usuarios encontrados: ${userList.length}`, `> ❏ Ejecutado en ${getDuration(start)}ms`, '', ...userList.map((l, i) => `${i + 1}. ${l}`)].join('\n');
-    } else {
-      report = ['ꕥ Usuarios inactivos encontrados:', `> ♡ Claims: ${waifus.toLocaleString()}`, `> ${currency} Coins: ${dinero.toLocaleString()}`, `> ❖ Inactivos: ${eliminados}`, `> ⴵ Tiempo límite: 30 días`, `> ❏ Ejecutado en ${getDuration(start)}ms`, '', ...userList].join('\n');
-    }
-    if (isFullDeleteMode && isDeleteMode && !isViewMode && deletedUsers.length > 0) {
-      report += '\n\n*✿ Usuarios eliminados completamente:*\n';
-      deletedUsers.slice(0, 10).forEach((u, i) => { report += `${i + 1}. *${u.name}* (${u.jid.split('@')[0]})\n`; });
-      if (deletedUsers.length > 10) report += `... y ${deletedUsers.length - 10} más\n`;
-    }
-    await sock.sendMessage(msg.chat, { text: report, mentions: isViewMode ? mentions : (isDeleteMode ? mentions : []) }, { quoted: msg });
+  before: async ({ msg, sock }) => {
+    if (sock) global.clearSock = sock;
+    if (!msg.chat?.endsWith('@g.us') || !msg.sender) return;
+    datos.actividad[msg.chat] = datos.actividad[msg.chat] || {};
+    datos.actividad[msg.chat][msg.sender] = Date.now();
+    guardar();
   },
+  run: async ({ msg, sock, args, command, usedPrefix }) => {
+    global.clearSock = sock;
+    if (!msg.chat.endsWith('@g.us')) return msg.reply('ꕥ Solo en grupos.');
+    const a = args.map(x => x.toLowerCase());
+    if (a[0] === 'auto') {
+      if (['off', 'no', 'apagar'].includes(a[1])) {
+        delete datos.auto[msg.chat]; guardar();
+        return msg.reply('ꕥ Clear automático apagado.');
+      }
+      const limite = parseTiempo(a[1]);
+      if (!limite) return msg.reply(`ꕥ Uso: *${usedPrefix}clear auto 24h* (o 5h, 2d). Apagar: *${usedPrefix}clear auto off*`);
+      datos.auto[msg.chat] = limite; guardar();
+      return msg.reply(`ꕥ Clear automático activado: quien no hable en *${fmt(limite)}* sale solo. Reviso cada 5 min.`);
+    }
+    const limite = parseTiempo(a.find(x => /^\d/.test(x))) || 30 * 86400000;
+    const lista = await fantasmas(sock, msg.chat, limite);
+    if (!lista.length) return msg.reply(`ꕥ No hay fantasmas de más de ${fmt(limite)}.\n> Ojo: la actividad se cuenta desde que se instaló esto.`);
+    const lineas = lista.map((f, i) => `${i + 1}. @${f.jid.split('@')[0]} - hace ${fmt(f.hace)}`);
+    const quiereSacar = command === 'clear' && a.some(x => ['kick', 'sacar', 'delete', 'del'].includes(x));
+    if (!quiereSacar) {
+      return sock.sendMessage(msg.chat, { text: `ꕥ *Fantasmas +${fmt(limite)}* (${lista.length})\n\n${lineas.join('\n')}\n\n> Para sacarlos: *${usedPrefix}clear ${args.find(x => /^\d/.test(x)) || '30d'} kick*`, mentions: lista.map(f => f.jid) }, { quoted: msg });
+    }
+    const n = await sacar(sock, msg.chat, lista);
+    return sock.sendMessage(msg.chat, { text: `ꕥ Saqué *${n}/${lista.length}* fantasmas de +${fmt(limite)}:\n\n${lineas.join('\n')}`, mentions: lista.map(f => f.jid) }, { quoted: msg });
+  }
 };
