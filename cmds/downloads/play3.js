@@ -5,7 +5,7 @@ import { promisify } from 'util';
 import { getSelectedResponse } from '#lib/interactive-response';
 import { sendNativeQuickReply } from '#lib/native-reply';
 import { buildBottomSheet, buildMessageParams } from '#lib/native-params';
-import { createProgress } from '#lib/progress';
+import { createProgress, renderBar } from '#lib/progress';
 
 const execFileAsync = promisify(execFile);
 const BASE = 'https://gus-api-sioo.onrender.com/v1';
@@ -88,6 +88,39 @@ async function descargarBuffer(url) {
   if (!buffer.length) throw new Error('El archivo recibido está vacío.');
 
   return buffer;
+}
+
+
+async function descargarConProgreso(url, prog, titulo, inicio = 10, fin = 80) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Error descargando: ${response.status}`);
+
+  const total = Number(response.headers.get('content-length')) || 0;
+  const partes = [];
+  let recibidos = 0;
+  let ultimo = 0;
+
+  for await (const parte of response.body) {
+    partes.push(Buffer.from(parte));
+    recibidos += parte.length;
+
+    if (total > 0) {
+      const pct = Math.min(fin, inicio + (recibidos / total) * (fin - inicio));
+      if (Date.now() - ultimo >= 1000) {
+        await prog.update(
+          `*${titulo}*\n${renderBar(pct, 9)}\n> ${Math.round(recibidos / 1048576)} MB recibidos`
+        );
+        ultimo = Date.now();
+      }
+    }
+  }
+
+  return Buffer.concat(partes);
+}
+
+function tiempoPlay3(ms) {
+  const segundos = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(segundos / 60)}m ${segundos % 60}s`;
 }
 
 async function convertirAudio(buffer) {
@@ -174,27 +207,28 @@ function registrarListener(sock) {
 }
 
 
+
 async function ejecutar(sock, job, tipo, m) {
   if (job.processing || job.completed) return;
   job.processing = true;
 
+  const inicio = Date.now();
   const prog = createProgress(sock, job.chat, {
     quoted: m,
-    minGapMs: 1000,
-    descripcion: job.title,
-    pasos: [
-      { titulo: 'Preparando descarga', detalle: job.title },
-      { titulo: `Descargando ${tipo}` },
-      { titulo: 'Enviando archivo' }
-    ]
+    minGapMs: 1000
   });
 
+  const actualizar = (titulo, pct, detalle = '') =>
+    prog.update(`*${titulo}*
+${renderBar(pct, 9)}
+${detalle ? `> ${detalle}` : ''}`);
+
   try {
-    await prog.start({
-      title: `Descargando ${tipo}`,
-      detail: job.title,
-      pct: 10
-    });
+    await prog.start(
+      `*Preparando descarga*
+${renderBar(0, 9)}
+> ${job.title}`
+    );
 
     let result;
     let url;
@@ -212,48 +246,32 @@ async function ejecutar(sock, job, tipo, m) {
 
     if (!url) throw new Error('No se encontró el enlace de descarga.');
 
-    await prog.update({
-      title: 'Descargando archivo',
-      detail: job.title,
-      pct: 50
-    });
+    await actualizar('Descargando archivo', 10, job.title);
 
-    let buffer = await descargarBuffer(url);
+    let buffer = await descargarConProgreso(
+      url, prog, 'Descargando archivo', 10, 80
+    );
+
     const titulo = limpiarNombre(result?.title || job.title);
 
+    if (tipo === 'audio' && job.red !== 'YouTube') {
+      await actualizar('Preparando audio MP3', 85, 'Procesando con FFmpeg');
+      buffer = await convertirAudio(buffer);
+    }
+
+    await actualizar('Enviando archivo', 90, titulo);
+
     if (tipo === 'audio') {
-      if (job.red !== 'YouTube') {
-        await prog.update({
-          title: 'Preparando audio MP3',
-          detail: 'Procesando archivo con FFmpeg',
-          pct: 70
-        });
-        buffer = await convertirAudio(buffer);
-      }
-
-      await prog.update({
-        title: 'Enviando audio',
-        detail: titulo,
-        pct: 90
-      });
-
       await sock.sendMessage(job.chat, {
         audio: buffer,
         mimetype: 'audio/mpeg',
         fileName: `${titulo}.mp3`,
         ptt: false
       }, { quoted: m });
-
     } else {
       if (buffer.length > MAX_VIDEO) {
         throw new Error('El video supera el límite de 100 MB.');
       }
-
-      await prog.update({
-        title: 'Enviando video',
-        detail: titulo,
-        pct: 90
-      });
 
       await sock.sendMessage(job.chat, {
         video: buffer,
@@ -267,11 +285,14 @@ async function ejecutar(sock, job, tipo, m) {
 
     job.completed = true;
 
-    await prog.finish({
-      title: `Descarga completada · ${titulo}`,
-      detail: tipo === 'audio' ? 'Audio MP3 enviado' : 'Video MP4 enviado',
-      pct: 100
-    });
+    const duracion = tiempoPlay3(Date.now() - inicio);
+
+    await prog.finish(
+      `*✅ DESCARGA COMPLETADA*
+${renderBar(100, 9)}
+> ${titulo}
+> ${tipo.toUpperCase()} · Tiempo total: ${duracion}`
+    );
 
     await sock.sendMessage(job.chat, {
       react: { text: '✅', key: job.commandKey }
