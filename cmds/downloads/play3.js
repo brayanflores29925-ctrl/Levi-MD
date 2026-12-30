@@ -123,6 +123,33 @@ function tiempoPlay3(ms) {
   return `${Math.floor(segundos / 60)}m ${segundos % 60}s`;
 }
 
+async function convertirVideo(buffer) {
+  fs.mkdirSync('./tmp', { recursive: true });
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const input = `./tmp/play3v-${id}.bin`;
+  const output = `./tmp/play3v-${id}.mp4`;
+  try {
+    fs.writeFileSync(input, buffer);
+    let codec = '';
+    try {
+      const { stdout } = await execFileAsync('ffprobe', ['-v','error','-select_streams','v:0','-show_entries','stream=codec_name','-of','csv=p=0', input], { timeout: 30000 });
+      codec = stdout.trim();
+    } catch {}
+    console.log('[play3] codec video:', codec || 'desconocido');
+    const args = codec === 'h264'
+      ? ['-y','-i',input,'-c','copy','-movflags','+faststart',output]
+      : ['-y','-i',input,'-c:v','libx264','-vf',"scale='min(720,iw)':-2",'-profile:v','high','-pix_fmt','yuv420p','-preset','veryfast','-crf','23','-c:a','aac','-b:a','128k','-movflags','+faststart',output];
+    await execFileAsync('ffmpeg', args, { timeout: 300000 });
+    return fs.readFileSync(output);
+  } catch (e) {
+    console.error('[play3 ffmpeg]', e.message);
+    return buffer;
+  } finally {
+    try { fs.unlinkSync(input); } catch {}
+    try { fs.unlinkSync(output); } catch {}
+  }
+}
+
 async function convertirAudio(buffer) {
   fs.mkdirSync('./tmp', { recursive: true });
 
@@ -253,6 +280,11 @@ ${renderBar(0, 9)}
     );
 
     const titulo = limpiarNombre(result?.title || job.title);
+
+    if (tipo === 'video') {
+      await actualizar('Preparando video MP4', 85, 'Procesando con FFmpeg');
+      buffer = await convertirVideo(buffer);
+    }
 
     if (tipo === 'audio' && job.red !== 'YouTube') {
       await actualizar('Preparando audio MP3', 85, 'Procesando con FFmpeg');
