@@ -312,6 +312,20 @@ export default {
       const autor = result.author || result.username || '';
       const thumbnail = result.thumbnail || result.cover || '';
 
+      // Miniatura de vista previa, con espera máxima de 4 segundos.
+      let imageBuffer;
+      if (thumbnail && /^https?:\/\//i.test(thumbnail)) {
+        try {
+          const imageResponse = await fetch(thumbnail, {
+            signal: AbortSignal.timeout(4000)
+          });
+          if (imageResponse.ok) {
+            const image = Buffer.from(await imageResponse.arrayBuffer());
+            if (image.length <= 8 * 1024 * 1024) imageBuffer = image;
+          }
+        } catch {}
+      }
+
       const token = `s3_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
       const caption =
@@ -339,6 +353,7 @@ export default {
         title: '❦ Levi Bot',
         quoted: msg,
         params,
+        imageBuffer,
         buttons: [
           { text: '🎵 Audio MP3', id: `${token}_audio` },
           { text: '🎬 Video MP4', id: `${token}_video` }
