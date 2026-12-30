@@ -41,7 +41,10 @@ export default {
           quoted: msg.full || msg,
         })
       }
-      await sock.sendMessage(msg.chat, { document: { url: scraped.downloadLink }, mimetype: tipo, fileName: title, caption: info, mentions: [msg.sender] }, { quoted: msg })
+      const descarga = await axios.get(scraped.downloadLink, { responseType: 'arraybuffer', timeout: 300000, maxContentLength: 110*1024*1024, maxBodyLength: 110*1024*1024, headers: { 'User-Agent': UA, 'Referer': 'https://www.mediafire.com/' } })
+      const buffer = Buffer.from(descarga.data)
+      if (buffer.length < 1000) throw new Error('MediaFire devolvió un archivo vacío.')
+      await sock.sendMessage(msg.chat, { document: buffer, mimetype: tipo, fileName: title, caption: info, mentions: [msg.sender] }, { quoted: msg })
     } catch (e) {
       // Si el envío falla (suele ser por tamaño), al menos que se
       // lleve el enlace en un botón en vez de un error en inglés.
