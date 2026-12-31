@@ -314,9 +314,23 @@ export function createRouter(engine, opts) {
           if (groupOff && !ALWAYS_ALLOWED_WHEN_OFF.has(cmd.name)) {
             return;
           }
-          const isGroupAdmin = !!ctx._facts?.isAdmins;
-          if ((chatData.adminonly === 1 || chatData.adminonly === true) && !isGroupAdmin && !isOwnerUser) {
-            return;
+          const modoAdminActivo =
+            chatData.adminonly === 1 || chatData.adminonly === true;
+
+          if (modoAdminActivo && !isOwnerUser) {
+            let isGroupAdmin = !!ctx._facts?.isAdmins;
+
+            if (!ctx._facts) {
+              try {
+                const facts = await buildCommandContext(sock, ctx, engine);
+                isGroupAdmin = !!facts.isAdmins;
+              } catch (error) {
+                log.warn("Modo admin: no se pudieron verificar permisos.");
+                return;
+              }
+            }
+
+            if (!isGroupAdmin) return;
           }
           if (!ALWAYS_ALLOWED_WHEN_DISABLED.has(cmd.name) && !isOwnerUser) {
             const disabledHere = parseDisabledList(chatData.disabledCmds);
