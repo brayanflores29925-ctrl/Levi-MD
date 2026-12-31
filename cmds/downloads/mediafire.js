@@ -262,11 +262,14 @@ async function mediafireDl(url, timeout = 45000) {
           )
 
           const links = linkRes.data?.response?.links || []
-          const found = links.find(x => x?.direct_download || x?.normal_download)
 
-          if (found) {
-            direct ||= found.direct_download || null
-            normal ||= found.normal_download || null
+          for (const item of links) {
+            if (item?.direct_download) direct ||= item.direct_download
+            if (item?.normal_download) normal ||= item.normal_download
+
+            if (item?.direct_download_error === '45') {
+              console.log('[mf] Error 45: MediaFire no autoriza enlace directo; se conserva el enlace normal.')
+            }
           }
         } catch (e) {
           console.log('[mf] get_links:', e.message)
