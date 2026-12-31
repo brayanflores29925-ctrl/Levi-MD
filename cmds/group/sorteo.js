@@ -33,7 +33,6 @@ async function actualizarEstado(sock, job, texto, mentions = []) {
   }
 
   const actualizado = await sock.sendMessage(job.chat, contenido);
-
   if (actualizado?.key) job.statusMsg = actualizado;
 
   return job.statusMsg;
@@ -49,43 +48,24 @@ async function terminar(sock, job, texto, mentions = []) {
   await actualizarEstado(sock, job, texto, mentions).catch(() => {});
 }
 
-async function siguienteGanador(sock, job) {
+async function elegirGanador(sock, job) {
   if (job.finished) return;
 
-  limpiar(job);
-
-  const disponibles = job.candidatos.filter(
-    jid => !job.usados.has(normalizarJid(jid))
-  );
-
-  if (!disponibles.length) {
-    return terminar(
-      sock,
-      job,
-      `🎟️ *SORTEO FINALIZADO*\n\n` +
-      `🏆 Premio: *${job.premio}*\n` +
-      `Ya no quedan participantes disponibles.`
-    );
-  }
-
-  const ganador = disponibles[
-    Math.floor(Math.random() * disponibles.length)
+  const ganador = job.candidatos[
+    Math.floor(Math.random() * job.candidatos.length)
   ];
 
-  job.usados.add(normalizarJid(ganador));
   job.ganador = ganador;
   job.token = `sorteo_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
   job.processing = false;
 
   const aviso =
-    `${job.ultimoMotivo ? `${job.ultimoMotivo}\n\n` : ''}` +
     `🎉 *¡TENEMOS UN POSIBLE GANADOR!*\n\n` +
     `🏆 Premio: *${job.premio}*\n` +
     `👤 Participante: @${ganador.split('@')[0]}\n\n` +
     `Tienes *5 minutos* para confirmar con el botón *SÍ*.\n` +
-    `Si pulsas *NO* o no respondes, se elegirá otra persona.`;
-
-  job.ultimoMotivo = '';
+    `Si pulsas *NO* o no respondes, el sorteo finalizará.\n` +
+    `⚠️ No habrá una segunda oportunidad.`;
 
   await actualizarEstado(sock, job, aviso, [ganador]);
 
@@ -118,10 +98,16 @@ async function siguienteGanador(sock, job) {
   job.timer = setTimeout(async () => {
     if (job.finished || !job.ganador) return;
 
-    job.ultimoMotivo =
-      `⏰ @${job.ganador.split('@')[0]} no respondió a tiempo.`;
-
-    await siguienteGanador(sock, job);
+    await terminar(
+      sock,
+      job,
+      `⏰ *SORTEO FINALIZADO*\n\n` +
+      `🏆 Premio: *${job.premio}*\n` +
+      `👤 @${job.ganador.split('@')[0]} no respondió dentro de los 5 minutos.\n\n` +
+      `❌ No hubo confirmación del ganador.\n` +
+      `🎟️ El sorteo ha terminado.`,
+      [job.ganador]
+    );
   }, ESPERA);
 
   job.timer.unref?.();
@@ -151,7 +137,6 @@ function registrarListener(sock) {
 
         const participante = m.key.participant || m.key.remoteJid;
 
-        // Los botones de otras personas se ignoran sin generar spam.
         if (
           normalizarJid(participante) !==
           normalizarJid(job.ganador)
@@ -172,10 +157,15 @@ function registrarListener(sock) {
           );
         }
 
-        job.ultimoMotivo =
-          `❌ @${job.ganador.split('@')[0]} rechazó el premio.`;
-
-        await siguienteGanador(sock, job);
+        await terminar(
+          sock,
+          job,
+          `❌ *SORTEO FINALIZADO*\n\n` +
+          `🏆 Premio: *${job.premio}*\n` +
+          `👤 @${job.ganador.split('@')[0]} rechazó el premio.\n\n` +
+          `No se elegirán más participantes.`,
+          [job.ganador]
+        );
 
       } catch (error) {
         console.error('[sorteo] Error:', error?.message || error);
@@ -241,13 +231,11 @@ export default {
       chat: msg.chat,
       premio,
       candidatos,
-      usados: new Set(),
       ganador: null,
       token: null,
       cardId: null,
       timer: null,
       statusMsg: null,
-      ultimoMotivo: '',
       processing: false,
       finished: false
     };
@@ -255,7 +243,6 @@ export default {
     sorteos.set(msg.chat, job);
     registrarListener(sock);
 
-    // Un solo mensaje de progreso que se va editando.
     job.statusMsg = await sock.sendMessage(msg.chat, {
       text:
         `🎟️ *SORTEO INICIADO*\n\n` +
@@ -280,6 +267,6 @@ export default {
       await PAUSA(650);
     }
 
-    await siguienteGanador(sock, job);
+    await elegirGanador(sock, job);
   }
 };
