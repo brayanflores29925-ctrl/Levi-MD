@@ -28,6 +28,13 @@ function crearTexto(restante, objetivo) {
   const minutos = Math.floor((restante % 3600000) / 60000);
   const segundos = Math.floor((restante % 60000) / 1000);
 
+  const inicio = objetivo - 86400000;
+  const progreso = Math.max(0, Math.min(100,
+    ((Date.now() - inicio) / 86400000) * 100
+  ));
+  const bloques = Math.round(progreso / 5);
+  const barra = '🟩'.repeat(bloques) + '⬜'.repeat(20 - bloques);
+
   return (
     `🎆 *LEVI BOT · CUENTA REGRESIVA* 🎆\n\n` +
     `🥳 ¡Se acerca el Año Nuevo!\n\n` +
@@ -37,6 +44,7 @@ function crearTexto(restante, objetivo) {
     `🕐 ${horas} horas\n` +
     `⏰ ${minutos} minutos\n` +
     `⏱️ ${segundos} segundos\n\n` +
+    `📊 *PROGRESO DEL AÑO*\n${barra}\n${progreso.toFixed(1)}%\n\n` +
     `🇭🇳 Hora de Honduras\n` +
     `🔄 Actualización automática cada minuto.\n\n` +
     `🎉 ¡Prepárate para recibir un nuevo año!`
