@@ -7,7 +7,7 @@
 import { botJid } from "#serialize";
 import db from '../../src/services/ginko-db.js';
 export default {
-  command: ['welcome', 'bienvenida', 'goodbye', 'despedida', 'alerts', 'alertas', 'nsfw', 'antilink', 'antienlaces', 'antilinks', 'antistatus', 'antiestados', 'rpg', 'economy', 'economia', 'gacha', 'adminonly', 'onlyadmin'],
+  command: ['welcome', 'bienvenida', 'goodbye', 'despedida', 'alerts', 'alertas', 'nsfw', 'antilink', 'antienlaces', 'antilinks', 'antistatus', 'antiestados', 'rpg', 'economy', 'economia', 'gacha', 'adminonly', 'onlyadmin', 'modoadmin'],
   category: 'group',
   description: 'Configurar opciones del grupo.',
   isAdmin: true,
@@ -34,6 +34,7 @@ export default {
       economia: 'economy',
       adminonly: 'adminonly',
       onlyadmin: 'adminonly',
+      modoadmin: 'adminonly',
       nsfw: 'nsfw',
       rpg: 'gacha',
       gacha: 'gacha'
