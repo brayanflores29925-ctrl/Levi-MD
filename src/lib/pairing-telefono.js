@@ -20,12 +20,25 @@ export function telefonoEscrito(valor) {
 // ni un socket global. Nunca aprende o fusiona una pareja durante esta consulta.
 export async function resolverTelefonoPairing({ key = {}, sender = '', sock, escrito = '' } = {}) {
   if (escrito) return { telefono: telefonoEscrito(escrito), origen: 'manual' };
-  const principal = key.remoteJid || sender;
-  if (key.fromMe || !principal || principal.endsWith('@g.us')) return { telefono: '', origen: 'desconocido' };
+  const esGrupo = String(key.remoteJid || '').endsWith('@g.us');
+  const principal = esGrupo
+    ? (key.participant || sender)
+    : (key.remoteJid || sender);
+
+  if (key.fromMe || !principal || principal.endsWith('@g.us')) {
+    return { telefono: '', origen: 'desconocido' };
+  }
+
   const directo = telefonoDesdeJid(principal);
   if (directo) return { telefono: directo, origen: 'mensaje' };
-  if (!/^(\d+)(?::\d+)?@(?:lid|hosted\.lid)$/i.test(principal)) return { telefono: '', origen: 'desconocido' };
-  const alterno = telefonoDesdeJid(key.remoteJidAlt || key.senderPn || '');
+
+  if (!/^(\d+)(?::\d+)?@(?:lid|hosted\.lid)$/i.test(principal)) {
+    return { telefono: '', origen: 'desconocido' };
+  }
+
+  const alterno = telefonoDesdeJid(
+    key.participantAlt || key.senderPn || key.remoteJidAlt || ''
+  );
   if (alterno) return { telefono: alterno, origen: 'alternativo' };
   try {
     const consulta = sock?.signalRepository?.lidMapping?.getPNForLID;
