@@ -68,6 +68,8 @@ async function elegirGanador(sock, job) {
   ];
 
   job.ganador = ganador;
+  const infoGanador = (job.participantesInfo || []).find(p => [p?.id, p?.lid, p?.jid].filter(Boolean).map(normalizarJid).includes(normalizarJid(ganador)));
+  job.ganadorIds = [...new Set([ganador, infoGanador?.id, infoGanador?.lid, infoGanador?.jid].filter(Boolean))];
   job.token = `sr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
   job.processing = false;
 
@@ -165,12 +167,10 @@ function registrarListener(sock) {
         if (!respuestaJob || respuestaJob !== job) continue;
         if (!match || match[1] !== job.token) continue;
 
-        const participante = m.key.participant || m.key.remoteJid;
-
-        if (
-          normalizarJid(participante) !==
-          normalizarJid(job.ganador)
-        ) continue;
+        const idsTocaron = [m.key.participant, m.key.participantAlt, m.key.remoteJidAlt].filter(Boolean).map(normalizarJid);
+        const idsGanador = (job.ganadorIds?.length ? job.ganadorIds : [job.ganador]).map(normalizarJid);
+        console.log('[sorteo] boton', selectedId, 'tocaron', idsTocaron, 'ganador', idsGanador);
+        if (!idsTocaron.some(id => idsGanador.includes(id))) continue;
 
         job.processing = true;
         limpiar(job);
@@ -261,6 +261,7 @@ export default {
       chat: msg.chat,
       premio,
       candidatos,
+      participantesInfo: participants,
       ganador: null,
       token: null,
       cardId: null,
