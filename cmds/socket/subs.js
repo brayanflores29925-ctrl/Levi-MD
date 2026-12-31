@@ -377,6 +377,11 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
       closeHandled = true;
       const botId = socks.userId || id;
       const reason = lastDisconnect?.error?.output?.statusCode || lastDisconnect?.reason || 0;
+      log.warn('[SUBBOT CONNECTION CLOSE]', {
+        id: botId,
+        reason,
+        error: lastDisconnect?.error?.message || String(lastDisconnect?.error || 'Sin detalles')
+      });
 
       quitarConexion(socks, botId);
       clearTimeout(saveCredsTimer);
