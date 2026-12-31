@@ -22,7 +22,7 @@ function obtenerObjetivo() {
   return Date.UTC(year + 1, 0, 1, 6, 0, 0);
 }
 
-function crearTexto(restante) {
+function crearTexto(restante, objetivo) {
   const dias = Math.floor(restante / 86400000);
   const horas = Math.floor((restante % 86400000) / 3600000);
   const minutos = Math.floor((restante % 3600000) / 60000);
@@ -64,7 +64,7 @@ export default {
     }
 
     const mensaje = await sock.sendMessage(chat, {
-      text: crearTexto(inicial)
+      text: crearTexto(inicial, objetivo)
     });
 
     if (!mensaje?.key) {
@@ -87,7 +87,7 @@ export default {
           ? `🎆 *¡FELIZ AÑO NUEVO ${new Date(objetivo).getUTCFullYear()}!* 🎆\n\n` +
             `🥳 ¡Gracias por compartir este año con Levi Bot!\n` +
             `🇭🇳 ¡Que tengan un excelente año nuevo!`
-          : crearTexto(restante);
+          : crearTexto(restante, objetivo);
 
         await sock.sendMessage(chat, {
           text: texto,
