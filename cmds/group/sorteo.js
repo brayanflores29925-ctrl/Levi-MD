@@ -57,7 +57,7 @@ async function terminar(sock, job, texto, mentions = []) {
   if (job.cardId) obtenerPendientes(sock).delete(job.cardId);
   if (job.token) obtenerTokens(sock).delete(job.token);
 
-  await actualizarEstado(sock, job, texto, mentions).catch(() => {});
+  await sock.sendMessage(job.chat, { text: texto, mentions }).catch(() => {});
 }
 
 async function elegirGanador(sock, job) {
