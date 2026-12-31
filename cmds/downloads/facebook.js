@@ -7,22 +7,175 @@
 import fetch from 'node-fetch'
 import { metadataConYtdlp, descargarVideoYtdlp } from '#lib/play-fuentes'
 import { state } from '#lib/theme';
+import { createProgress, renderBar } from "#lib/progress";
+import { sendAlbum } from "#lib/album";
 
 export default {
   command: ['fb', 'facebook'],
   category: 'downloads',
   description: 'Descargar un video de Facebook.',
   run: async ({ msg, sock, args, usedPrefix, command }) => {
-    if (!args[0]) {
-      return msg.reply('《✧》 Por favor, Ingrese un enlace de Facebook.')
+    if (!args.length) {
+      return msg.reply(
+        `《✧》 Escribe un nombre o enlace de Facebook.\n` +
+        `Ejemplo: *${usedPrefix}facebook* Shakira`
+      )
     }
-    if (!args[0].match(/facebook\.com|fb\.watch|video\.fb\.com/)) {
-      return msg.reply('《✧》 El enlace es invalido, envía un link de Facebook válido')
+
+    const text = args.join(' ').trim()
+    const isUrl = /(?:https?:\/\/)?(?:www\.|m\.|web\.|l\.)?facebook\.com\/[^\s]+|fb\.watch\/[^\s]+/i.test(text)
+
+    // BÚSQUEDA POR NOMBRE CON RELOJ
+    if (!isUrl) {
+      const query = text
+      const prog = createProgress(sock, msg.chat, {
+        quoted: msg,
+        minGapMs: 1000
+      })
+
+      let timer
+      let porcentaje = 10
+
+      try {
+        prog.start(
+          `⏳ BUSCANDO EN FACEBOOK\n\n` +
+          `${renderBar(porcentaje, 9)}\n` +
+          `▸ Consulta: ${query}\n` +
+          `▸ Estado: Conectando con Facebook...`
+        )
+
+        timer = setInterval(() => {
+          porcentaje = porcentaje >= 90 ? 10 : porcentaje + 10
+          prog.update(
+            `⏳ BUSCANDO EN FACEBOOK\n\n` +
+            `${renderBar(porcentaje, 9)}\n` +
+            `▸ Consulta: ${query}\n` +
+            `▸ Estado: Buscando videos...`
+          )
+        }, 1100)
+
+        const response = await fetch(
+          `https://gus-api-sioo.onrender.com/v1/fbsearch?q=${encodeURIComponent(query)}`,
+          { signal: AbortSignal.timeout(30000) }
+        )
+
+        if (!response.ok) throw new Error(`API respondió HTTP ${response.status}`)
+
+        const json = await response.json()
+        clearInterval(timer)
+        timer = null
+
+        if (!json?.status) {
+          throw new Error(json?.error || 'La búsqueda no está disponible.')
+        }
+
+        const results = (json?.result?.results || [])
+          .filter(item => item.url)
+          .slice(0, 5)
+
+        if (!results.length) {
+          prog.fail('❌ No se encontraron videos para: ' + query)
+          return
+        }
+
+        prog.update(
+          `✅ RESULTADOS ENCONTRADOS\n\n` +
+          `${renderBar(95, 9)}\n` +
+          `▸ Consulta: ${query}\n` +
+          `▸ Videos encontrados: ${results.length}\n` +
+          `▸ Estado: Preparando videos...`
+        )
+
+        const medias = []
+
+        for (let i = 0; i < results.length; i++) {
+          const item = results[i]
+
+          prog.update(
+            `⏳ PREPARANDO VIDEOS\n\n` +
+            `${renderBar(Math.min(95, 20 + (i / results.length) * 70), 9)}\n` +
+            `▸ Consulta: ${query}\n` +
+            `▸ Video: ${i + 1}/${results.length}\n` +
+            `▸ Estado: Obteniendo contenido...`
+          )
+
+          try {
+            const data = await getFacebookMedia(item.url)
+            if (!data || data.type !== 'video' || (!data.buffer && !data.url)) continue
+
+            medias.push({
+              video: data.buffer || data.url,
+              caption:
+                `ㅤ۟∩　ׅ　★　ׅ　🅕𝖡 FACEBOOK SEARCH\n\n` +
+                `𖣣ֶㅤ֯⌗ ☆ ⬭ *Título:* ${item.title || data.title || 'Sin título'}\n` +
+                `𖣣ֶㅤ֯⌗ ☆ ⬭ *Autor:* ${item.author || 'Desconocido'}\n` +
+                `𖣣ֶㅤ֯⌗ ☆ ⬭ *Duración:* ${item.duration || data.duration || 'N/A'}\n` +
+                `𖣣ֶㅤ֯⌗ ☆ ⬭ *Enlace:* ${item.url}`
+            })
+          } catch (e) {
+            console.log('[FB búsqueda] Video no disponible:', e.message)
+          }
+        }
+
+        if (!medias.length) {
+          prog.fail('❌ No se pudieron descargar los videos encontrados.')
+          return
+        }
+
+        if (medias.length >= 2) {
+          const album = await sendAlbum(sock, msg.chat, medias, {
+            quoted: msg
+          })
+
+          if (album?.sent) {
+            prog.finish(
+              `✅ BÚSQUEDA COMPLETADA\n\n` +
+              `${renderBar(100, 9)}\n` +
+              `▸ Consulta: ${query}\n` +
+              `▸ Videos enviados: ${album.enviados || medias.length}\n` +
+              `▸ Estado: Completado`
+            )
+            return
+          }
+
+          console.log('[FB] Álbum falló; enviando por separado:', album?.error)
+        }
+
+        for (const item of medias) {
+          await sock.sendMessage(
+            msg.chat,
+            { video: item.video, caption: item.caption, mimetype: 'video/mp4' },
+            { quoted: msg }
+          )
+        }
+
+        prog.finish(
+          `✅ BÚSQUEDA COMPLETADA\n\n` +
+          `${renderBar(100, 9)}\n` +
+          `▸ Consulta: ${query}\n` +
+          `▸ Videos enviados: ${medias.length}\n` +
+          `▸ Estado: Completado`
+        )
+
+      } catch (e) {
+        if (timer) clearInterval(timer)
+        console.log('[FB] Error buscando por nombre:', e)
+        prog.fail(`❌ ERROR EN LA BÚSQUEDA\n\n${e.message || 'No se pudo buscar.'}`)
+      }
+
+      return
     }
+
+    // DESCARGA DIRECTA: SE CONSERVA EL FUNCIONAMIENTO ANTERIOR
+    const url = text.match(RE_URL)?.[0]
+    if (!url) return msg.reply('《✧》 No se pudo extraer el enlace.')
+
     try {
-      const data = await getFacebookMedia(args[0])
+      const data = await getFacebookMedia(url)
       if (!data) return msg.reply('《✧》 No se pudo obtener el contenido.\nSi el Reel es privado o pide login en Facebook, ningún bot lo puede bajar sin cookies. Probá con un Reel público.')
-      const caption = `ㅤ۟∩　ׅ　★　ׅ　🅕𝖡 🅓ownload　ׄᰙ　\n\n${data.title ? `𖣣ֶㅤ֯⌗ ☆  ׄ ⬭ *Titulo* › ${data.title}\n` : ''}${data.resolution ? `𖣣ֶㅤ֯⌗ ☆  ׄ ⬭ *Resolución* › ${data.resolution}\n` : ''}${data.format ? `𖣣ֶㅤ֯⌗ ☆  ׄ ⬭ *Formato* › ${data.format}\n` : ''}${data.duration ? `𖣣ֶㅤ֯⌗ ☆  ׄ ⬭ *Duración* › ${data.duration}\n` : ''}𖣣ֶㅤ֯⌗ ☆  ׄ ⬭ *Enlace* › ${args[0]}`
+
+      const caption = `ㅤ۟∩　ׅ　★　ׅ　🅕𝖡 🅓ownload　ׄᰙ　\n\n${data.title ? `𖣣ֶㅤ֯⌗ ☆  ׄ ⬭ *Titulo* › ${data.title}\n` : ''}${data.resolution ? `𖣣ֶㅤ֯⌗ ☆  ׄ ⬭ *Resolución* › ${data.resolution}\n` : ''}${data.format ? `𖣣ֶㅤ֯⌗ ☆  ׄ ⬭ *Formato* › ${data.format}\n` : ''}${data.duration ? `𖣣ֶㅤ֯⌗ ☆  ׄ ⬭ *Duración* › ${data.duration}\n` : ''}𖣣ֶㅤ֯⌗ ☆  ׄ ⬭ *Enlace* › ${url}`
+
       if (data.type === 'video') {
         const media = data.buffer ? { video: data.buffer } : { video: { url: data.url } }
         await sock.sendMessage(msg.chat, { ...media, caption, mimetype: 'video/mp4', fileName: 'fb.mp4' }, { quoted: msg })
