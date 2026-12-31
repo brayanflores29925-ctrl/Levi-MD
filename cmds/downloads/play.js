@@ -196,7 +196,23 @@ async function ejecutarDescarga(sock, job, modo, m) {
     if (tipo === "audio") {
       // (Antes había aquí una reacción 🖼️ extra: un envío más en la cola,
       //  ~1.5s de retraso añadido justo antes del audio, sin valor para nadie.)
-      const procesado = await obtenerAudioProcesado(job);
+      let progresoAudio = 0;
+      const relojAudio = setInterval(() => {
+        progresoAudio = Math.min(90, progresoAudio + 3);
+        prog.update({
+          title: "🎵 Descargando audio",
+          detail: "⬇️ Descargando con un proveedor",
+          pct: progresoAudio,
+        }).catch(() => {});
+      }, 1500);
+
+      let procesado;
+      try {
+        procesado = await obtenerAudioProcesado(job);
+      } finally {
+        clearInterval(relojAudio);
+      }
+
       buffer = procesado.buffer;
       const segundos = procesado.seconds || 0;
       const nombre = `${sanitizeFilename(job.title)}.mp3`;
