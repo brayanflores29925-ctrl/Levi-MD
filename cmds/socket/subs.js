@@ -547,9 +547,9 @@ export default {
         yaAviso = true;
         delete commandFlags[msg.sender];
         // No borramos tu bot que ya tenes, solo liberamos el intento
-        try { await sock.sendMessage(msg.chat, {text: '⏳ WhatsApp está tardando más de 30s en dar el código. No se borró tu bot. Esperá un toque y poné .code de nuevo.'}); } catch {}
+        try { await sock.sendMessage(msg.chat, {text: '⏳ WhatsApp está tardando más de 2 minutos en dar el código. No se borró tu bot. Esperá un toque y poné .code de nuevo.'}); } catch {}
       }
-    }, 30000);
+    }, 120000);
     try {
       await startSubBot(msg, sock, '', isCode, phone, msg.chat, true);
     } catch (e) {
