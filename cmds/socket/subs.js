@@ -177,7 +177,116 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
     }
     return result;
   };
-  // RAPIDO: pedir codigo apenas abre el WS, sin esperar 3s
+  // Código de vinculación con progreso en el mismo chat.
+  if (isCode && phone && chatId && senderId) {
+    pairingRequests.delete(senderId);
+
+    (async () => {
+      if (!commandFlags[senderId] || pairingRequests.has(senderId)) return;
+      pairingRequests.add(senderId);
+      let progressKey = null;
+
+      const actualizarProgreso = async (text) => {
+        if (!progressKey) return;
+        await socks.client.sendMessage(chatId, {
+          text,
+          edit: progressKey
+        }).catch(() => {});
+      };
+
+      try {
+        const progressMsg = await socks.client.sendMessage(chatId, {
+          text: '⏳ *VINCULACIÓN DE SUB-BOT*\n\n▰▱▱▱▱▱▱▱▱\n> Preparando conexión...'
+        }, { quoted: msg });
+
+        progressKey = progressMsg?.key;
+
+        await actualizarProgreso(
+          '⏳ *VINCULACIÓN DE SUB-BOT*\n\n▰▰▱▱▱▱▱▱▱\n> Conectando con WhatsApp...'
+        );
+
+        await socks.waitForSocketOpen();
+
+        if (!commandFlags[senderId]) {
+          pairingRequests.delete(senderId);
+          return;
+        }
+
+        await actualizarProgreso(
+          '⏳ *VINCULACIÓN DE SUB-BOT*\n\n▰▰▰▰▱▱▱▱▱\n> Solicitando código de vinculación...'
+        );
+
+        let codeGen = await socks.requestPairingCode(id);
+        codeGen = codeGen.match(/.{1,4}/g)?.join('-') || codeGen;
+        pairingRequests.delete(senderId);
+
+        if (!commandFlags[senderId]) return;
+        delete commandFlags[senderId];
+
+        const instagramLink = global.links?.instagram || 'https://www.instagram.com/__ikg.05';
+        const instagramTag = instagramLink.replace(/^https?:\/\/(www\.)?instagram\.com\//i, '@').replace(/\/$/, '');
+
+        const textMessage =
+          `\`✤\` Vincula tu *cuenta* usando el *código.*\n\n` +
+          `> ✥ Sigue las *instrucciones*\n\n` +
+          `*›* Click en los *3 puntos* (o Ajustes)\n` +
+          `*›* Toque *Dispositivos vinculados*\n` +
+          `*›* Vincular *nuevo dispositivo*\n` +
+          `*›* Selecciona *Vincular con el número de teléfono*\n\n` +
+          `*Código:* \`${codeGen}\`\n\n` +
+          `ꕤ *\`Importante\`*\n` +
+          `> ₊·( 🜸 ) ➭ Este *Código* expira en 60s y solo funciona en el *número que lo solicitó.*`;
+
+        const bannerBuf = getBannerBuffer();
+
+        const replyRes = await sendNativeQuickReply({
+          sock: socks.client,
+          jid: chatId,
+          body: textMessage,
+          footer: `❦ Shin-MD · Instagram: ${instagramTag}`,
+          title: '❦ Shin-MD Sub-Bot',
+          quoted: msg,
+          buttons: [{ name: 'cta_copy', text: '📋 Copiar Código', copy_code: codeGen }],
+          imageBuffer: bannerBuf,
+        });
+
+        let sentMsgKey = replyRes?.key;
+
+        if (!replyRes?.sent) {
+          const fallback = await socks.client.sendMessage(
+            chatId,
+            bannerBuf ? { image: bannerBuf, caption: textMessage } : { text: textMessage },
+            { quoted: msg }
+          ).catch(() => null);
+          sentMsgKey = fallback?.key;
+        }
+
+        if (progressKey) {
+          await socks.client.sendMessage(chatId, { delete: progressKey }).catch(() => {});
+        }
+
+        setTimeout(async () => {
+          if (sentMsgKey) {
+            await socks.client.sendMessage(chatId, { delete: sentMsgKey }).catch(() => {});
+          }
+        }, 30000);
+
+      } catch (e) {
+        pairingRequests.delete(senderId);
+        const errorText = '❌ *ERROR AL SOLICITAR EL CÓDIGO*\n\n' +
+          String(e?.message || e).slice(0, 300);
+
+        if (progressKey) {
+          await actualizarProgreso(errorText);
+        } else {
+          await socks.client.sendMessage(chatId, { text: errorText }).catch(() => {});
+        }
+        delete commandFlags[senderId];
+      }
+    })();
+  }
+
+
   if (isCode && phone && chatId && senderId) {
     pairingRequests.delete(senderId);
     (async () => {
