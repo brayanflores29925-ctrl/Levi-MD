@@ -177,6 +177,8 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
     }
     return result;
   };
+
+  socks.client = client;
   // Código de vinculación con progreso en el mismo chat.
   if (isCode && phone && chatId && senderId) {
     pairingRequests.delete(senderId);
@@ -286,80 +288,6 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
     })();
   }
 
-
-  if (isCode && phone && chatId && senderId) {
-    pairingRequests.delete(senderId);
-    (async () => {
-      if (!commandFlags[senderId] || pairingRequests.has(senderId)) return;
-      pairingRequests.add(senderId);
-      try {
-        await socks.waitForSocketOpen();
-
-        if (!commandFlags[senderId]) {
-          pairingRequests.delete(senderId);
-          return;
-        }
-
-        let codeGen = await socks.requestPairingCode(id); // id ya normalizado, sin + ni espacios
-        codeGen = codeGen.match(/.{1,4}/g)?.join('-') || codeGen;
-        pairingRequests.delete(senderId);
-
-        if (!commandFlags[senderId]) return;
-        delete commandFlags[senderId];
-
-        const instagramLink = global.links?.instagram || 'https://www.instagram.com/__ikg.05';
-        const instagramTag = instagramLink.replace(/^https?:\/\/(www\.)?instagram\.com\//i, '@').replace(/\/$/, '');
-        const textMessage = `\`✤\` Vincula tu *cuenta* usando el *código.*\n\n` +
-          `> ✥ Sigue las *instrucciones*\n\n` +
-          `*›* Click en los *3 puntos* (o Ajustes)\n` +
-          `*›* Toque *Dispositivos vinculados*\n` +
-          `*›* Vincular *nuevo dispositivo*\n` +
-          `*›* Selecciona *Vincular con el número de teléfono*\n\n` +
-          `*Código:* \`${codeGen}\`\n\n` +
-          `ꕤ *\`Importante\`*\n` +
-          `> ₊·( 🜸 ) ➭ Este *Código* expira en 60s y solo funciona en el *número que lo solicitó.*`;
-
-        const bannerBuf = getBannerBuffer();
-        const replyRes = await sendNativeQuickReply({
-          sock: socks.client,
-          jid: chatId,
-          body: textMessage,
-          footer: `❦ Shin-MD · Instagram: ${instagramTag}`,
-          title: '❦ Shin-MD Sub-Bot',
-          quoted: msg,
-          buttons: [{ name: 'cta_copy', text: '📋 Copiar Código', copy_code: codeGen }],
-          imageBuffer: bannerBuf,
-        });
-
-        let sentMsgKey = replyRes?.key;
-        if (!replyRes?.sent) {
-          const fallback = await socks.client.sendMessage(
-            chatId,
-            bannerBuf ? { image: bannerBuf, caption: textMessage } : { text: textMessage },
-            { quoted: msg }
-          ).catch(() => null);
-          sentMsgKey = fallback?.key;
-        }
-
-        setTimeout(async () => {
-          if (sentMsgKey) {
-            try { await socks.client.sendMessage(chatId, { delete: sentMsgKey }); } catch {}
-          }
-        }, 30000);
-      } catch (e) {
-        pairingRequests.delete(senderId);
-        if (commandFlags[senderId]) {
-          try {
-            await socks.client.sendMessage(chatId, {
-              text: '❌ Error al solicitar el código: ' + String(e?.message || e).slice(0, 300) +
-                '\nNúmero: ' + String(phone)
-            });
-          } catch {}
-          delete commandFlags[senderId];
-        }
-      }
-    })();
-  }
   socks.msgRetryCounterCache = msgRetryCounterCache;
   socks.isCommand = isCommand;
   socks.senderId = senderId;
