@@ -296,18 +296,36 @@ export default {
     const image = portadaDeCategoria(matchedCat)?.buffer || portadaPrincipalDelMenu()?.buffer || null;
     const cmdLines = buildCommandList(list, prefix);
 
+    const stickerExtra = matchedCat === "stickers"
+      ? `\n\n╭──〔 🎨 *PRUEBA LOS STICKERS* 〕──⬣\n` +
+        `│ • Crear: ${prefix}sticker (responde a una imagen)\n` +
+        `│ • Texto animado: ${prefix}attp Hola mundo\n` +
+        `│ • Brat: ${prefix}brat Levi\n` +
+        `│ • Emoji: ${prefix}emojimix 😎 😍\n` +
+        `│ • Buscar paquetes: ${prefix}stickerly anime\n` +
+        `│ • Stickers con sonido: ${prefix}sks buscar vine boom\n` +
+        `╰──────────────⬣`
+      : "";
+
     const body =
       `╭──〔 ${emoji} *${label}* 〕──⬣\n` +
       cmdLines.join("\n") + "\n" +
       `╰──────────────⬣\n\n` +
       `📊 *Total:* ${list.length} comandos en esta categoría\n` +
-      `📦 *Desglose:* ${pluginCount} plugin + ${caseCount} case\n\n` +
-      `_Selecciona un botón para volver._`;
+      `📦 *Desglose:* ${pluginCount} plugin + ${caseCount} case` +
+      stickerExtra + "\n\n" +
+      `_Selecciona un botón para continuar._`;
 
-    const buttons = [
-      quickReply("↩ 📁 Volver a Categorías", "menucat"),
-      quickReply("↩ 🏠 Menú Principal", "menu"),
-    ];
+    const buttons = matchedCat === "stickers"
+      ? [
+          quickReply("🎨 Crear Sticker", "sticker"),
+          quickReply("✨ Texto Animado", "attp Hola mundo"),
+          quickReply("📦 Buscar Packs", "stickerly anime"),
+        ]
+      : [
+          quickReply("↩ 📁 Volver a Categorías", "menucat"),
+          quickReply("↩ 🏠 Menú Principal", "menu"),
+        ];
 
     try {
       await sendInteractive(sock, ctx.chatId, {
