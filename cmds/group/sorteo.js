@@ -20,6 +20,16 @@ function obtenerSorteos(sock) {
   return sock._leviSorteos;
 }
 
+function obtenerPendientes(sock) {
+  if (!sock._leviSorteoPending) sock._leviSorteoPending = new Map();
+  return sock._leviSorteoPending;
+}
+
+function obtenerTokens(sock) {
+  if (!sock._leviSorteoTokens) sock._leviSorteoTokens = new Map();
+  return sock._leviSorteoTokens;
+}
+
 function limpiar(job) {
   if (job.timer) clearTimeout(job.timer);
   job.timer = null;
@@ -44,6 +54,8 @@ async function terminar(sock, job, texto, mentions = []) {
   job.finished = true;
   limpiar(job);
   obtenerSorteos(sock).delete(job.chat);
+  if (job.cardId) obtenerPendientes(sock).delete(job.cardId);
+  if (job.token) obtenerTokens(sock).delete(job.token);
 
   await actualizarEstado(sock, job, texto, mentions).catch(() => {});
 }
@@ -56,7 +68,7 @@ async function elegirGanador(sock, job) {
   ];
 
   job.ganador = ganador;
-  job.token = `sorteo_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+  job.token = `sr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
   job.processing = false;
 
   const aviso =
@@ -95,6 +107,10 @@ async function elegirGanador(sock, job) {
 
   job.cardId = tarjeta.key.id;
 
+  // Mismo sistema de asociación de botones utilizado por play3.
+  obtenerPendientes(sock).set(job.cardId, job);
+  obtenerTokens(sock).set(job.token, job.cardId);
+
   job.timer = setTimeout(async () => {
     if (job.finished || !job.ganador) return;
 
@@ -129,9 +145,24 @@ function registrarListener(sock) {
         if (!job || job.finished || job.processing) continue;
 
         const respuesta = getSelectedResponse(m);
-        if (!respuesta?.id) continue;
+        const selectedId = String(respuesta?.id || '');
+        const stanzaId = String(respuesta?.stanzaId || '');
 
-        const match = String(respuesta.id).match(/^(sorteo_.+)_(si|no)$/);
+        const match = selectedId.match(/^(sr_.+)_(si|no)$/i);
+        let respuestaJob = null;
+
+        // Primero busca por token, igual que play3.
+        if (match) {
+          const cardId = obtenerTokens(sock).get(match[1]);
+          if (cardId) respuestaJob = obtenerPendientes(sock).get(cardId);
+        }
+
+        // Alternativa: asociación mediante stanzaId, como play3.
+        if (!respuestaJob && stanzaId) {
+          respuestaJob = obtenerPendientes(sock).get(stanzaId);
+        }
+
+        if (!respuestaJob || respuestaJob !== job) continue;
         if (!match || match[1] !== job.token) continue;
 
         const participante = m.key.participant || m.key.remoteJid;
