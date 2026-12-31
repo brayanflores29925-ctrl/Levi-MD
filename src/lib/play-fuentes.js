@@ -19,7 +19,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import axios from "axios";
 import { getAudioUrl } from "#downloader";
@@ -499,7 +499,62 @@ export async function metadataConYtdlp(url) {
   }
 }
 
-export async function descargarVideoYtdlp(videoUrl) {
+
+function ejecutarYtdlpConProgreso(args, options, onProgress) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(YTDLP, args, {
+      ...options,
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+
+    let stdout = "";
+    let stderr = "";
+    let terminado = false;
+
+    const timer = setTimeout(() => {
+      child.kill("SIGTERM");
+      finalizar(new Error("yt-dlp superó el tiempo permitido"));
+    }, 180000);
+
+    function finalizar(error, resultado) {
+      if (terminado) return;
+      terminado = true;
+      clearTimeout(timer);
+      if (error) {
+        error.stdout = stdout;
+        error.stderr = stderr;
+        reject(error);
+      } else {
+        resolve(resultado);
+      }
+    }
+
+    function leer(chunk, destino) {
+      const texto = chunk.toString();
+      if (destino === "out") stdout = (stdout + texto).slice(-20000);
+      else stderr = (stderr + texto).slice(-30000);
+
+      const coincidencias = texto.match(/(?:\d{1,3}(?:\.\d+)?)%/g) || [];
+      for (const valor of coincidencias) {
+        const pct = Number.parseFloat(valor);
+        if (Number.isFinite(pct)) {
+          try { onProgress?.(Math.max(0, Math.min(100, pct))); } catch {}
+        }
+      }
+    }
+
+    child.stdout.on("data", chunk => leer(chunk, "out"));
+    child.stderr.on("data", chunk => leer(chunk, "err"));
+    child.on("error", error => finalizar(error));
+    child.on("close", code => {
+      if (code === 0) finalizar(null, { stdout, stderr });
+      else finalizar(new Error(`yt-dlp terminó con código ${code}`));
+    });
+  });
+}
+
+export async function descargarVideoYtdlp(videoUrl, onProgress) {
   if (!videoUrl || typeof videoUrl !== "string") return null;
   const disponible = await prepararYtdlp();
   if (!disponible) return null;
@@ -522,6 +577,7 @@ export async function descargarVideoYtdlp(videoUrl) {
     "-N", "4",
     "--no-playlist",
     "--no-warnings",
+    "--newline",
     "--max-filesize", "400M",
     ...argsClienteYtdlp(),
     "-o", outTemplate,
@@ -534,18 +590,21 @@ export async function descargarVideoYtdlp(videoUrl) {
   try {
     try {
       await conProceso(
-        () => execFileAsync(YTDLP, argsConJs, { timeout: 180000, windowsHide: true, cwd: tmpDir,
-          env: getYtdlpEnv(),
-        }),
+        () => ejecutarYtdlpConProgreso(argsConJs, {
+          timeout: 180000, cwd: tmpDir, env: getYtdlpEnv(),
+        }, onProgress),
         "yt-dlp video",
       );
     } catch (err) {
       const msgErr = String(err?.stderr || err?.message || "");
       // Compatibilidad con versiones viejas de yt-dlp que no conocen --js-runtimes
       if (/--js-runtimes|unrecognized|no such option/i.test(msgErr)) {
-        await execFileAsync(YTDLP, argsBase, { timeout: 180000, windowsHide: true, cwd: tmpDir,
-      env: getYtdlpEnv(),
-    });
+        await conProceso(
+          () => ejecutarYtdlpConProgreso(argsBase, {
+            timeout: 180000, cwd: tmpDir, env: getYtdlpEnv(),
+          }, onProgress),
+          "yt-dlp video",
+        );
       } else {
         throw err;
       }
@@ -580,9 +639,12 @@ export async function descargarVideoYtdlp(videoUrl) {
         "--extractor-args", "youtube:player_client=android,web",
         "--", videoUrl,
       ];
-      await execFileAsync(YTDLP, argsTv, { timeout: 180000, windowsHide: true, cwd: tmpDir,
-        env: getYtdlpEnv(),
-      });
+      await conProceso(
+        () => ejecutarYtdlpConProgreso(argsTv, {
+          timeout: 180000, cwd: tmpDir, env: getYtdlpEnv(),
+        }, onProgress),
+        "yt-dlp video alternativo",
+      );
       const archivos2 = fs.readdirSync(tmpDir).filter((f) => /\.(mp4|mkv|webm|mov)$/i.test(f) && !f.endsWith(".part"));
       if (archivos2.length) {
         const ruta2 = path.join(tmpDir, archivos2[0]);
@@ -603,13 +665,13 @@ export async function descargarVideoYtdlp(videoUrl) {
   }
 }
 
-export async function descargarVideoApis(videoUrl) {
+export async function descargarVideoApis(videoUrl, onProgress) {
   const fallos = [];
   const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
 
   // 1. Descarga local con yt-dlp
   try {
-    const local = await descargarVideoYtdlp(videoUrl);
+    const local = await descargarVideoYtdlp(videoUrl, onProgress);
     if (local?.buffer?.length > 20 * 1024) return local;
     fallos.push("yt-dlp: no devolvió un video válido");
   } catch (err) {

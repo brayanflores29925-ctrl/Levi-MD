@@ -182,16 +182,12 @@ async function ejecutarDescarga(sock, job, modo, m) {
   const prog = createProgress(sock, chat, {
     quoted: m,
     descripcion: job.title,
-    pasos: [
-      { titulo: `Buscando el ${tipo}`, detalle: job.title },
-      { titulo: comoDoc ? "Preparando el archivo" : `Descargando ${tipo}` },
-      { titulo: "Enviando" },
-    ],
+    minGapMs: 1500,
   });
   await prog.start({
-    title: `Descargando ${tipo}`,
-    detail: job.title,
-    pct: 20,
+    title: tipo === "video" ? "🎬 Descargando vídeo" : "🎵 Descargando audio",
+    detail: "⬇️ Descargando con un proveedor",
+    pct: 0,
   });
 
   try {
@@ -222,7 +218,13 @@ async function ejecutarDescarga(sock, job, modo, m) {
         pct: 100,
       });
     } else {
-      const r = await descargarVideoApis(job.url);
+      const r = await descargarVideoApis(job.url, (pct) => {
+        prog.update({
+          title: "🎬 Descargando vídeo",
+          detail: "⬇️ Descargando con un proveedor",
+          pct,
+        });
+      });
       buffer = r.buffer;
       if (buffer.length > MAX_MB_VIDEO) { try { await sock.sendMessage(chat, { document: buffer, mimetype: "video/mp4", fileName: `${sanitizeFilename(job.title)}.mp4`, caption: `🎬 *${job.title}*
 > Te lo mando como documento porque supera 100MB.` }, { quoted: m }); } catch { await sock.sendMessage(chat, { text: `❌ Lo siento, no pude descargar el video por el tamaño.
