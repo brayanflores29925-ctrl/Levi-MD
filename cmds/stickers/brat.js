@@ -7,6 +7,7 @@
 import axios from 'axios';
 import fs from 'fs';
 import db from '../../src/services/ginko-db.js';
+import { writeExifImg } from '../../src/lib/exif.js';
 import { runGuarded } from '#lib/apiBreaker';
 import { state } from '#lib/theme';
 
@@ -44,10 +45,8 @@ export default {
       let texto1 = hasMeta1 ? user.metadatos : global.stickerBrand || '🍁 Ginko-MD';
       let texto2 = hasMeta1 ? (hasMeta2 ? user.metadatos2 : '') : `@${name}`;
       const buffer = await fetchSticker(text);
-      const tmpFile = `./tmp/brat-${Date.now()}.webp`;
-      fs.writeFileSync(tmpFile, buffer);
-      await sock.sendImageAsSticker(msg.chat, tmpFile, msg, { packname: texto1, author: texto2 });
-      fs.unlinkSync(tmpFile);
+      const stickerBuf = await writeExifImg(buffer, { packname: texto1, author: texto2 });
+      await sock.sendMessage(msg.chat, { sticker: stickerBuf }, { quoted: msg });
       await msg.react('✔️');
     } catch (e) {
       await msg.react('✖️');

@@ -7,6 +7,7 @@
 import fetch from 'node-fetch';
 import fs from 'fs';
 import db from '../../src/services/ginko-db.js';
+import { writeExifImg } from '../../src/lib/exif.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -62,11 +63,8 @@ export default {
       const buf = await fetchEmojiMix(emoji1, emoji2);
       if (!buf || buf.length < 500) throw new Error('No se pudo generar la mezcla.');
 
-      const tmpFile = `./tmp/emojimix-${Date.now()}.png`;
-      fs.mkdirSync('./tmp', { recursive: true });
-      fs.writeFileSync(tmpFile, buf);
-      await sock.sendImageAsSticker(msg.chat, tmpFile, msg, { packname: texto1, author: texto2 });
-      fs.unlinkSync(tmpFile);
+      const stickerBuf = await writeExifImg(buf, { packname: texto1, author: texto2 });
+      await sock.sendMessage(msg.chat, { sticker: stickerBuf }, { quoted: msg });
       await msg.react('✔️');
     } catch (e) {
       await msg.react('✖️');
