@@ -150,7 +150,7 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
     version,
     logger,
     printQRInTerminal: false,
-    browser: Browsers.windows('Chrome'),
+    browser: Browsers.macOS('Chrome'),
     auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, logger) },
     markOnlineOnConnect: false,
     syncFullHistory: false,
