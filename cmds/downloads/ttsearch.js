@@ -1,5 +1,6 @@
 import axios from "axios"
 import { createProgress, renderBar } from "#lib/progress"
+import { sendAlbum } from "#lib/album"
 
 const API = "https://gus-api-sioo.onrender.com/v1/ttsearch"
 
@@ -100,8 +101,7 @@ export default {
       )
 
       const medias = videos.map(item => ({
-        type: "video",
-        data: { url: item.video_url },
+        video: item.video_url,
         caption:
           `ㅤ۟∩　ׅ　★ ໌　ׅ　🎵 TIKTOK SEARCH\n\n` +
           `𖣣ֶㅤ֯⌗ ✿ ⬭ Título: ${item.title || "Sin título"}\n` +
@@ -112,11 +112,16 @@ export default {
           `𖣣ֶㅤ֯⌗ ☄︎ ⬭ Enlace: ${item.url || "No disponible"}`
       }))
 
-      await sock.sendAlbumMessage(
-        msg.chat,
-        medias,
-        { quoted: msg }
-      )
+      const album = await sendAlbum(sock, msg.chat, medias, {
+        quoted: msg.full || msg
+      })
+
+      if (!album?.sent) {
+        throw new Error(
+          "No se pudo enviar el álbum: " +
+          (album?.error?.message || album?.error || "Error desconocido")
+        )
+      }
 
       prog.finish(
         `✅ BÚSQUEDA COMPLETADA\n\n` +
