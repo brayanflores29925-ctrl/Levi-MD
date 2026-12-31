@@ -164,8 +164,11 @@ function registrarListener(sock) {
           respuestaJob = obtenerPendientes(sock).get(stanzaId);
         }
 
+        console.log('[sorteo] respuesta', selectedId, 'stanza', stanzaId, 'card', job.cardId);
         if (!respuestaJob || respuestaJob !== job) continue;
-        if (!match || match[1] !== job.token) continue;
+        const accion = match?.[2]?.toLowerCase() || (/acepto|\bs[ií]\b/i.test(selectedId) ? 'si' : /rechazo|\bno\b/i.test(selectedId) ? 'no' : null);
+        if (!accion) continue;
+        if (match && match[1] !== job.token && stanzaId !== job.cardId) continue;
 
         const idsTocaron = [m.key.participant, m.key.participantAlt, m.key.remoteJidAlt].filter(Boolean).map(normalizarJid);
         const idsGanador = (job.ganadorIds?.length ? job.ganadorIds : [job.ganador]).map(normalizarJid);
@@ -175,7 +178,7 @@ function registrarListener(sock) {
         job.processing = true;
         limpiar(job);
 
-        if (match[2] === 'si') {
+        if (accion === 'si') {
           return await terminar(
             sock,
             job,
