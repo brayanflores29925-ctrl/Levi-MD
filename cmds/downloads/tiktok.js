@@ -7,6 +7,8 @@
 import log from "#logger";
 import fetch from 'node-fetch'
 import { metadataConYtdlp, descargarVideoYtdlp } from '#lib/play-fuentes'
+import { createProgress, renderBar } from "#lib/progress";
+import { sendAlbum } from "#lib/album";
 
 const MAX_REINTENTOS = 3
 const ESPERA_BASE_MS = 1500
@@ -80,7 +82,116 @@ export default {
     const text = args.join(' ').trim()
     const isUrl = /(?:https?:?\/{2})?(?:w{3}|vm|vt|t)?\.?tiktok\.com\/[^\s&]+/i.test(text)
     if (!isUrl) {
-      return msg.reply('《✧》 Por favor ingresa un enlace *válido* de TikTok.')
+      const query = text
+
+      const prog = createProgress(sock, msg.chat, {
+        quoted: msg,
+        minGapMs: 1000
+      })
+
+      let timer
+      let porcentaje = 10
+
+      try {
+        prog.start(
+          `⏳ BUSCANDO EN TIKTOK\\n\\n` +
+          `${renderBar(porcentaje, 9)}\\n` +
+          `▸ Consulta: ${query}\\n` +
+          `▸ Estado: Conectando con TikTok...`
+        )
+
+        timer = setInterval(() => {
+          porcentaje = porcentaje >= 90 ? 10 : porcentaje + 10
+          prog.update(
+            `⏳ BUSCANDO EN TIKTOK\\n\\n` +
+            `${renderBar(porcentaje, 9)}\\n` +
+            `▸ Consulta: ${query}\\n` +
+            `▸ Estado: Buscando videos...`
+          )
+        }, 1100)
+
+        const json = await fetchJson(
+          `https://gus-api-sioo.onrender.com/v1/ttsearch?q=${encodeURIComponent(query)}`
+        )
+
+        clearInterval(timer)
+        timer = null
+
+        if (!json?.status) {
+          throw new Error(json?.error || 'La búsqueda no está disponible.')
+        }
+
+        const results = (json?.result?.results || [])
+          .filter(item => item.video_url)
+          .slice(0, 5)
+
+        if (!results.length) {
+          prog.fail('❌ No se encontraron videos para: ' + query)
+          return
+        }
+
+        prog.update(
+          `✅ RESULTADOS ENCONTRADOS\\n\\n` +
+          `${renderBar(95, 9)}\\n` +
+          `▸ Consulta: ${query}\\n` +
+          `▸ Videos: ${results.length}\\n` +
+          `▸ Estado: Preparando envío...`
+        )
+
+        const medias = results.map(item => ({
+          video: item.video_url,
+          caption:
+            `ㅤ۟∩　ׅ　★ ໌　ׅ　🎵 TIKTOK SEARCH\\n\\n` +
+            `𖣣ֶㅤ֯⌗ ✿ ⬭ *Título:* ${item.title || 'Sin título'}\\n` +
+            `𖣣ֶㅤ֯⌗ ★ ⬭ *Autor:* ${item.author_name || item.author || 'Desconocido'}\\n` +
+            `𖣣ֶㅤ֯⌗ ❖ ⬭ *Duración:* ${Math.floor(Number(item.duration || 0) / 60)}:${String(Number(item.duration || 0) % 60).padStart(2, '0')}\\n` +
+            `𖣣ֶㅤ֯⌗ ♡ ⬭ *Likes:* ${Number(item.diggs || 0).toLocaleString('es-HN')}\\n` +
+            `𖣣ֶㅤ֯⌗ ❒ ⬭ *Vistas:* ${Number(item.plays || 0).toLocaleString('es-HN')}\\n` +
+            `𖣣ֶㅤ֯⌗ ☄︎ ⬭ *Enlace:* ${item.url || 'No disponible'}`
+        }))
+
+        if (medias.length >= 2) {
+          const album = await sendAlbum(sock, msg.chat, medias, {
+            quoted: msg
+          })
+
+          if (album?.sent) {
+            prog.finish(
+              `✅ BÚSQUEDA COMPLETADA\\n\\n` +
+              `${renderBar(100, 9)}\\n` +
+              `▸ Consulta: ${query}\\n` +
+              `▸ Videos enviados: ${album.enviados || medias.length}\\n` +
+              `▸ Estado: Completado`
+            )
+            return
+          }
+
+          log.info('[tiktok] Álbum falló; enviando videos por separado:', album?.error)
+        }
+
+        for (const item of medias) {
+          await sock.sendMessage(
+            msg.chat,
+            { video: { url: item.video.url }, caption: item.caption },
+            { quoted: msg }
+          )
+        }
+
+        prog.finish(
+          `✅ BÚSQUEDA COMPLETADA\\n\\n` +
+          `${renderBar(100, 9)}\\n` +
+          `▸ Consulta: ${query}\\n` +
+          `▸ Videos enviados: ${medias.length}\\n` +
+          `▸ Estado: Completado`
+        )
+
+      } catch (e) {
+        if (timer) clearInterval(timer)
+        log.error('[tiktok] error buscando por nombre:', e)
+        prog.fail(`❌ ERROR EN LA BÚSQUEDA\\n\\n${e.message || 'No se pudo buscar.'}`)
+      }
+
+      return
     }
 
     // Extraer URL limpia (si es vm.tiktok.com o vt.tiktok.com seguir redirect)
