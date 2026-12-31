@@ -595,9 +595,6 @@ export default {
     const textoCmd = (msg?.text || msg?.body || '').trim().split(' ')[0].replace(/^[./!#]/, '').toLowerCase();
     const cmdReal = textoCmd || command;
     const isCode = /^(code|serbot|jadibot)$/.test(cmdReal);
-    if (isCode && (msg.isGroup || String(msg.chat || '').endsWith('@g.us'))) {
-      return sock.sendMessage(msg.chat, { text: '🔒 Solicita el código por privado al bot.' });
-    }
     const fullArgs = args.join(' ');
     const separatorIndex = fullArgs.search(/[|•/]/);
     const rawPhone = separatorIndex === -1 ? fullArgs.trim() : fullArgs.slice(separatorIndex + 1).trim();
