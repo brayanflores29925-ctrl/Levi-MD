@@ -94,8 +94,8 @@ async function elegirGanador(sock, job) {
     footer: 'Levi Bot · Responde solamente el ganador',
     quoted: job.statusMsg,
     buttons: [
-      { text: '✅ SÍ, ACEPTO', id: `${job.token}_si` },
-      { text: '❌ NO, RECHAZO', id: `${job.token}_no` }
+      { text: '✅ SÍ, ACEPTO', id: 'sorteo:si' },
+      { text: '❌ NO, RECHAZO', id: 'sorteo:no' }
     ]
   });
 
@@ -215,6 +215,19 @@ export default {
   isGroup: true,
 
   run: async ({ msg, sock, args, participants }) => {
+    const accionBtn = (args[0] || '').toLowerCase();
+    if (['si', 'sí', 'no'].includes(accionBtn)) {
+      const job = obtenerSorteos(sock).get(msg.chat);
+      if (!job || job.finished || !job.ganador) return;
+      const ids = [msg.sender, msg.senderPn, msg.senderLid, msg.key?.participant, msg.key?.participantAlt].filter(Boolean).map(normalizarJid);
+      const idsGanador = (job.ganadorIds?.length ? job.ganadorIds : [job.ganador]).map(normalizarJid);
+      console.log('[sorteo] btn-cmd', accionBtn, ids, idsGanador);
+      if (!ids.some(id => idsGanador.includes(id))) return msg.reply('⚠️ Solo el ganador puede responder.');
+      job.processing = true; limpiar(job);
+      return terminar(sock, job, accionBtn === 'no'
+        ? `❌ *SORTEO FINALIZADO*\n\n🏆 Premio: *${job.premio}*\n👤 @${job.ganador.split('@')[0]} rechazó el premio.`
+        : `🎉 *¡PREMIO CONFIRMADO!*\n\n🏆 Premio: *${job.premio}*\n🥳 Ganador: @${job.ganador.split('@')[0]}\n\n¡Felicidades!`, [job.ganador]);
+    }
     const premio = args.join(' ').trim();
 
     if (!premio) {
