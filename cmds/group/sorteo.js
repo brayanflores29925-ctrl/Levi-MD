@@ -129,8 +129,7 @@ function registrarListener(sock) {
         if (!job || job.finished || job.processing) continue;
 
         const respuesta = getSelectedResponse(m);
-        if (!respuesta?.id || !respuesta?.stanzaId) continue;
-        if (respuesta.stanzaId !== job.cardId) continue;
+        if (!respuesta?.id) continue;
 
         const match = String(respuesta.id).match(/^(sorteo_.+)_(si|no)$/);
         if (!match || match[1] !== job.token) continue;
