@@ -1,96 +1,139 @@
 import axios from "axios"
+import { createProgress, renderBar } from "#lib/progress"
 
 const API = "https://gus-api-sioo.onrender.com/v1/ttsearch"
 
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+function formatNumber(n) {
+  return Number(n || 0).toLocaleString("es-HN")
+}
+
+function formatDuration(seconds) {
+  seconds = Number(seconds || 0)
+  const min = Math.floor(seconds / 60)
+  const sec = seconds % 60
+  return `${min}:${String(sec).padStart(2, "0")}`
+}
+
 export default {
   name: "ttsearch",
-  description: "Buscar y descargar videos de TikTok por nombre.",
   command: ["ttsearch", "tiktoksearch"],
   category: "downloads",
+  description: "Buscar y descargar videos de TikTok por nombre.",
+
   run: async ({ msg, sock, args }) => {
     const query = args.join(" ").trim()
 
     if (!query) {
       return msg.reply(
-        "✿ Escribe el nombre del video que quieres buscar.\n\n" +
+        "✿ Escribe el nombre del video que deseas buscar.\n\n" +
         "Ejemplo: .ttsearch Shakira"
       )
     }
 
+    const prog = createProgress(sock, msg.chat, {
+      quoted: msg,
+      minGapMs: 1000
+    })
+
+    let timer
+
     try {
-      await msg.reply("🔎 Buscando videos de TikTok...")
+      let porcentaje = 10
+
+      prog.start(
+        `⏳ BUSCANDO EN TIKTOK\n\n` +
+        `${renderBar(porcentaje, 9)}\n` +
+        `▸ Consulta: ${query}\n` +
+        `▸ Estado: Conectando con TikTok...`
+      )
+
+      // Indicador animado mientras responde la API.
+      timer = setInterval(() => {
+        porcentaje = porcentaje >= 90 ? 10 : porcentaje + 10
+
+        prog.update(
+          `⏳ BUSCANDO EN TIKTOK\n\n` +
+          `${renderBar(porcentaje, 9)}\n` +
+          `▸ Consulta: ${query}\n` +
+          `▸ Estado: Buscando videos...`
+        )
+      }, 1100)
 
       const response = await axios.get(API, {
         params: { q: query },
         timeout: 60000
       })
 
+      clearInterval(timer)
+      timer = null
+
       const json = response.data
 
       if (!json?.status) {
-        return msg.reply(
-          "❌ La búsqueda no está disponible.\n" +
-          "La API puede estar en mantenimiento.\n\n" +
-          `Información: ${json?.error || "Sin resultados"}`
-        )
+        throw new Error(json?.error || "La API no encontró resultados.")
       }
 
-      const results =
-        json.result ||
-        json.results ||
-        json.data?.result ||
-        json.data?.results ||
-        []
+      const results = json?.result?.results || []
 
       if (!Array.isArray(results) || !results.length) {
-        return msg.reply("❌ No se encontraron videos.")
+        prog.fail("❌ No se encontraron videos para: " + query)
+        return
       }
 
-      const medias = results.slice(0, 5)
-        .map(item => {
-          const author = item.author || {}
-          const id = item.id || item.aweme_id
-          const url = item.dl ||
-            item.play ||
-            item.play_url ||
-            item.video_url ||
-            item.download
+      const videos = results
+        .filter(item => item.video_url)
+        .slice(0, 5)
 
-          return {
-            url,
-            caption:
-              `🎵 TIKTOK SEARCH\n\n` +
-              `✿ Título: ${item.title || item.desc || "Sin título"}\n` +
-              `👤 Autor: ${author.nickname || author.unique_id || item.author_name || "Desconocido"}\n` +
-              `❤️ Likes: ${item.stats?.likes ?? item.digg_count ?? 0}\n` +
-              `▶️ Vistas: ${item.stats?.views ?? item.play_count ?? 0}\n` +
-              `🔗 https://www.tiktok.com/@${author.unique_id || "unknown"}/video/${id || ""}`
-          }
-        })
-        .filter(item => item.url)
-
-      if (!medias.length) {
-        return msg.reply(
-          "⚠️ La API encontró información, pero no devolvió enlaces de video descargables."
-        )
+      if (!videos.length) {
+        prog.fail("❌ No se encontraron enlaces de video.")
+        return
       }
+
+      prog.update(
+        `✅ RESULTADOS ENCONTRADOS\n\n` +
+        `${renderBar(90, 9)}\n` +
+        `▸ Búsqueda: ${query}\n` +
+        `▸ Videos: ${videos.length}\n` +
+        `▸ Estado: Preparando álbum...`
+      )
+
+      const medias = videos.map(item => ({
+        type: "video",
+        data: { url: item.video_url },
+        caption:
+          `ㅤ۟∩　ׅ　★ ໌　ׅ　🎵 TIKTOK SEARCH\n\n` +
+          `𖣣ֶㅤ֯⌗ ✿ ⬭ Título: ${item.title || "Sin título"}\n` +
+          `𖣣ֶㅤ֯⌗ ★ ⬭ Autor: ${item.author_name || item.author || "Desconocido"}\n` +
+          `𖣣ֶㅤ֯⌗ ❖ ⬭ Duración: ${formatDuration(item.duration)}\n` +
+          `𖣣ֶㅤ֯⌗ ♡ ⬭ Likes: ${formatNumber(item.diggs)}\n` +
+          `𖣣ֶㅤ֯⌗ ❒ ⬭ Vistas: ${formatNumber(item.plays)}\n` +
+          `𖣣ֶㅤ֯⌗ ☄︎ ⬭ Enlace: ${item.url || "No disponible"}`
+      }))
 
       await sock.sendAlbumMessage(
         msg.chat,
-        medias.map(item => ({
-          type: "video",
-          data: { url: item.url },
-          caption: item.caption
-        })),
+        medias,
         { quoted: msg }
       )
 
-    } catch (error) {
-      console.error("[TTSEARCH]", error?.message || error)
+      prog.finish(
+        `✅ BÚSQUEDA COMPLETADA\n\n` +
+        `${renderBar(100, 9)}\n` +
+        `▸ Consulta: ${query}\n` +
+        `▸ Videos enviados: ${medias.length}\n` +
+        `▸ Estado: Completado`
+      )
 
-      await msg.reply(
-        "❌ Error al buscar videos.\n" +
-        "Comprueba si la API está disponible e inténtalo más tarde."
+    } catch (error) {
+      if (timer) clearInterval(timer)
+
+      console.error("[TTSEARCH]", error)
+
+      prog.fail(
+        `❌ ERROR EN LA BÚSQUEDA\n\n` +
+        `${error.message || "No se pudo completar la búsqueda."}`
       )
     }
   }
