@@ -10,55 +10,126 @@ import { lookup } from 'mime-types';
 import * as cheerio from 'cheerio';
 import { sendFicha, enlace, copiar } from '#lib/ui-kit';
 import { state } from '#lib/theme';
+import { createProgress, renderBar } from '#lib/progress';
 
 export default {
   command: ['mediafire', 'mf'],
   category: 'downloads',
   description: 'Descargar un archivo de MediaFire.',
-  run: async ({ msg, sock, args, usedPrefix, command, text }) => {
+  run: async ({ msg, sock, text }) => {
     if (!text) return msg.reply('《✧》 Por favor, ingresa el enlace de Mediafire.')
+
     let scraped = null
+    const inicio = Date.now()
+    const prog = createProgress(sock, msg.chat, {
+      quoted: msg,
+      minGapMs: 1000
+    })
+
+    const tiempo = () => {
+      const s = Math.floor((Date.now() - inicio) / 1000)
+      return `${Math.floor(s / 60)}m ${s % 60}s`
+    }
+
+    const actualizar = (titulo, pct, detalle = '') =>
+      prog.update(`*${titulo}*\n${renderBar(pct, 9)}\n> ${detalle}\n> ⏱️ ${tiempo()}`)
+
     try {
       if (!/^https?:\/\/(www\.)?mediafire\.com\/.+/i.test(text)) {
         return msg.reply('《✧》 Por favor, ingresa un enlace válido de Mediafire.')
       }
+
+      await prog.start(
+        `*🔎 BUSCANDO EN MEDIAFIRE*\n${renderBar(5, 9)}\n> Analizando el enlace...\n> ⏱️ 0m 0s`
+      )
+
       scraped = await mediafireDl(text)
-      if (!scraped?.downloadLink) return msg.reply(`《✧》 No se pudo obtener el archivo.`)
+
+      if (!scraped?.downloadLink) {
+        throw new Error('No se pudo obtener el archivo.')
+      }
+
       const title = (scraped.filename || 'archivo').trim()
       const ext = path.extname(title) || (scraped.type ? `.${scraped.type}` : '')
       const tipo = lookup(ext.toLowerCase()) || 'application/octet-stream'
+
+      await actualizar('📦 ARCHIVO ENCONTRADO', 55, title)
+
       let info = `✰ ᩧ　𓈒　ׄ　𝖬𝖾𝖽𝗂𝖺𝖥𝗂𝗋𝖾　ׅ　✿\n\n`
       info += `ׄ ﹙ׅ✿﹚ּ *Nombre* › ${title}\n`
       info += `ׄ ﹙ׅ✿﹚ּ *Tipo* › ${tipo}\n`
       if (scraped.size) info += `ׄ ﹙ׅ✿﹚ּ *Peso* › ${scraped.size}\n`
       if (scraped.uploaded) info += `ׄ ﹙ׅ✿﹚ּ *Subido* › ${scraped.uploaded}\n`
-      if (scraped.sinDirecto || (scraped.sizeBytes||0) > 100*1024*1024) {
+
+      if (scraped.sinDirecto || (scraped.sizeBytes || 0) > 100 * 1024 * 1024) {
+        await prog.finish(
+          `*⚠️ ARCHIVO DETECTADO*\n${renderBar(100, 9)}\n> 📁 ${title}\n> 📦 ${scraped.size || 'Tamaño no disponible'}\n> ⏱️ ${tiempo()}`
+        )
+
         return sendFicha(sock, msg.chat, {
           titulo: 'MediaFire - Link directo no disponible',
-          filas: [['Nombre', title], ['Peso', scraped.size || '-'], ['Nota', 'Archivo muy pesado para WhatsApp (' + (scraped.size || 'más de 100 MB') + '), bajalo del navegador']],
-          nota: scraped.sinDirecto ? 'MediaFire no permite descarga directa de este archivo (Error 45).' : 'El enlace directo sigue siendo válido.',
-          botones: [enlace('⬇️ Abrir en MediaFire', scraped.pageUrl || text), copiar('📋 Copiar enlace', scraped.pageUrl || text)],
+          filas: [
+            ['Nombre', title],
+            ['Peso', scraped.size || '-'],
+            ['Nota', 'Archivo demasiado pesado para enviarlo por WhatsApp.']
+          ],
+          nota: scraped.sinDirecto
+            ? 'MediaFire no proporcionó un enlace directo. Abre el archivo desde su página.'
+            : 'El enlace directo sigue siendo válido. Descárgalo desde MediaFire.',
+          botones: [
+            enlace('⬇️ Abrir en MediaFire', scraped.pageUrl || text),
+            copiar('📋 Copiar enlace', scraped.pageUrl || text)
+          ],
           quoted: msg.full || msg,
         })
       }
-      const descarga = await axios.get(scraped.downloadLink, { responseType: 'arraybuffer', timeout: 300000, maxContentLength: 110*1024*1024, maxBodyLength: 110*1024*1024, headers: { 'User-Agent': UA, 'Referer': 'https://www.mediafire.com/' } })
+
+      await actualizar('📥 DESCARGANDO ARCHIVO', 75, title)
+
+      const descarga = await axios.get(scraped.downloadLink, {
+        responseType: 'arraybuffer',
+        timeout: 300000,
+        maxContentLength: 110 * 1024 * 1024,
+        maxBodyLength: 110 * 1024 * 1024,
+        headers: { 'User-Agent': UA, 'Referer': 'https://www.mediafire.com/' }
+      })
+
       const buffer = Buffer.from(descarga.data)
       if (buffer.length < 1000) throw new Error('MediaFire devolvió un archivo vacío.')
-      await sock.sendMessage(msg.chat, { document: buffer, mimetype: tipo, fileName: title, caption: info, mentions: [msg.sender] }, { quoted: msg })
+
+      await actualizar('📤 ENVIANDO A WHATSAPP', 90, title)
+
+      await sock.sendMessage(
+        msg.chat,
+        { document: buffer, mimetype: tipo, fileName: title, caption: info, mentions: [msg.sender] },
+        { quoted: msg }
+      )
+
+      await prog.finish(
+        `*✅ DESCARGA COMPLETADA*\n${renderBar(100, 9)}\n> 📁 ${title}\n> ⏱️ Tiempo total: ${tiempo()}`
+      )
+      await msg.react('✅').catch(() => {})
+
     } catch (e) {
-      // Si el envío falla (suele ser por tamaño), al menos que se
-      // lleve el enlace en un botón en vez de un error en inglés.
+      await prog.fail(e?.message || 'No se pudo descargar el archivo.').catch(() => {})
+
       const directo = typeof scraped?.downloadLink === 'string' ? scraped.downloadLink : ''
       const original = scraped?.pageUrl || text
+
       if (directo) {
         return sendFicha(sock, msg.chat, {
           titulo: 'No se pudo adjuntar el archivo',
-          filas: [['Motivo', e?.message || 'error al subirlo a WhatsApp']],
-          nota: 'El enlace directo sigue siendo válido.',
-          botones: [enlace('⬇️ Abrir MediaFire', original), copiar('📋 Copiar enlace', directo || original)],
+          filas: [['Motivo', e?.message || 'Error al subirlo a WhatsApp']],
+          nota: 'Puedes abrir el archivo desde MediaFire.',
+          botones: [
+            enlace('⬇️ Abrir MediaFire', original),
+            copiar('📋 Copiar enlace', directo)
+          ],
           quoted: msg.full || msg,
         })
       }
+
+      await msg.react('❌').catch(() => {})
       return msg.reply(state('error', { detail: e?.message }))
     }
   },
