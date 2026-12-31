@@ -196,7 +196,8 @@ export default {
             description: `Pack de Sticker.ly: ${url}`,
             cover: buffers[0],
             stickers: buffers.map(b => ({
-              sticker: b,
+              data: b,
+              mimetype: 'image/webp',
               isAnimated: false,
               isLottie: false,
               emojis: ['🎭']
