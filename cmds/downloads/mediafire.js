@@ -74,8 +74,8 @@ export default {
             ['Nota', 'Archivo demasiado pesado para enviarlo por WhatsApp.']
           ],
           nota: scraped.sinDirecto
-            ? 'MediaFire no proporcionó un enlace directo. Abre el archivo desde su página.'
-            : 'El enlace directo sigue siendo válido. Descárgalo desde MediaFire.',
+            ? 'MediaFire no autorizó la descarga directa. Abre la página original para descargar el archivo.'
+            : 'El archivo supera el límite de envío de WhatsApp. Descárgalo desde MediaFire.',
           botones: [
             enlace('⬇️ Abrir en MediaFire', scraped.pageUrl || text),
             copiar('📋 Copiar enlace', scraped.pageUrl || text)
