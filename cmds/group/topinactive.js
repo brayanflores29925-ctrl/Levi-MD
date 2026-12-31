@@ -11,7 +11,7 @@ export default {
   description: 'Ver el top de usuarios más inactivos del grupo.',
   run: async ({ msg, sock, args, usedPrefix, text }) => {
     const chatId = msg.chat;
-    const allChatUsers = db.getChatUser(chatId);
+    const allChatUsers = db.getChatUsers(chatId);
     const now = new Date();
     let daysArg = args[0] ? parseInt(args[0]) : 30;
     if (daysArg < 1) daysArg = 30;

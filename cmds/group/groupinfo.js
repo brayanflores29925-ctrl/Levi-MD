@@ -22,7 +22,7 @@ export default {
     const groupAdmins = participants.filter(p => (p.admin === 'admin' || p.admin === 'superadmin')) || [];
     const totalParticipants = participants.length;
     const chat = db.getChat(msg.chat) || {};
-    const allChatUsers = db.getChatUser(msg.chat);
+    const allChatUsers = db.getChatUsers(msg.chat);
     const usersMap = {};
     for (const user of allChatUsers) {
       usersMap[user.user_id] = user;

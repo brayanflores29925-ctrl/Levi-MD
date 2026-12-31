@@ -41,7 +41,7 @@ export default {
       }
       let list = Array.isArray(seriesData.characters) ? seriesData.characters : [];
       const total = list.length;
-      const allChatUsers = db.getChatUser(msg.chat);
+      const allChatUsers = db.getChatUsers(msg.chat);
       for (const u of allChatUsers) {
         if (u.characters && typeof u.characters === 'string') {
           try { u.characters = JSON.parse(u.characters); } catch { u.characters = []; }

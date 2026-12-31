@@ -61,7 +61,7 @@ export default {
       return msg.reply(res);
     }
     if (args[0] === 'inactive' || args[0] === 'listinactive') {
-      const allChatUsers = db.getChatUser(msg.chat);
+      const allChatUsers = db.getChatUsers(msg.chat);
       const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
       let sider = [];
       for (const participant of participants) {

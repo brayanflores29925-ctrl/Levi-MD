@@ -56,7 +56,7 @@ export default {
         characterData = { name: character.name, value: Number(character.value) || 100, votes: 0 };
         db.setCharacter(character.id, characterData);
       }
-      const allChatUsers = db.getChatUser(msg.chat);
+      const allChatUsers = db.getChatUsers(msg.chat);
       for (const u of allChatUsers) {
         if (u.characters && typeof u.characters === 'string') {
           try { u.characters = JSON.parse(u.characters); } catch { u.characters = []; }

@@ -1,0 +1,77 @@
+[1mdiff --git a/cmds/group/sorteo.js b/cmds/group/sorteo.js[m
+[1mindex f8dd774..8340f7a 100644[m
+[1m--- a/cmds/group/sorteo.js[m
+[1m+++ b/cmds/group/sorteo.js[m
+[36m@@ -20,6 +20,16 @@[m [mfunction obtenerSorteos(sock) {[m
+   return sock._leviSorteos;[m
+ }[m
+ [m
+[32m+[m[32mfunction obtenerPendientes(sock) {[m
+[32m+[m[32m  if (!sock._leviSorteoPending) sock._leviSorteoPending = new Map();[m
+[32m+[m[32m  return sock._leviSorteoPending;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32mfunction obtenerTokens(sock) {[m
+[32m+[m[32m  if (!sock._leviSorteoTokens) sock._leviSorteoTokens = new Map();[m
+[32m+[m[32m  return sock._leviSorteoTokens;[m
+[32m+[m[32m}[m
+[32m+[m
+ function limpiar(job) {[m
+   if (job.timer) clearTimeout(job.timer);[m
+   job.timer = null;[m
+[36m@@ -44,6 +54,8 @@[m [masync function terminar(sock, job, texto, mentions = []) {[m
+   job.finished = true;[m
+   limpiar(job);[m
+   obtenerSorteos(sock).delete(job.chat);[m
+[32m+[m[32m  if (job.cardId) obtenerPendientes(sock).delete(job.cardId);[m
+[32m+[m[32m  if (job.token) obtenerTokens(sock).delete(job.token);[m
+ [m
+   await actualizarEstado(sock, job, texto, mentions).catch(() => {});[m
+ }[m
+[36m@@ -56,7 +68,7 @@[m [masync function elegirGanador(sock, job) {[m
+   ];[m
+ [m
+   job.ganador = ganador;[m
+[31m-  job.token = `sorteo_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;[m
+[32m+[m[32m  job.token = `sr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;[m
+   job.processing = false;[m
+ [m
+   const aviso =[m
+[36m@@ -95,6 +107,10 @@[m [masync function elegirGanador(sock, job) {[m
+ [m
+   job.cardId = tarjeta.key.id;[m
+ [m
+[32m+[m[32m  // Mismo sistema de asociación de botones utilizado por play3.[m
+[32m+[m[32m  obtenerPendientes(sock).set(job.cardId, job);[m
+[32m+[m[32m  obtenerTokens(sock).set(job.token, job.cardId);[m
+[32m+[m
+   job.timer = setTimeout(async () => {[m
+     if (job.finished || !job.ganador) return;[m
+ [m
+[36m@@ -129,9 +145,24 @@[m [mfunction registrarListener(sock) {[m
+         if (!job || job.finished || job.processing) continue;[m
+ [m
+         const respuesta = getSelectedResponse(m);[m
+[31m-        if (!respuesta?.id) continue;[m
+[32m+[m[32m        const selectedId = String(respuesta?.id || '');[m
+[32m+[m[32m        const stanzaId = String(respuesta?.stanzaId || '');[m
+[32m+[m
+[32m+[m[32m        const match = selectedId.match(/^(sr_.+)_(si|no)$/i);[m
+[32m+[m[32m        let respuestaJob = null;[m
+[32m+[m
+[32m+[m[32m        // Primero busca por token, igual que play3.[m
+[32m+[m[32m        if (match) {[m
+[32m+[m[32m          const cardId = obtenerTokens(sock).get(match[1]);[m
+[32m+[m[32m          if (cardId) respuestaJob = obtenerPendientes(sock).get(cardId);[m
+[32m+[m[32m        }[m
+[32m+[m
+[32m+[m[32m        // Alternativa: asociación mediante stanzaId, como play3.[m
+[32m+[m[32m        if (!respuestaJob && stanzaId) {[m
+[32m+[m[32m          respuestaJob = obtenerPendientes(sock).get(stanzaId);[m
+[32m+[m[32m        }[m
+ [m
+[31m-        const match = String(respuesta.id).match(/^(sorteo_.+)_(si|no)$/);[m
+[32m+[m[32m        if (!respuestaJob || respuestaJob !== job) continue;[m
+         if (!match || match[1] !== job.token) continue;[m
+ [m
+         const participante = m.key.participant || m.key.remoteJid;[m
