@@ -25,6 +25,7 @@ import { activosDeConns, leerControl, conexionesDe, sesionSubbotRegistrada } fro
 if (!global.conns) global.conns = new Map();
 const reintentos = {};
 const commandFlags = {};
+const pairingAttempts = {};
 const restauracionesEnCurso = new Set();
 let restauracionActual = null;
 const pairingRequests = new Set();
@@ -208,6 +209,7 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
         );
 
         await socks.waitForSocketOpen();
+        await new Promise(r => setTimeout(r, 3000));
 
         if (!commandFlags[senderId]) {
           pairingRequests.delete(senderId);
@@ -221,6 +223,7 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
         let codeGen = await socks.requestPairingCode(id);
         codeGen = codeGen.match(/.{1,4}/g)?.join('-') || codeGen;
         pairingRequests.delete(senderId);
+        delete pairingAttempts[senderId];
 
         if (!commandFlags[senderId]) return;
         delete commandFlags[senderId];
@@ -275,6 +278,14 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
 
       } catch (e) {
         pairingRequests.delete(senderId);
+        if (/connection closed/i.test(String(e?.message || e))) {
+          pairingAttempts[senderId] = (pairingAttempts[senderId] || 0) + 1;
+          if (pairingAttempts[senderId] <= 5) {
+            await actualizarProgreso('⏳ *VINCULACIÓN DE SUB-BOT*\n\n▰▰▱▱▱▱▱▱▱\n> Conexión cerrada, reintentando...');
+            return;
+          }
+        }
+        delete pairingAttempts[senderId];
         const errorText = '❌ *ERROR AL SOLICITAR EL CÓDIGO*\n\n' +
           String(e?.message || e).slice(0, 300);
 
