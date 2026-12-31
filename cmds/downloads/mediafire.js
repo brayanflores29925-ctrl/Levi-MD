@@ -37,7 +37,7 @@ export default {
           titulo: 'MediaFire - Link directo no disponible',
           filas: [['Nombre', title], ['Peso', scraped.size || '-'], ['Nota', 'Archivo muy pesado para WhatsApp (' + (scraped.size || 'más de 100 MB') + '), bajalo del navegador']],
           nota: scraped.sinDirecto ? 'MediaFire no permite descarga directa de este archivo (Error 45).' : 'El enlace directo sigue siendo válido.',
-          botones: [enlace('⬇️ Abrir en MediaFire', scraped.downloadLink), copiar('📋 Copiar enlace', scraped.downloadLink)],
+          botones: [enlace('⬇️ Abrir en MediaFire', scraped.pageUrl || text), copiar('📋 Copiar enlace', scraped.pageUrl || text)],
           quoted: msg.full || msg,
         })
       }
@@ -49,12 +49,13 @@ export default {
       // Si el envío falla (suele ser por tamaño), al menos que se
       // lleve el enlace en un botón en vez de un error en inglés.
       const directo = typeof scraped?.downloadLink === 'string' ? scraped.downloadLink : ''
+      const original = scraped?.pageUrl || text
       if (directo) {
         return sendFicha(sock, msg.chat, {
           titulo: 'No se pudo adjuntar el archivo',
           filas: [['Motivo', e?.message || 'error al subirlo a WhatsApp']],
           nota: 'El enlace directo sigue siendo válido.',
-          botones: [enlace('⬇️ Descargar del origen', directo), copiar('📋 Copiar enlace', directo)],
+          botones: [enlace('⬇️ Abrir MediaFire', original), copiar('📋 Copiar enlace', directo || original)],
           quoted: msg.full || msg,
         })
       }
@@ -106,48 +107,191 @@ function pickDetails($) {
   return { size, uploaded }
 }
 
+
+
 async function mediafireDl(url, timeout = 45000) {
   const mediafireUrl = cleanText(url)
   if (!mediafireUrl) throw new Error('URL requerida')
-  // Sacar quick_key: mediafire.com/file/0tam271hd96zzzi/nombre.zip/file
+
   const m = mediafireUrl.match(/\/file\/([a-zA-Z0-9]+)/)
   const quickKey = m?.[1]
   if (!quickKey) throw new Error('No se pudo sacar el ID del link')
-  const headers = { 'User-Agent': UA, 'Accept': 'application/json' }
-  // 0. API de Gus: da el link directo de downloadXXXX.mediafire.com
+
+  const headers = {
+    'User-Agent': UA,
+    'Accept': 'application/json',
+    'Referer': 'https://www.mediafire.com/'
+  }
+
+  // 1. API alternativa de Gus
   try {
-    const gus = await axios.get('https://gus-api-sioo.onrender.com/api/download/mediafire', { params: { url: mediafireUrl }, timeout, headers, validateStatus: () => true })
+    const gus = await axios.get(
+      'https://gus-api-sioo.onrender.com/api/download/mediafire',
+      {
+        params: { url: mediafireUrl },
+        timeout,
+        headers,
+        validateStatus: () => true
+      }
+    )
+
     const r = gus.data?.result
     if (gus.data?.status && r?.url) {
-      return { downloadLink: r.url, filename: r.filename || r.title, filetype: null, size: r.size || null, uploaded: null, type: r.extension || pickTypeFromFilename(r.filename), sinDirecto: false, sizeBytes: Number(r.size_bytes || 0) }
+      return {
+        downloadLink: r.url,
+        pageUrl: mediafireUrl,
+        filename: r.filename || r.title || 'archivo',
+        filetype: null,
+        size: r.size || null,
+        uploaded: null,
+        type: r.extension || pickTypeFromFilename(r.filename),
+        sinDirecto: false,
+        sizeBytes: Number(r.size_bytes || 0)
+      }
     }
-  } catch(e){ console.log('[mf] Gus fallo:', e.message) }
-  // 1. API oficial: info del archivo (no da 403 como el HTML)
+  } catch (e) {
+    console.log('[mf] Gus:', e.message)
+  }
+
+  // 2. API oficial: información y enlaces
   try {
-    const infoRes = await axios.get(`https://www.mediafire.com/api/1.5/file/get_info.php?quick_key=${quickKey}&response_format=json`, { timeout, headers, validateStatus: () => true })
-    const linkRes = await axios.get(`https://www.mediafire.com/api/1.5/file/get_links.php?quick_key=${quickKey}&link_type=direct_download&response_format=json`, { timeout, headers, validateStatus: () => true })
+    const infoRes = await axios.get(
+      'https://www.mediafire.com/api/1.5/file/get_info.php',
+      {
+        params: {
+          quick_key: quickKey,
+          response_format: 'json'
+        },
+        timeout,
+        headers,
+        validateStatus: () => true
+      }
+    )
+
     const info = infoRes.data?.response?.file_info
-    const dl = linkRes.data?.response?.links?.[0]?.direct_download || info.links?.normal_download
-    const sinDirecto = !linkRes.data?.response?.links?.[0]?.direct_download
-    if (dl && info) {
-      return { downloadLink: dl, filename: info.filename, filetype: null, size: info.size ? (Number(info.size)/1024/1024).toFixed(2)+' MB' : null, uploaded: info.created, type: pickTypeFromFilename(info.filename), sinDirecto, sizeBytes: Number(info.size||0) }
+
+    if (info?.filename) {
+      let direct = null
+      let normal = null
+
+      for (const linkType of ['direct_download', 'normal_download']) {
+        try {
+          const linkRes = await axios.get(
+            'https://www.mediafire.com/api/1.5/file/get_links.php',
+            {
+              params: {
+                quick_key: quickKey,
+                link_type: linkType,
+                response_format: 'json'
+              },
+              timeout,
+              headers,
+              validateStatus: () => true
+            }
+          )
+
+          const links = linkRes.data?.response?.links || []
+          const found = links.find(x => x?.direct_download || x?.normal_download)
+
+          if (found) {
+            direct ||= found.direct_download || null
+            normal ||= found.normal_download || null
+          }
+        } catch (e) {
+          console.log('[mf] get_links:', e.message)
+        }
+      }
+
+      const sizeBytes = Number(info.size || 0)
+
+      return {
+        downloadLink: direct || normal || mediafireUrl,
+        pageUrl: mediafireUrl,
+        filename: info.filename,
+        filetype: null,
+        size: sizeBytes
+          ? (sizeBytes / 1024 / 1024).toFixed(2) + ' MB'
+          : null,
+        uploaded: info.created || null,
+        type: pickTypeFromFilename(info.filename),
+        sinDirecto: !direct,
+        sizeBytes
+      }
     }
-  } catch(e){ console.log('[mf] API fallo, intento scraping:', e.message) }
-  // 2. Fallback: scraping viejo por si la API falla
+  } catch (e) {
+    console.log('[mf] API oficial:', e.message)
+  }
+
+  // 3. Scraping de la página original
   const res = await axios.get(mediafireUrl, {
-    timeout, maxRedirects: 5,
-    headers: { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9', 'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', 'Referer': 'https://www.mediafire.com/', 'Cache-Control': 'no-cache' },
-    validateStatus: () => true,
+    timeout,
+    maxRedirects: 5,
+    headers: {
+      'User-Agent': UA,
+      'Accept-Language': 'en-US,en;q=0.9',
+      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      'Referer': 'https://www.mediafire.com/',
+      'Cache-Control': 'no-cache'
+    },
+    validateStatus: () => true
   })
-  if (res.status === 403) throw new Error('MediaFire rechazó la solicitud (HTTP 403). Prueba abrir el enlace desde el navegador.')
-  if (res.status < 200 || res.status >= 400) throw new Error(`MediaFire HTTP ${res.status}`)
-  const $ = cheerio.load(String(res.data || ''))
-  const downloadLinkRaw = $('#downloadButton').attr('href') || $('a#downloadButton').attr('href') || null
+
+  if (res.status === 404) {
+    throw new Error('El archivo no existe o MediaFire lo eliminó (HTTP 404).')
+  }
+
+  if (res.status === 403) {
+    throw new Error('MediaFire rechazó la solicitud (HTTP 403).')
+  }
+
+  if (res.status < 200 || res.status >= 400) {
+    throw new Error(`MediaFire HTTP ${res.status}`)
+  }
+
+  const html = String(res.data || '')
+  const $ = cheerio.load(html)
+
+  let downloadLinkRaw =
+    $('#downloadButton').attr('href') ||
+    $('a#downloadButton').attr('href') ||
+    null
+
+  if (!downloadLinkRaw) {
+    const patterns = [
+      /"download_url"\s*:\s*"([^"]+)"/i,
+      /"downloadUrl"\s*:\s*"([^"]+)"/i,
+      /window\.downloadUrl\s*=\s*"([^"]+)"/i
+    ]
+
+    for (const pattern of patterns) {
+      const found = html.match(pattern)
+      if (found?.[1]) {
+        downloadLinkRaw = found[1].replace(/\\\//g, '/')
+        break
+      }
+    }
+  }
+
   const downloadLink = normalizeUrl(downloadLinkRaw)
-  if (!downloadLink) throw new Error('Download link not found')
   const filename = pickFilename($)
   const filetype = pickFiletypeText($)
   const { size, uploaded } = pickDetails($)
-  const type = pickTypeFromFilename(filename) || (filetype ? cleanText(filetype).toLowerCase() : null)
-  return { downloadLink, filename, filetype, size, uploaded, type }
+  const type = pickTypeFromFilename(filename) ||
+    (filetype ? cleanText(filetype).toLowerCase() : null)
+
+  if (!downloadLink) {
+    throw new Error('No se encontró un enlace de descarga válido. Abre el archivo desde MediaFire.')
+  }
+
+  return {
+    downloadLink,
+    pageUrl: mediafireUrl,
+    filename,
+    filetype,
+    size,
+    uploaded,
+    type,
+    sinDirecto: false,
+    sizeBytes: 0
+  }
 }
