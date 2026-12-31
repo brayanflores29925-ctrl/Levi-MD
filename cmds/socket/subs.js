@@ -263,46 +263,15 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
           sentMsgKey = fallback?.key;
         }
 
-        // Mantener el mensaje de progreso como reloj de vinculación.
         if (progressKey) {
-          let remaining = 60;
-
-          await actualizarProgreso(
-            '⏳ *ESPERANDO TU VINCULACIÓN*\n\n' +
-            '▰▰▰▰▰▰▰▰▰\n' +
-            '> Espero que te vincules con tu código.\n' +
-            `> Tiempo restante: *${remaining} segundos*`
-          );
-
-          const interval = setInterval(async () => {
-            remaining--;
-
-            if (remaining <= 0) {
-              clearInterval(interval);
-              await actualizarProgreso(
-                '❌ *VINCULACIÓN NO COMPLETADA*\n\n' +
-                '> No se confirmó la conexión dentro del tiempo disponible.\n' +
-                '> Solicita un código nuevo con *.code*.'
-              );
-              return;
-            }
-
-            await actualizarProgreso(
-              '⏳ *ESPERANDO TU VINCULACIÓN*\n\n' +
-              '▰▰▰▰▰▰▰▰▰\n' +
-              '> Espero que te vincules con tu código.\n' +
-              `> Tiempo restante: *${remaining} segundos*`
-            );
-          }, 1000);
-
-          socks.pairingCountdown = { key: progressKey, interval };
+          await socks.client.sendMessage(chatId, { delete: progressKey }).catch(() => {});
         }
 
         setTimeout(async () => {
           if (sentMsgKey) {
             await socks.client.sendMessage(chatId, { delete: sentMsgKey }).catch(() => {});
           }
-        }, 60000);
+        }, 30000);
 
       } catch (e) {
         pairingRequests.delete(senderId);
@@ -376,18 +345,6 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
       delete reintentos[socks.userId || id];
       log.ui(chalk.gray(`[ ✿  ]  SUB-BOT conectado: ${socks.userId}`));
 
-      // Confirmar la vinculación y detener el reloj.
-      if (socks.isCode && socks.pairingCountdown?.key) {
-        clearInterval(socks.pairingCountdown.interval);
-        await socks.client.sendMessage(chatId, {
-          text: '✅ *¡VINCULACIÓN EXITOSA!*\\n\\n' +
-            '🎉 Ya eres un *Sub-Bot de Levi*.\\n' +
-            '> Tu conexión fue confirmada correctamente.',
-          edit: socks.pairingCountdown.key
-        }).catch(() => {});
-        socks.pairingCountdown = null;
-      }
-
       // Guardar credenciales de forma inmediata y síncrona
       clearTimeout(saveCredsTimer);
       // Si esto falla, la sesión del sub-bot no queda guardada y se cae al
@@ -397,7 +354,7 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
 
       const sentFlagFile = path.join(socks.sessionFolder, 'msg_sent.flag');
       const hasSentMessage = fs.existsSync(sentFlagFile);
-      if (msg && socks.isCommand && !socks.isCode && !hasSentMessage && socks.client && socks.chatId) {
+      if (msg && socks.isCommand && !hasSentMessage && socks.client && socks.chatId) {
         await socks.client.sendMessage(chatId, { text: `✎ Has conectado un nuevo Socket de tipo *Sub*.` }, { quoted: msg });
         fs.writeFileSync(sentFlagFile, '1');
         socks.isCommand = false;
