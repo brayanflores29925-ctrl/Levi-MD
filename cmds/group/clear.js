@@ -64,7 +64,7 @@ async function sacar(sock, chat, lista) {
   }
   return n;
 }
-if (!global.clearIntervalo) {
+if (global.clearIntervalo) clearInterval(global.clearIntervalo);
   global.clearIntervalo = setInterval(async () => {
     const sock = global.clearSock;
     if (!sock) return;
@@ -77,7 +77,6 @@ if (!global.clearIntervalo) {
       } catch (e) { console.error('[CLEAR auto]', e.message); }
     }
   }, 5 * 60 * 1000);
-}
 export default {
   command: ['clear', 'fantasmas'],
   category: 'group',
