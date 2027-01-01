@@ -27,9 +27,9 @@ function crearTexto(restante, objetivo) {
   const minutos = Math.floor((restante % 3600000) / 60000)
   const segundos = Math.floor((restante % 60000) / 1000)
 
-  const inicio = objetivo - 86400000
+  const inicio = Date.UTC(new Date(objetivo).getUTCFullYear() - 1, 0, 1, 6, 0, 0)
   const progreso = Math.max(0, Math.min(100,
-    ((Date.now() - inicio) / 86400000) * 100
+    ((Date.now() - inicio) / (objetivo - inicio)) * 100
   ))
 
   const bloques = Math.round(progreso / 5)
@@ -106,8 +106,7 @@ export default {
 
         if (restante <= 0) {
           await sock.sendMessage(chat, {
-            text: crearSaludo(objetivo),
-            edit: mensaje.key
+            text: crearSaludo(objetivo)
           })
 
           detener()
@@ -115,13 +114,12 @@ export default {
         }
 
         await sock.sendMessage(chat, {
-          text: crearTexto(restante, objetivo),
-          edit: mensaje.key
+          text: crearTexto(restante, objetivo)
         })
 
         // Próxima actualización: una hora después,
         // o exactamente a medianoche si falta menos.
-        const espera = Math.min(3600000, objetivo - Date.now())
+        const espera = Math.min(3600000 - (Date.now() % 3600000) + 1000, objetivo - Date.now())
 
         job.timer = setTimeout(actualizar, espera)
         job.timer.unref?.()
@@ -135,7 +133,7 @@ export default {
       }
     }
 
-    job.timer = setTimeout(actualizar, Math.min(3600000, inicial))
+    job.timer = setTimeout(actualizar, Math.min(3600000 - (Date.now() % 3600000) + 1000, inicial))
     job.timer.unref?.()
   }
 }
