@@ -413,7 +413,7 @@ export async function startSubBot(msg, client, caption = '', isCode = false, pho
         return;
       }
 
-      if ([401, 403].includes(reason)) {
+      if (false) {
         if (intentos < 5) {
           reintentos[botId] = intentos + 1;
           log.ui(chalk.gray(`[ ✿ ] SUB-BOT ${botId}: pairing pendiente. Reintento ${intentos + 1}/5.`));
