@@ -544,6 +544,7 @@ export default {
     const rawPhone = separatorIndex === -1 ? fullArgs.trim() : fullArgs.slice(separatorIndex + 1).trim();
     const { telefono: phone } = await resolverTelefonoPairing({ key: msg.key, sender: msg.sender, sock, escrito: rawPhone });
     if (!phone) return sock.sendMessage(msg.chat, { text: '⚠️ No pude detectar un teléfono válido. En privado usa .code seguido de tu número completo con código de país.' });
+    const idSub = telefonoEscrito(phone); const sesionVieja = path.join(subsPath, idSub); if (!activeSubNumbers.has(idSub) && fs.existsSync(sesionVieja)) { const respaldo = path.join(sessionsPath, "Respaldo", idSub + "-" + Date.now()); ensureDir(path.dirname(respaldo)); try { fs.renameSync(sesionVieja, respaldo); } catch (e) { log.warn("[SUBBOT RESET]", e?.message || e); } }
     commandFlags[msg.sender] = true;
     // Vigilante: si en 25s no llegó código, avisar y liberar
     let yaAviso = false;
