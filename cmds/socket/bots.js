@@ -44,7 +44,7 @@ export default {
     const from = msg.key.remoteJid;
     const isAll = args[0]?.toLowerCase() === 'all';
     const groupMetadata = msg.isGroup ? await sock.groupMetadata(from).catch(() => null) : null;
-    const groupParticipants = (groupMetadata?.participants || []).map((p) => p.id);
+    const groupParticipants = new Set((groupMetadata?.participants || []).flatMap((p) => [p.id, p.phoneNumber, p.jid]).map(cleanNumber).filter(Boolean));
     const mainNumber = cleanNumber(global.sock?.user?.id || sock?.user?.id || '');
     const mainBotJid = mainNumber ? `${mainNumber}@s.whatsapp.net` : '';
     const activeBots = getActiveBotNumbers();
@@ -54,14 +54,14 @@ export default {
     const mentionedJid = [];
     const formatBot = async (number, label) => {
       const jid = `${number}@s.whatsapp.net`;
-      if (!isAll && !groupParticipants.includes(jid)) return null;
+      if (!isAll && !groupParticipants.has(number)) return null;
       mentionedJid.push(jid);
       const data = db.getSettings(jid);
       const name = data?.namebot || 'Bot';
       return `- [${label} *${name}*] › @${number}`;
     };
     const isMainActive = Boolean(mainNumber);
-    if (isMainActive && mainBotJid && (isAll || groupParticipants.includes(mainBotJid))) {
+    if (isMainActive && mainBotJid && (isAll || groupParticipants.has(mainNumber))) {
       const data = db.getSettings(mainBotJid);
       const name = data?.namebot || 'Bot';
       mentionedJid.push(mainBotJid);
